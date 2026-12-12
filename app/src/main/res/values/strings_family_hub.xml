@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="open_family_hub">Open Family Hub</string>
+    <string name="family_hub_app_unavailable">Install Family Hub to open it here.</string>
+</resources>

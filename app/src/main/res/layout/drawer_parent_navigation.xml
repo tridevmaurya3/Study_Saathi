@@ -235,6 +235,20 @@
             app:strokeColor="@color/ss_green_border" />
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/buttonDrawerOpenFamilyHub"
+            style="@style/Widget.StudySaathi.Button.Outlined"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginEnd="12dp"
+            android:gravity="start|center_vertical"
+            android:text="@string/open_family_hub"
+            android:textAllCaps="false"
+            app:backgroundTint="@color/ss_blue_soft"
+            app:strokeColor="@color/ss_blue_border" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/buttonDrawerHelp"
             style="@style/Widget.StudySaathi.Button.Outlined"
             android:layout_width="match_parent"

@@ -1,6 +1,7 @@
 package com.tridev.studysaathi;
 
 import android.app.KeyguardManager;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
@@ -333,6 +334,18 @@ public class ParentDashboardActivity
         );
     }
 
+    private void openFamilyHub(View view) {
+        Intent launch = new Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_LAUNCHER)
+                .setPackage("com.tridev.familyhub");
+        try {
+            startActivity(launch);
+            binding.parentDashboardRoot.closeDrawer(GravityCompat.START);
+        } catch (ActivityNotFoundException exception) {
+            Snackbar.make(view, R.string.family_hub_app_unavailable, Snackbar.LENGTH_LONG).show();
+        }
+    }
+
     private void setupClickListeners() {
         binding.buttonParentMenu.setOnClickListener(view ->
                 openParentNavigationDrawer()
@@ -383,6 +396,8 @@ public class ParentDashboardActivity
 
         binding.parentNavigationDrawer.buttonDrawerFamilyWorkspace.setOnClickListener(view ->
                 openParentControlFromDrawer(FamilyWorkspaceActivity.class));
+
+        binding.parentNavigationDrawer.buttonDrawerOpenFamilyHub.setOnClickListener(this::openFamilyHub);
 
         binding.parentNavigationDrawer.buttonDrawerHelp.setOnClickListener(view -> {
             binding.parentDashboardRoot.closeDrawer(GravityCompat.START);
