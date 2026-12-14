@@ -293,7 +293,8 @@ public final class SmartTutorAnswerVerifier {
             );
         }
 
-        if (safeSource == SmartTutorAnswerResult.AnswerSource.FIREBASE_AI) {
+        if (safeSource == SmartTutorAnswerResult.AnswerSource.FIREBASE_AI
+                || safeSource == SmartTutorAnswerResult.AnswerSource.CLOUDFLARE_AI) {
             return VerificationResult.highConfidence(
                     VerificationReason.AI_QUALITY_CHECK_PASSED,
                     studentMessage(

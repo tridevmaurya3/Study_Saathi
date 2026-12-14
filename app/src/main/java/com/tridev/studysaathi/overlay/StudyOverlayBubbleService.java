@@ -55,6 +55,7 @@ import androidx.core.content.ContextCompat;
 
 import com.google.firebase.auth.FirebaseAuth;
 import com.tridev.studysaathi.R;
+import com.tridev.studysaathi.data.ai.CloudflareStudyTutor;
 import com.tridev.studysaathi.data.ai.FirebaseStudyTutorClient;
 import com.tridev.studysaathi.data.ai.QuestionImageBitmapLoader;
 import com.tridev.studysaathi.data.ai.SmartTutorAnswerResult;
@@ -1052,12 +1053,16 @@ public final class StudyOverlayBubbleService extends Service {
 
                                     @Override public void onError(@NonNull Throwable error) {
                                         recycleBitmap(questionImage);
-                                        finishError(target, "अभी उत्तर नहीं मिल पाया। Internet जाँचकर दोबारा प्रयास करें।");
+                                        finishError(target, error instanceof CloudflareStudyTutor.RequestException
+                                                ? error.getMessage()
+                                                : "अभी उत्तर नहीं मिल पाया। Internet जाँचकर दोबारा प्रयास करें।");
                                     }
                                 };
 
                         if (audio != null) {
                             tutorClient.askAudioQuestionWithResult(request, audio, callback);
+                        } else if (questionImage == null && document == null) {
+                            tutorClient.askFloatingTextQuestionWithResult(request, callback);
                         } else if (questionImage == null) {
                             tutorClient.askTextQuestionWithResult(request, callback);
                         } else {

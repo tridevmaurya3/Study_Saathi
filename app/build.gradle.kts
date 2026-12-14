@@ -33,6 +33,12 @@ val localProperties =
         }
     }
 
+val cloudflareWorkerUrl = localProperties.getProperty("CLOUDFLARE_STUDY_WORKER_URL", "").trim()
+require(cloudflareWorkerUrl.isEmpty() ||
+    Regex("https://[a-z0-9-]+[.][a-z0-9-]+[.]workers[.]dev/ask").matches(cloudflareWorkerUrl)) {
+    "CLOUDFLARE_STUDY_WORKER_URL must be a Cloudflare workers.dev HTTPS URL ending in /ask."
+}
+
 val googleBooksApiKey =
     localProperties
         .getProperty(
@@ -90,6 +96,8 @@ android {
          * API key खाली होने पर Google Books anonymous request के बाद
          * Open Library fallback उपलब्ध रहेगी।
          */
+        buildConfigField("String", "CLOUDFLARE_STUDY_WORKER_URL", "\"$cloudflareWorkerUrl\"")
+
         buildConfigField(
             "String",
             "GOOGLE_BOOKS_API_KEY",

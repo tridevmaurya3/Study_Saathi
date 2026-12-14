@@ -242,7 +242,7 @@ public final class FirebaseStudyTutorClient {
             @Nullable Bitmap questionImage,
             @NonNull TutorResultCallback callback
     ) {
-        askWithMedia(request, questionImage, null, callback);
+        askWithMedia(request, questionImage, null, false, callback);
     }
 
     public void askAudioQuestionWithResult(
@@ -254,13 +254,19 @@ public final class FirebaseStudyTutorClient {
             deliverErrorOnMainThread(new IllegalArgumentException("Invalid voice note."), callback);
             return;
         }
-        askWithMedia(request, null, audio, callback);
+        askWithMedia(request, null, audio, false, callback);
+    }
+
+    public void askFloatingTextQuestionWithResult(
+            @NonNull TutorRequest request, @NonNull TutorResultCallback callback) {
+        askWithMedia(request, null, null, true, callback);
     }
 
     private void askWithMedia(
             @NonNull TutorRequest request,
             @Nullable Bitmap questionImage,
             @Nullable byte[] audio,
+            boolean floatingText,
             @NonNull TutorResultCallback callback
     ) {
         if (!request.isValid()) {
@@ -393,6 +399,30 @@ public final class FirebaseStudyTutorClient {
 
                 return;
             }
+        }
+
+        if (floatingText && CloudflareStudyTutor.isConfigured()) {
+            String prompt = "Class: " + request.getStudentClass()
+                    + "\nSubject: " + request.getSubjectName()
+                    + "\n" + SmartTutorAnswerVerifier.buildAiVerificationInstruction(request.getExplanationLanguage())
+                    + "\nQuestion: " + limitText(request.getQuestion(), MAXIMUM_QUESTION_LENGTH);
+            CloudflareStudyTutor.ask(prompt, new TutorResultCallback() {
+                @Override public void onSuccess(@NonNull SmartTutorAnswerResult result) {
+                    SmartTutorSafetyGuard.GuardedAnswer safe = SmartTutorSafetyGuard.inspectAnswer(
+                            result.getRawAnswerText(), request.getExplanationLanguage());
+                    SmartTutorAnswerResult answer = safe.wasReplacedForSafety()
+                            ? SmartTutorAnswerResult.fromLocalFallback(safe.getAnswerText())
+                            : SmartTutorAnswerResult.fromCloudflare(safe.getAnswerText(), result.getModelName());
+                    PreparedAnswer prepared = prepareAnswerForDelivery(request, answer);
+                    recordSuccessfulConversationTurn(request, prepared.answerResult.getRawAnswerText());
+                    callback.onSuccess(prepared.answerResult);
+                }
+
+                @Override public void onError(@NonNull Throwable error) {
+                    callback.onError(error);
+                }
+            });
+            return;
         }
 
         /*
@@ -1092,6 +1122,9 @@ public final class FirebaseStudyTutorClient {
                                 originalResult
                                         .getSourceDetails()
                         );
+
+            case CLOUDFLARE_AI:
+                return SmartTutorAnswerResult.fromCloudflare(updatedAnswer, originalResult.getModelName());
 
             case FIREBASE_AI:
                 return SmartTutorAnswerResult

@@ -1,0 +1,7 @@
+{
+  "name": "study-saathi-ai",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-14",
+  "ai": { "binding": "AI" },
+  "vars": { "FIREBASE_PROJECT_ID": "study-saathi-cloud" }
+}

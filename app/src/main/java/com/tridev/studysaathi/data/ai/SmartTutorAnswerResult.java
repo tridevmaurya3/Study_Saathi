@@ -105,6 +105,8 @@ public final class SmartTutorAnswerResult {
         /**
          * Firebase AI Logic / Gemini से प्राप्त remote answer।
          */
+        CLOUDFLARE_AI("Cloudflare AI", "✦", false, false, false),
+
         FIREBASE_AI(
                 "Smart AI",
                 "✦",
@@ -411,6 +413,13 @@ public final class SmartTutorAnswerResult {
         );
     }
 
+    @NonNull
+    public static SmartTutorAnswerResult fromCloudflare(
+            @NonNull String answerText, @Nullable String modelName) {
+        return new SmartTutorAnswerResult(answerText, AnswerSource.CLOUDFLARE_AI,
+                "Cloudflare Workers AI", "", modelName, false, System.currentTimeMillis());
+    }
+
     /** Firebase answer whose page citation matched approved book evidence. */
     @NonNull
     public static SmartTutorAnswerResult fromGroundedFirebaseAi(
@@ -544,6 +553,7 @@ public final class SmartTutorAnswerResult {
                     return ConfidenceLevel.MEDIUM;
                 }
                 return ConfidenceLevel.HIGH;
+            case CLOUDFLARE_AI:
             case FIREBASE_AI:
                 return verified ? ConfidenceLevel.HIGH : ConfidenceLevel.MEDIUM;
             case LOCAL_FALLBACK:
