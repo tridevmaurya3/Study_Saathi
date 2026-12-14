@@ -1,0 +1,12 @@
+<resources>
+    <string name="overlay_attach">अटैचमेंट</string>
+    <string name="overlay_question_hint">साथी से कुछ पूछें…</string>
+    <string name="overlay_dictate">बोलकर टाइप करें</string>
+    <string name="overlay_send">मैसेज भेजें</string>
+    <string name="overlay_cancel_dictation">डिक्टेशन रद्द करें</string>
+    <string name="overlay_begin_speaking">बोलना शुरू करें</string>
+    <string name="overlay_listening">सुन रहा है…</string>
+    <string name="overlay_finish_text">टेक्स्ट तैयार हो रहा है…</string>
+    <string name="overlay_stop_dictation">बोलकर लिखना रोकें</string>
+    <string name="overlay_send_dictated">लिखा हुआ मैसेज भेजें</string>
+</resources>

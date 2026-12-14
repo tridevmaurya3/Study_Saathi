@@ -25,6 +25,8 @@ import java.io.IOException;
  */
 public final class OverlayPhotoInputActivity extends ComponentActivity {
 
+    static final String EXTRA_DOCUMENT_MODE = "overlay_document_mode";
+    private static final String CAMERA_URI = "overlay_camera_uri";
     private static final String PHOTO_DIRECTORY =
             "book_cover_cache/overlay_question_images";
 
@@ -36,6 +38,12 @@ public final class OverlayPhotoInputActivity extends ComponentActivity {
                     new ActivityResultContracts.OpenDocument(),
                     this::handleGalleryResult
             );
+
+    private final ActivityResultLauncher<String[]> documentLauncher =
+            registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
+                if (uri != null) deliverAttachment(uri, true);
+                else finish();
+            });
 
     private final ActivityResultLauncher<Uri> cameraLauncher =
             registerForActivityResult(
@@ -54,9 +62,24 @@ public final class OverlayPhotoInputActivity extends ComponentActivity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        if (savedInstanceState == null) {
+        if (savedInstanceState != null) {
+            pendingCameraUri = androidx.core.os.BundleCompat.getParcelable(
+                    savedInstanceState, CAMERA_URI, Uri.class);
+        } else if (getIntent().getBooleanExtra(EXTRA_DOCUMENT_MODE, false)) {
+            try {
+                documentLauncher.launch(new String[]{"text/plain", "application/pdf",
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+            } catch (RuntimeException error) {
+                finish();
+            }
+        } else {
             showSourceChooser();
         }
+    }
+
+    @Override protected void onSaveInstanceState(@NonNull Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putParcelable(CAMERA_URI, pendingCameraUri);
     }
 
     private void showSourceChooser() {
@@ -119,28 +142,21 @@ public final class OverlayPhotoInputActivity extends ComponentActivity {
             return;
         }
 
-        try {
-            getContentResolver().takePersistableUriPermission(
-                    imageUri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
-            );
-        } catch (SecurityException ignored) {
-            // Same-session read permission is still enough for the service.
-        }
-
         deliverPhoto(imageUri);
     }
 
     private void deliverPhoto(@NonNull Uri imageUri) {
-        Intent serviceIntent = new Intent(
-                this,
-                StudyOverlayBubbleService.class
-        )
-                .setAction(StudyOverlayBubbleService.ACTION_PHOTO_RESULT)
-                .putExtra(
-                        StudyOverlayBubbleService.EXTRA_PHOTO_URI,
-                        imageUri.toString()
-                );
+        deliverAttachment(imageUri, false);
+    }
+
+    private void deliverAttachment(@NonNull Uri uri, boolean document) {
+        Intent serviceIntent = new Intent(this, StudyOverlayBubbleService.class)
+                .setAction(document ? StudyOverlayBubbleService.ACTION_DOCUMENT_RESULT
+                        : StudyOverlayBubbleService.ACTION_PHOTO_RESULT)
+                .setData(uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                .putExtra(StudyOverlayBubbleService.EXTRA_ATTACHMENT_TOKEN,
+                        getIntent().getIntExtra(StudyOverlayBubbleService.EXTRA_ATTACHMENT_TOKEN, -1));
 
         try {
             ContextCompat.startForegroundService(this, serviceIntent);

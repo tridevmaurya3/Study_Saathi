@@ -1,0 +1,12 @@
+<resources>
+    <string name="overlay_attach">Attachment</string>
+    <string name="overlay_question_hint">Ask Study Saathi…</string>
+    <string name="overlay_dictate">Dictate a question</string>
+    <string name="overlay_send">Send message</string>
+    <string name="overlay_cancel_dictation">Cancel dictation</string>
+    <string name="overlay_begin_speaking">Start speaking</string>
+    <string name="overlay_listening">Listening…</string>
+    <string name="overlay_finish_text">Preparing text…</string>
+    <string name="overlay_stop_dictation">Stop dictation</string>
+    <string name="overlay_send_dictated">Send dictated message</string>
+</resources>

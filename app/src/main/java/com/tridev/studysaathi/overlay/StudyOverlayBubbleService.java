@@ -11,6 +11,17 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
+import android.graphics.Rect;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.ResultReceiver;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.WindowInsets;
+import android.view.inputmethod.EditorInfo;
+import android.widget.PopupMenu;
+import androidx.core.os.BundleCompat;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
@@ -62,10 +73,9 @@ import java.util.UUID;
 public final class StudyOverlayBubbleService extends Service {
     private static final String CHANNEL = "study_ai_overlay";
     static final String ACTION_TOGGLE = "com.tridev.studysaathi.overlay.TOGGLE";
-    static final String ACTION_VOICE_RESULT = "com.tridev.studysaathi.overlay.VOICE_RESULT";
     static final String ACTION_PHOTO_RESULT = "com.tridev.studysaathi.overlay.PHOTO_RESULT";
-    static final String EXTRA_VOICE_TEXT = "overlay_voice_text";
-    static final String EXTRA_PHOTO_URI = "overlay_photo_uri";
+    static final String ACTION_DOCUMENT_RESULT = "com.tridev.studysaathi.overlay.DOCUMENT_RESULT";
+    static final String EXTRA_ATTACHMENT_TOKEN = "overlay_attachment_token";
     private static final String PREFS = "study_ai_overlay_preferences";
     private static final String KEY_ALPHA = "bubble_alpha";
     private static final String KEY_PANEL_WIDTH = "panel_width";
@@ -87,20 +97,31 @@ public final class StudyOverlayBubbleService extends Service {
     private LinearLayout transcript;
     private TextView status;
     private EditText question;
-    private FrameLayout questionFrame;
-    private Button send;
+    private ScrollView conversation;
+    private OverlayComposerView composer;
+    private ResultReceiver voiceControls;
+    private boolean dictating;
+    private boolean voiceStopping;
+    private int voiceGeneration;
+    private String originalDraft = "";
+    private int preferredPanelHeight;
+    private int preferredPanelY;
+    private boolean imeAdjusted;
     private ObjectAnimator pulse;
     private FirebaseStudyTutorClient tutorClient;
     private QuestionImageBitmapLoader questionImageBitmapLoader;
     @Nullable private Bitmap pendingQuestionImage;
+    @Nullable private OverlayDocumentText pendingDocument;
+    private final java.util.concurrent.ExecutorService documentExecutor =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private int attachmentToken;
     private boolean asking;
     private int resizeCorner;
     private int resizeStartWidth;
     private int resizeStartHeight;
     private float resizeDownX;
     private float resizeDownY;
-    private int questionStartHeight;
-    private float questionResizeDownY;
     private final List<OverlayChat> chats = new ArrayList<>();
     private String activeChatId = "";
 
@@ -196,87 +217,55 @@ public final class StudyOverlayBubbleService extends Service {
                 Color.rgb(83, 94, 117));
         body.addView(status, matchWrap());
 
-        question = new OverlayQuestionEditText(this);
-        question.setHint("अपना सवाल लिखें…");
-        question.setTextSize(14);
-        question.setMinLines(1);
-        question.setMaxLines(5);
-        question.setGravity(Gravity.TOP | Gravity.START);
-        question.setPadding(dp(12), dp(9), dp(48), dp(9));
-        question.setBackground(rounded(Color.WHITE, Color.rgb(96, 128, 205), 15));
-        question.setSingleLine(false);
-        question.setShowSoftInputOnFocus(true);
-        questionFrame = new FrameLayout(this);
-        questionFrame.addView(question, new FrameLayout.LayoutParams(-1, -1));
-        TextView microphone = text("🎙", 21, Color.rgb(72, 92, 128));
-        microphone.setGravity(Gravity.CENTER);
-        microphone.setContentDescription("Voice question");
-        questionFrame.addView(microphone,
-                new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.END | Gravity.CENTER_VERTICAL));
-        TextView questionResize = text("⌟", 14, Color.rgb(50, 85, 170));
-        questionResize.setAlpha(.28f);
-        questionResize.setGravity(Gravity.CENTER);
-        questionFrame.addView(questionResize,
-                new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.START | Gravity.BOTTOM));
-        LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(-1, dp(64));
-        inputLp.topMargin = dp(7);
-        body.addView(questionFrame, inputLp);
-
-        LinearLayout primaryActions = actionRow();
-        Button photo = actionButton("📷 फोटो", Color.rgb(255, 249, 232),
-                Color.rgb(181, 143, 42));
-        send = new Button(this);
-        send.setText("पूछें");
-        send.setTextColor(Color.WHITE);
-        send.setTextSize(12);
-        send.setAllCaps(false);
-        send.setBackground(rounded(Color.rgb(43, 91, 201), Color.rgb(43, 91, 201), 14));
-        primaryActions.addView(photo, weightedButton());
-        LinearLayout.LayoutParams sendLp = weightedButton();
-        sendLp.leftMargin = dp(7);
-        primaryActions.addView(send, sendLp);
-        body.addView(primaryActions);
-
-        LinearLayout quickOne = actionRow();
-        Button simpler = actionButton("और आसान बताओ", Color.rgb(237, 245, 255),
-                Color.rgb(71, 111, 190));
-        Button example = actionButton("उदाहरण दो", Color.rgb(237, 250, 241),
-                Color.rgb(63, 139, 91));
-        quickOne.addView(simpler, weightedButton());
-        LinearLayout.LayoutParams exampleLp = weightedButton();
-        exampleLp.leftMargin = dp(7);
-        quickOne.addView(example, exampleLp);
-        body.addView(quickOne);
-
-        LinearLayout quickTwo = actionRow();
-        Button visual = actionButton("चित्र से समझाओ", Color.rgb(255, 248, 233),
-                Color.rgb(170, 128, 39));
-        Button quiz = actionButton("मुझे टेस्ट करो", Color.rgb(245, 239, 255),
-                Color.rgb(111, 79, 169));
-        quickTwo.addView(visual, weightedButton());
-        LinearLayout.LayoutParams quizLp = weightedButton();
-        quizLp.leftMargin = dp(7);
-        quickTwo.addView(quiz, quizLp);
-        body.addView(quickTwo);
-
-        ScrollView scroll = new ScrollView(this);
+        conversation = new ScrollView(this);
+        conversation.setFillViewport(true);
         transcript = new LinearLayout(this);
         transcript.setOrientation(LinearLayout.VERTICAL);
-        transcript.setPadding(dp(4), dp(8), dp(4), dp(8));
-        scroll.addView(transcript);
-        renderTranscript();
-        LinearLayout.LayoutParams scrollLp = new LinearLayout.LayoutParams(-1, 0, 1);
-        scrollLp.topMargin = dp(8);
-        body.addView(scroll, scrollLp);
+        transcript.setGravity(Gravity.BOTTOM);
+        transcript.setPadding(dp(3), dp(6), dp(3), dp(5));
+        conversation.addView(transcript);
+        body.addView(conversation, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        LinearLayout transparency = new LinearLayout(this);
-        transparency.setGravity(Gravity.CENTER_VERTICAL);
-        transparency.addView(text("Bubble transparency", 11, Color.rgb(78, 91, 118)));
-        SeekBar alpha = new SeekBar(this);
-        alpha.setMax(100);
-        alpha.setProgress(Math.round(savedAlpha() * 100));
-        transparency.addView(alpha, new LinearLayout.LayoutParams(0, dp(40), 1));
-        body.addView(transparency, matchWrap());
+        LinearLayout tools = actionRow();
+        Button simpler = actionButton("आसान बताओ", Color.rgb(237, 245, 255), Color.rgb(201, 218, 246));
+        Button example = actionButton("उदाहरण", Color.rgb(237, 250, 241), Color.rgb(203, 230, 213));
+        Button visual = actionButton("चित्र", Color.rgb(255, 248, 233), Color.rgb(239, 223, 186));
+        Button quiz = actionButton("टेस्ट करो", Color.rgb(245, 239, 255), Color.rgb(225, 212, 247));
+        for (Button action : new Button[]{simpler, example, visual, quiz}) {
+            LinearLayout.LayoutParams button = weightedButton();
+            button.rightMargin = dp(3);
+            tools.addView(action, button);
+        }
+        body.addView(tools);
+
+        question = new OverlayQuestionEditText(this);
+        composer = new OverlayComposerView(this, question);
+        body.addView(composer, matchWrap());
+        composer.attach.setOnClickListener(this::openAttachments);
+        question.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                refreshComposer();
+            }
+            @Override public void afterTextChanged(Editable value) {}
+        });
+        question.setOnEditorActionListener((field, action, event) -> {
+            if (action != EditorInfo.IME_ACTION_SEND
+                    && (event == null || event.getKeyCode() != android.view.KeyEvent.KEYCODE_ENTER
+                    || event.getAction() != android.view.KeyEvent.ACTION_DOWN)) return false;
+            askQuestion();
+            return true;
+        });
+        composer.microphone.setOnClickListener(view -> launchVoiceInput());
+        composer.send.setOnClickListener(view -> askQuestion());
+        composer.cancel.setOnClickListener(view -> endDictation(true, true));
+        composer.stop.setOnClickListener(view -> stopDictation());
+        composer.sendDictated.setOnClickListener(view -> {
+            endDictation(true, false);
+            askQuestion();
+        });
+        refreshComposer();
+        renderTranscript();
 
         addCornerHint("⌜", Gravity.START | Gravity.TOP);
         addCornerHint("⌝", Gravity.END | Gravity.TOP);
@@ -290,10 +279,6 @@ public final class StudyOverlayBubbleService extends Service {
         close.setOnClickListener(v -> removePanel());
         title.setOnTouchListener(new PanelDragTouch());
         question.setOnClickListener(v -> showKeyboard());
-        microphone.setOnClickListener(v -> launchVoiceInput());
-        questionResize.setOnTouchListener(this::resizeQuestionBox);
-        send.setOnClickListener(v -> askQuestion());
-        photo.setOnClickListener(v -> launchPhotoInput());
         simpler.setOnClickListener(v -> submitQuickPrompt(
                 "पिछले उत्तर को और आसान भाषा में समझाओ।"));
         example.setOnClickListener(v -> submitQuickPrompt(
@@ -302,13 +287,6 @@ public final class StudyOverlayBubbleService extends Service {
                 "पिछले उत्तर को सरल चित्र या step-by-step diagram से समझाओ।"));
         quiz.setOnClickListener(v -> submitQuickPrompt(
                 "पिछले विषय पर एक छोटा सवाल पूछो। अभी उत्तर मत बताना।"));
-        alpha.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar bar, int value, boolean user) {
-                if (user) setBubbleAlpha(Math.max(.2f, value / 100f));
-            }
-            @Override public void onStartTrackingTouch(SeekBar bar) { }
-            @Override public void onStopTrackingTouch(SeekBar bar) { }
-        });
         panel.setOnTouchListener(this::resizeFromCorners);
 
         int width = getResources().getDisplayMetrics().widthPixels;
@@ -343,6 +321,10 @@ public final class StudyOverlayBubbleService extends Service {
         panel.setOnKeyListener((view, keyCode, event) -> {
             if (keyCode == android.view.KeyEvent.KEYCODE_BACK
                     && event.getAction() == android.view.KeyEvent.ACTION_UP) {
+                if (dictating) {
+                    endDictation(true, true);
+                    return true;
+                }
                 if (historyDrawer != null
                         && historyDrawer.getVisibility() == View.VISIBLE) {
                     hideHistoryDrawer();
@@ -353,10 +335,78 @@ public final class StudyOverlayBubbleService extends Service {
             }
             return false;
         });
+        preferredPanelY = panelParams.y;
+        preferredPanelHeight = panelParams.height;
+        imeAdjusted = false;
         windowManager.addView(panel, panelParams);
+        panel.getViewTreeObserver().addOnGlobalLayoutListener(this::fitAboveKeyboard);
         panel.requestFocus();
-        question.requestFocus();
-        question.postDelayed(this::showKeyboard, 180);
+        scrollToLatest();
+    }
+
+    private void refreshComposer() {
+        if (composer == null || question == null) return;
+        boolean hasMessage = !question.getText().toString().trim().isEmpty()
+                || pendingQuestionImage != null || pendingDocument != null;
+        composer.render(dictating, hasMessage, asking);
+    }
+
+    private void scrollToLatest() {
+        ScrollView view = conversation;
+        if (view != null) view.post(() -> {
+            if (conversation == view && transcript != null) {
+                view.scrollTo(0, Math.max(0, transcript.getHeight() - view.getHeight()));
+            }
+        });
+    }
+
+    private void fitAboveKeyboard() {
+        if (panel == null || panelParams == null || resizeCorner != 0) return;
+        Rect visible = new Rect();
+        panel.getWindowVisibleDisplayFrame(visible);
+        int bottom = visible.bottom;
+        WindowInsets insets = panel.getRootWindowInsets();
+        boolean keyboard = insets != null && Build.VERSION.SDK_INT >= 30
+                && insets.isVisible(WindowInsets.Type.ime());
+        int displayHeight = getResources().getDisplayMetrics().heightPixels;
+        if (keyboard && Build.VERSION.SDK_INT >= 30) {
+            bottom = Math.min(bottom, displayHeight - insets.getInsets(WindowInsets.Type.ime()).bottom);
+        }
+        keyboard |= question.hasFocus() && bottom > 0 && displayHeight - bottom > dp(100);
+        if (!keyboard && !imeAdjusted) return;
+        int y = keyboard
+                ? Math.min(preferredPanelY, Math.max(dp(22), bottom - dp(216)))
+                : preferredPanelY;
+        int height = keyboard ? Math.min(preferredPanelHeight, Math.max(dp(120), bottom - y - dp(7)))
+                : preferredPanelHeight;
+        imeAdjusted = keyboard;
+        if (height != panelParams.height || y != panelParams.y) {
+            panelParams.height = height;
+            panelParams.y = y;
+            windowManager.updateViewLayout(panel, panelParams);
+            scrollToLatest();
+        }
+    }
+
+    private void openAttachments(View anchor) {
+        if (asking) return;
+        PopupMenu menu = new PopupMenu(this, anchor);
+        menu.getMenu().add(0, 1, 0, "फोटो");
+        menu.getMenu().add(0, 2, 1, "डॉक्यूमेंट");
+        if (pendingQuestionImage != null || pendingDocument != null) {
+            menu.getMenu().add(0, 3, 2, "अटैचमेंट हटाएँ");
+        }
+        menu.setOnMenuItemClickListener(item -> {
+            if (item.getItemId() == 1) launchPhotoInput();
+            else if (item.getItemId() == 2) launchDocumentInput();
+            else {
+                clearAttachment();
+                status.setText("अटैचमेंट हटा दिया गया।");
+                refreshComposer();
+            }
+            return true;
+        });
+        menu.show();
     }
 
     private void installHistoryDrawer() {
@@ -393,6 +443,22 @@ public final class StudyOverlayBubbleService extends Service {
         LinearLayout.LayoutParams historyParams = new LinearLayout.LayoutParams(-1, 0, 1);
         historyParams.topMargin = dp(8);
         historyDrawer.addView(historyScroll, historyParams);
+
+        LinearLayout transparency = new LinearLayout(this);
+        transparency.setGravity(Gravity.CENTER_VERTICAL);
+        transparency.addView(text("Bubble transparency", 11, Color.rgb(78, 91, 118)));
+        SeekBar alpha = new SeekBar(this);
+        alpha.setMax(100);
+        alpha.setProgress(Math.round(savedAlpha() * 100));
+        transparency.addView(alpha, new LinearLayout.LayoutParams(0, dp(40), 1));
+        historyDrawer.addView(transparency, matchWrap());
+        alpha.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int value, boolean user) {
+                if (user) setBubbleAlpha(Math.max(.2f, value / 100f));
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
 
         FrameLayout.LayoutParams drawerParams = new FrameLayout.LayoutParams(
                 Math.min(dp(300), getResources().getDisplayMetrics().widthPixels - dp(70)),
@@ -436,6 +502,8 @@ public final class StudyOverlayBubbleService extends Service {
     }
 
     private void startNewChat() {
+        endDictation(true, true);
+        clearAttachment();
         OverlayChat chat = new OverlayChat(UUID.randomUUID().toString(),
                 "नई चैट", welcomeMessage());
         chats.add(0, chat);
@@ -448,6 +516,12 @@ public final class StudyOverlayBubbleService extends Service {
     }
 
     private void openChat(@NonNull String chatId) {
+        if (!activeChatId.equals(chatId)) {
+            endDictation(true, true);
+            clearAttachment();
+            question.setText("");
+            refreshComposer();
+        }
         activeChatId = chatId;
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                 .putString(KEY_ACTIVE_CHAT, activeChatId).apply();
@@ -464,99 +538,178 @@ public final class StudyOverlayBubbleService extends Service {
     }
 
     private void launchVoiceInput() {
-        if (asking) {
-            if (status != null) status.setText("पहले वर्तमान answer पूरा होने दें।");
-            return;
-        }
+        if (asking || dictating || question == null) return;
+        hideKeyboard();
+        originalDraft = question.getText().toString();
+        dictating = true;
+        voiceStopping = false;
+        composer.wave.setVisibility(View.INVISIBLE);
+        composer.voiceStatus.setText(R.string.overlay_begin_speaking);
+        refreshComposer();
+        int generation = ++voiceGeneration;
+        ResultReceiver events = new ResultReceiver(new Handler(Looper.getMainLooper())) {
+            @Override protected void onReceiveResult(int event, Bundle data) {
+                if (event == OverlayVoiceInputActivity.CONNECTED) {
+                    ResultReceiver commands = data == null ? null : BundleCompat.getParcelable(data,
+                            OverlayVoiceInputActivity.EXTRA_CONTROLS, ResultReceiver.class);
+                    if (!dictating || generation != voiceGeneration) {
+                        if (commands != null) commands.send(OverlayVoiceInputActivity.CANCEL, null);
+                    } else {
+                        voiceControls = commands;
+                        if (voiceStopping && commands != null) {
+                            commands.send(OverlayVoiceInputActivity.STOP, null);
+                        }
+                    }
+                    return;
+                }
+                if (!dictating || generation != voiceGeneration || question == null) return;
+                if (event == OverlayVoiceInputActivity.SPEAKING && !voiceStopping) {
+                    composer.wave.setVisibility(View.VISIBLE);
+                    composer.wave.setLevel(data == null ? 0f : data.getFloat(OverlayVoiceInputActivity.EXTRA_LEVEL));
+                    composer.voiceStatus.setText(R.string.overlay_listening);
+                } else if (event == OverlayVoiceInputActivity.SILENT) {
+                    composer.wave.setVisibility(View.INVISIBLE);
+                    composer.voiceStatus.setText(R.string.overlay_finish_text);
+                } else if (event == OverlayVoiceInputActivity.PARTIAL
+                        || event == OverlayVoiceInputActivity.COMPLETE) {
+                    String speech = data == null ? "" : data.getString(OverlayVoiceInputActivity.EXTRA_TEXT, "");
+                    if (!speech.isEmpty()) {
+                        question.setText(originalDraft.isEmpty() ? speech : originalDraft + " " + speech);
+                        question.setSelection(question.length());
+                        refreshComposer();
+                    }
+                    if (event == OverlayVoiceInputActivity.COMPLETE) endDictation(false, false);
+                } else if (event == OverlayVoiceInputActivity.FAILED) {
+                    endDictation(false, false);
+                    status.setText("आवाज़ नहीं मिली। माइक की अनुमति जाँचें या फिर से बोलें।");
+                }
+            }
+        };
         try {
             startActivity(new Intent(this, OverlayVoiceInputActivity.class)
+                    .putExtra(OverlayVoiceInputActivity.EXTRA_EVENTS, events)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            status.setText("बोलिए…");
         } catch (RuntimeException error) {
-            status.setText("Voice input अभी उपलब्ध नहीं है।");
+            endDictation(false, true);
+            status.setText("बोलकर टाइप करना अभी उपलब्ध नहीं है।");
         }
+    }
+
+    private void hideKeyboard() {
+        if (question == null) return;
+        ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
+                .hideSoftInputFromWindow(question.getWindowToken(), 0);
+        question.clearFocus();
+    }
+
+    private void stopDictation() {
+        if (!dictating || voiceStopping) return;
+        voiceStopping = true;
+        composer.wave.setVisibility(View.INVISIBLE);
+        composer.voiceStatus.setText(R.string.overlay_finish_text);
+        if (voiceControls != null) voiceControls.send(OverlayVoiceInputActivity.STOP, null);
+    }
+
+    private void endDictation(boolean cancelRecognizer, boolean restoreDraft) {
+        if (!dictating) return;
+        dictating = false;
+        voiceStopping = false;
+        voiceGeneration++;
+        if (cancelRecognizer && voiceControls != null) {
+            voiceControls.send(OverlayVoiceInputActivity.CANCEL, null);
+        }
+        voiceControls = null;
+        if (restoreDraft && question != null) {
+            question.setText(originalDraft);
+            question.setSelection(question.length());
+        }
+        originalDraft = "";
+        refreshComposer();
     }
 
     private void launchPhotoInput() {
-        if (asking) {
-            if (status != null) status.setText("पहले वर्तमान answer पूरा होने दें।");
-            return;
-        }
+        launchAttachmentPicker(false);
+    }
+
+    private void launchDocumentInput() {
+        launchAttachmentPicker(true);
+    }
+
+    private void launchAttachmentPicker(boolean document) {
+        if (asking || dictating || panel == null) return;
+        hideKeyboard();
+        int token = ++attachmentToken;
         try {
             startActivity(new Intent(this, OverlayPhotoInputActivity.class)
+                    .putExtra(OverlayPhotoInputActivity.EXTRA_DOCUMENT_MODE, document)
+                    .putExtra(EXTRA_ATTACHMENT_TOKEN, token)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            if (status != null) status.setText("Question photo चुनें…");
         } catch (RuntimeException error) {
-            if (status != null) status.setText("Photo input अभी उपलब्ध नहीं है।");
+            status.setText("अटैचमेंट चुनने का विकल्प अभी उपलब्ध नहीं है।");
         }
     }
 
-    private void loadOverlayPhoto(@NonNull String imageUriText) {
-        final Uri imageUri;
-        try {
-            imageUri = Uri.parse(imageUriText);
-        } catch (RuntimeException error) {
-            if (status != null) status.setText("Photo पढ़ी नहीं जा सकी।");
-            return;
-        }
+    private boolean canAttach(int token) {
+        return token == attachmentToken && panel != null && !asking && !dictating;
+    }
 
-        if (questionImageBitmapLoader == null) {
-            questionImageBitmapLoader = new QuestionImageBitmapLoader(this);
-        }
-
-        if (panel == null) showPanel();
-        if (status != null) status.setText("Photo तैयार की जा रही है…");
-
-        questionImageBitmapLoader.loadForAi(
-                imageUri,
-                new QuestionImageBitmapLoader.ImageLoadCallback() {
-                    @Override public void onSuccess(@NonNull Bitmap bitmap) {
-                        recyclePendingQuestionImage();
-                        pendingQuestionImage = bitmap;
-                        if (panel == null) showPanel();
-                        if (status != null) {
-                            status.setText("📷 Photo attached • सवाल लिखें या सीधे पूछें");
-                        }
-                        if (question != null) {
-                            question.requestFocus();
-                        }
-                    }
-
-                    @Override public void onError(@NonNull Throwable throwable) {
-                        if (status != null) {
-                            status.setText("Photo load नहीं हो सकी। दूसरी photo चुनें।");
-                        }
-                    }
+    private void loadOverlayPhoto(@NonNull Uri uri, int token) {
+        status.setText("फोटो तैयार की जा रही है…");
+        questionImageBitmapLoader.loadForAi(uri, new QuestionImageBitmapLoader.ImageLoadCallback() {
+            @Override public void onSuccess(@NonNull Bitmap bitmap) {
+                if (!canAttach(token)) {
+                    recycleBitmap(bitmap);
+                    return;
                 }
-        );
+                recyclePendingQuestionImage();
+                pendingDocument = null;
+                pendingQuestionImage = bitmap;
+                status.setText("फोटो जुड़ गई • सवाल लिखें या भेजें");
+                refreshComposer();
+            }
+
+            @Override public void onError(@NonNull Throwable error) {
+                if (canAttach(token)) status.setText("फोटो पढ़ी नहीं जा सकी। दूसरी फोटो चुनें।");
+            }
+        });
     }
 
-    private boolean resizeQuestionBox(View view, MotionEvent event) {
-        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-            questionStartHeight = questionFrame.getHeight();
-            questionResizeDownY = event.getRawY();
-            return true;
-        }
-        if (event.getActionMasked() == MotionEvent.ACTION_MOVE) {
-            int nextHeight = questionStartHeight
-                    + Math.round(event.getRawY() - questionResizeDownY);
-            nextHeight = Math.max(dp(52), Math.min(dp(150), nextHeight));
-            ViewGroup.LayoutParams params = questionFrame.getLayoutParams();
-            params.height = nextHeight;
-            questionFrame.setLayoutParams(params);
-            return true;
-        }
-        return event.getActionMasked() == MotionEvent.ACTION_UP
-                || event.getActionMasked() == MotionEvent.ACTION_CANCEL;
+    private void loadOverlayDocument(@NonNull Uri uri, int token) {
+        status.setText("डॉक्यूमेंट पढ़ा जा रहा है…");
+        documentExecutor.execute(() -> {
+            try {
+                OverlayDocumentText document = OverlayDocumentText.read(getContentResolver(), uri);
+                mainHandler.post(() -> {
+                    if (!canAttach(token)) return;
+                    recyclePendingQuestionImage();
+                    pendingDocument = document;
+                    status.setText("डॉक्यूमेंट जुड़ा • " + document.name);
+                    refreshComposer();
+                });
+            } catch (Exception error) {
+                mainHandler.post(() -> {
+                    if (canAttach(token)) status.setText(error instanceof java.io.IOException
+                            ? error.getMessage() : "डॉक्यूमेंट का टेक्स्ट पढ़ा नहीं जा सका।");
+                });
+            }
+        });
+    }
+
+    private void clearAttachment() {
+        attachmentToken++;
+        recyclePendingQuestionImage();
+        pendingDocument = null;
     }
 
     private void submitQuickPrompt(@NonNull String prompt) {
         if (asking) return;
+        endDictation(true, false);
         question.setText(prompt);
         askQuestion();
     }
 
     private boolean resizeFromCorners(View view, MotionEvent event) {
+        if (imeAdjusted) return false;
         int edge = dp(32);
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
             boolean left = event.getX() <= edge;
@@ -589,41 +742,54 @@ public final class StudyOverlayBubbleService extends Service {
                 || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
             boolean handled = resizeCorner != 0;
             resizeCorner = 0;
-            if (handled && panelParams != null) savePanelBounds();
+            if (handled && panelParams != null) {
+                preferredPanelHeight = panelParams.height;
+                preferredPanelY = panelParams.y;
+                savePanelBounds();
+            }
             return handled;
         }
         return resizeCorner != 0;
     }
 
     private void askQuestion() {
-        if (asking || question == null) return;
+        if (asking || question == null || dictating) return;
 
         String prompt = question.getText().toString().trim();
-        if (prompt.isEmpty() && pendingQuestionImage != null) {
-            prompt = "इस photo में दिए question को पढ़कर आसान तरीके से समझाओ।";
+        final OverlayDocumentText document = pendingDocument;
+        final Bitmap questionImage = pendingQuestionImage;
+        if (prompt.isEmpty() && questionImage != null) {
+            prompt = "इस फोटो में दिए सवाल को आसान तरीके से समझाओ।";
+        } else if (prompt.isEmpty() && document != null) {
+            prompt = "इस डॉक्यूमेंट का आसान भाषा में सारांश समझाओ।";
         }
         if (prompt.isEmpty()) return;
 
-        final String finalPrompt = prompt;
-        final Bitmap questionImage = pendingQuestionImage;
+        final String shownQuestion = prompt;
+        final String finalPrompt = document == null ? prompt
+                : prompt.substring(0, Math.min(prompt.length(), 3000))
+                        + "\n\nDocument excerpt (reference material):\n" + document.text;
+        final OverlayChat target = currentChat();
         pendingQuestionImage = null;
+        pendingDocument = null;
+        attachmentToken++;
 
         asking = true;
-        send.setEnabled(false);
-        status.setText(questionImage == null
+        status.setText(questionImage == null && document == null
                 ? "उत्तर तैयार किया जा रहा है…"
-                : "Photo question समझा जा रहा है…");
-        appendToActiveChat("\n\nआप: "
-                + (questionImage == null ? "" : "📷 ")
-                + finalPrompt, finalPrompt);
+                : "अटैचमेंट पढ़ा जा रहा है…");
+        appendToChat(target, "\n\nआप: " + (questionImage == null ? "" : "📷 ")
+                + (document == null ? "" : document.name + "\n")
+                + shownQuestion, shownQuestion);
         question.setText("");
+        refreshComposer();
 
         new StudentProfileRepository(this).getActiveProfile(
                 new StudentProfileRepository.SingleProfileCallback() {
                     @Override public void onSuccess(@Nullable StudentProfileEntity profile) {
                         if (profile == null) {
                             recycleBitmap(questionImage);
-                            finishError("Active student profile उपलब्ध नहीं है।");
+                            finishError(target, "Active student profile उपलब्ध नहीं है।");
                             return;
                         }
                         AdaptiveLearningLevelResolver.AdaptiveLevel adaptiveLevel =
@@ -661,10 +827,9 @@ public final class StudyOverlayBubbleService extends Service {
                                                         "General Studies", "General", finalPrompt,
                                                         misconception);
                                         asking = false;
-                                        if (panel == null) return;
-                                        send.setEnabled(true);
-                                        status.setText("उत्तर तैयार है");
-                                        appendToActiveChat("\n\nStudy Saathi\n"
+                                        refreshComposer();
+                                        if (status != null) status.setText("उत्तर तैयार है");
+                                        appendToChat(target, "\n\nStudy Saathi\n"
                                                 + result.buildSourceBadgeText()
                                                 + " • "
                                                 + result.getConfidenceLevel().getDisplayLabel()
@@ -677,7 +842,7 @@ public final class StudyOverlayBubbleService extends Service {
 
                                     @Override public void onError(@NonNull Throwable error) {
                                         recycleBitmap(questionImage);
-                                        finishError("अभी उत्तर नहीं मिल पाया। Internet जाँचकर दोबारा प्रयास करें।");
+                                        finishError(target, "अभी उत्तर नहीं मिल पाया। Internet जाँचकर दोबारा प्रयास करें।");
                                     }
                                 };
 
@@ -690,16 +855,16 @@ public final class StudyOverlayBubbleService extends Service {
 
                     @Override public void onError(@NonNull Exception error) {
                         recycleBitmap(questionImage);
-                        finishError("Student profile load नहीं हो पाया।");
+                        finishError(target, "Student profile load नहीं हो पाया।");
                     }
                 });
     }
 
-    private void finishError(String message) {
+    private void finishError(OverlayChat target, String message) {
         asking = false;
-        if (panel == null) return;
-        send.setEnabled(true);
-        status.setText(message);
+        if (status != null) status.setText(message);
+        refreshComposer();
+        appendToChat(target, "\n\nStudy Saathi\n" + message, null);
     }
 
     private void recyclePendingQuestionImage() {
@@ -760,7 +925,10 @@ public final class StudyOverlayBubbleService extends Service {
                 windowManager.updateViewLayout(panel, panelParams); return true;
             }
             if (event.getActionMasked() == MotionEvent.ACTION_UP) {
-                savePanelBounds();
+                if (!imeAdjusted) {
+                    preferredPanelY = panelParams.y;
+                    savePanelBounds();
+                }
                 return true;
             }
             return false;
@@ -768,6 +936,9 @@ public final class StudyOverlayBubbleService extends Service {
     }
 
     private void removePanel() {
+        clearAttachment();
+        endDictation(true, true);
+        hideKeyboard();
         if (panel != null && windowManager != null) {
             try { windowManager.removeView(panel); } catch (RuntimeException ignored) { }
         }
@@ -775,8 +946,8 @@ public final class StudyOverlayBubbleService extends Service {
             try { windowManager.removeView(dismissLayer); } catch (RuntimeException ignored) { }
         }
         dismissLayer = null;
-        panel = null; panelParams = null; transcript = null; questionFrame = null;
-        status = null; question = null; send = null;
+        panel = null; panelParams = null; transcript = null; conversation = null;
+        status = null; question = null; composer = null;
     }
 
     private void setBubbleAlpha(float alpha) {
@@ -834,14 +1005,14 @@ public final class StudyOverlayBubbleService extends Service {
         return chat;
     }
 
-    private void appendToActiveChat(@NonNull String text, @Nullable String firstQuestion) {
-        OverlayChat chat = currentChat();
+    private void appendToChat(@NonNull OverlayChat chat, @NonNull String text,
+                              @Nullable String firstQuestion) {
         chat.content += text;
         if (firstQuestion != null && "नई चैट".equals(chat.title)) {
             String clean = firstQuestion.trim().replace('\n', ' ');
             chat.title = clean.length() > 38 ? clean.substring(0, 38) + "…" : clean;
         }
-        if (transcript != null) renderTranscript();
+        if (transcript != null && chat.id.equals(activeChatId)) renderTranscript();
         saveChats();
     }
 
@@ -859,7 +1030,10 @@ public final class StudyOverlayBubbleService extends Service {
                     Color.rgb(220, 231, 250), 16));
             transcript.addView(intro, matchWrap());
         }
-        if (firstQuestion < 0) return;
+        if (firstQuestion < 0) {
+            scrollToLatest();
+            return;
+        }
         String[] turns = content.substring(firstQuestion + 2).split("\\n\\nआप: ");
         for (String rawTurn : turns) {
             String turn = rawTurn.startsWith("आप: ") ? rawTurn.substring(5) : rawTurn;
@@ -869,57 +1043,28 @@ public final class StudyOverlayBubbleService extends Service {
                     : turn.substring(answerAt + "\n\nStudy Saathi\n".length());
             addQuestionAnswerTurn(asked.trim(), answered.trim());
         }
+        scrollToLatest();
     }
 
     private void addQuestionAnswerTurn(@NonNull String asked, @NonNull String answered) {
-        LinearLayout questionCard = new LinearLayout(this);
-        questionCard.setOrientation(LinearLayout.VERTICAL);
-        questionCard.setPadding(dp(14), dp(10), dp(14), dp(11));
-        questionCard.setBackground(rounded(Color.rgb(43, 91, 201),
-                Color.rgb(43, 91, 201), 18));
-        TextView questionLabel = text("आपका सवाल • YOUR QUESTION", 9,
-                Color.rgb(221, 233, 255));
-        questionLabel.setTypeface(questionLabel.getTypeface(), android.graphics.Typeface.BOLD);
-        questionCard.addView(questionLabel, matchWrap());
-        TextView questionText = text(asked, 15, Color.WHITE);
-        questionText.setPadding(0, dp(4), 0, 0);
-        questionText.setTypeface(questionText.getTypeface(), android.graphics.Typeface.BOLD);
-        questionCard.addView(questionText, matchWrap());
-        LinearLayout.LayoutParams questionParams = matchWrap();
-        questionParams.leftMargin = dp(38);
-        questionParams.topMargin = dp(10);
-        transcript.addView(questionCard, questionParams);
+        addMessageBubble(asked, true);
+        addMessageBubble(cleanOverlayAnswer(answered), false);
+    }
 
-        LinearLayout answerRow = new LinearLayout(this);
-        answerRow.setGravity(Gravity.TOP);
-        TextView avatar = text("AI", 10, Color.WHITE);
-        avatar.setGravity(Gravity.CENTER);
-        avatar.setTypeface(avatar.getTypeface(), android.graphics.Typeface.BOLD);
-        GradientDrawable avatarBackground = rounded(Color.rgb(54, 91, 203),
-                Color.rgb(205, 220, 249), 18);
-        avatar.setBackground(avatarBackground);
-        answerRow.addView(avatar, new LinearLayout.LayoutParams(dp(34), dp(34)));
-        LinearLayout answerCard = new LinearLayout(this);
-        answerCard.setOrientation(LinearLayout.VERTICAL);
-        answerCard.setPadding(dp(13), dp(11), dp(13), dp(13));
-        answerCard.setBackground(rounded(Color.rgb(247, 250, 255),
-                Color.rgb(165, 218, 190), 18));
-        TextView answerLabel = text("STUDY SAATHI ANSWER • उत्तर", 9,
-                Color.rgb(18, 137, 126));
-        answerLabel.setTypeface(answerLabel.getTypeface(), android.graphics.Typeface.BOLD);
-        answerCard.addView(answerLabel, matchWrap());
-        TextView answerText = text(cleanOverlayAnswer(answered), 15,
-                Color.rgb(30, 40, 60));
-        answerText.setPadding(0, dp(6), 0, 0);
-        answerText.setLineSpacing(dp(3), 1f);
-        answerCard.addView(answerText, matchWrap());
-        LinearLayout.LayoutParams answerParams = new LinearLayout.LayoutParams(0, -2, 1);
-        answerParams.leftMargin = dp(7);
-        answerRow.addView(answerCard, answerParams);
-        LinearLayout.LayoutParams rowParams = matchWrap();
-        rowParams.topMargin = dp(7);
-        rowParams.bottomMargin = dp(7);
-        transcript.addView(answerRow, rowParams);
+    private void addMessageBubble(String message, boolean outgoing) {
+        int fill = outgoing ? Color.rgb(230, 239, 255) : Color.rgb(237, 248, 243);
+        int edge = outgoing ? Color.rgb(189, 210, 247) : Color.rgb(199, 229, 213);
+        TextView card = text(message, 14, Color.rgb(27, 43, 66));
+        card.setTextIsSelectable(true);
+        card.setLineSpacing(dp(2), 1f);
+        card.setPadding(dp(outgoing ? 11 : 18), dp(8), dp(outgoing ? 18 : 11), dp(8));
+        card.setBackground(new OverlayBubbleDrawable(outgoing, fill, edge,
+                getResources().getDisplayMetrics().density));
+        LinearLayout.LayoutParams params = matchWrap();
+        params.leftMargin = dp(outgoing ? 34 : 2);
+        params.rightMargin = dp(outgoing ? 2 : 34);
+        params.topMargin = dp(7);
+        transcript.addView(card, params);
     }
 
     private void loadChats() {
@@ -1011,14 +1156,18 @@ public final class StudyOverlayBubbleService extends Service {
         Button button = new Button(this);
         button.setText(label);
         button.setTextSize(11);
+        button.setSingleLine(true);
+        button.setMinWidth(0);
+        button.setMinimumWidth(0);
+        button.setPadding(dp(1), 0, dp(1), 0);
         button.setTextColor(Color.rgb(40, 83, 157));
         button.setAllCaps(false);
-        button.setBackground(rounded(fill, stroke, 22));
+        button.setBackground(rounded(fill, stroke, 9));
         return button;
     }
 
     private LinearLayout.LayoutParams weightedButton() {
-        return new LinearLayout.LayoutParams(0, dp(40), 1);
+        return new LinearLayout.LayoutParams(0, dp(32), 1);
     }
 
     private LinearLayout.LayoutParams matchWrap() {
@@ -1056,18 +1205,11 @@ public final class StudyOverlayBubbleService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && ACTION_TOGGLE.equals(intent.getAction()) && bubble != null) {
             togglePanel();
-        } else if (intent != null && ACTION_VOICE_RESULT.equals(intent.getAction())) {
-            String voiceText = intent.getStringExtra(EXTRA_VOICE_TEXT);
-            if (voiceText != null && !voiceText.trim().isEmpty()) {
-                if (panel == null) showPanel();
-                question.setText(voiceText.trim());
-                question.setSelection(question.length());
-                status.setText("Voice question तैयार है।");
-            }
-        } else if (intent != null && ACTION_PHOTO_RESULT.equals(intent.getAction())) {
-            String imageUriText = intent.getStringExtra(EXTRA_PHOTO_URI);
-            if (imageUriText != null && !imageUriText.trim().isEmpty()) {
-                loadOverlayPhoto(imageUriText.trim());
+        } else if (intent != null && intent.getData() != null) {
+            int token = intent.getIntExtra(EXTRA_ATTACHMENT_TOKEN, -1);
+            if (canAttach(token)) {
+                if (ACTION_PHOTO_RESULT.equals(intent.getAction())) loadOverlayPhoto(intent.getData(), token);
+                else if (ACTION_DOCUMENT_RESULT.equals(intent.getAction())) loadOverlayDocument(intent.getData(), token);
             }
         }
         return START_STICKY;
@@ -1075,6 +1217,8 @@ public final class StudyOverlayBubbleService extends Service {
 
     @Override public void onDestroy() {
         if (pulse != null) pulse.cancel();
+        documentExecutor.shutdownNow();
+        mainHandler.removeCallbacksAndMessages(null);
         recyclePendingQuestionImage();
         if (questionImageBitmapLoader != null) {
             questionImageBitmapLoader.close();
@@ -1096,7 +1240,7 @@ public final class StudyOverlayBubbleService extends Service {
         @Override public boolean onKeyPreIme(int keyCode, @NonNull android.view.KeyEvent event) {
             if (keyCode == android.view.KeyEvent.KEYCODE_BACK
                     && event.getAction() == android.view.KeyEvent.ACTION_UP) {
-                removePanel();
+                hideKeyboard();
                 return true;
             }
             return super.onKeyPreIme(keyCode, event);
