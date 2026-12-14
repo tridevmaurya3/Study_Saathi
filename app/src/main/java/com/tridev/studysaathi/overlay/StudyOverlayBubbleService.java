@@ -23,6 +23,11 @@ import android.view.inputmethod.EditorInfo;
 import android.widget.PopupMenu;
 import androidx.core.os.BundleCompat;
 import android.graphics.drawable.GradientDrawable;
+import android.media.AudioAttributes;
+import android.media.MediaPlayer;
+import android.os.SystemClock;
+import java.io.File;
+import java.io.IOException;
 import android.net.Uri;
 import android.os.Build;
 import android.os.IBinder;
@@ -123,6 +128,23 @@ public final class StudyOverlayBubbleService extends Service {
     private float resizeDownX;
     private float resizeDownY;
     private final List<OverlayChat> chats = new ArrayList<>();
+    private OverlayVoiceNoteView noteRow;
+    private String draftNoteId;
+    private ResultReceiver noteControls;
+    private boolean noteRecording;
+    private boolean noteReady;
+    private boolean noteStopping;
+    private long noteStartedAt;
+    private long noteDuration;
+    private MediaPlayer notePlayer;
+    private String playingNoteId;
+    private final Runnable updateNoteClock = new Runnable() {
+        @Override public void run() {
+            if (!noteRecording) return;
+            refreshNoteRow();
+            mainHandler.postDelayed(this, 250);
+        }
+    };
     private String activeChatId = "";
 
     public static void start(@NonNull Context context) {
@@ -155,6 +177,7 @@ public final class StudyOverlayBubbleService extends Service {
         tutorClient = new FirebaseStudyTutorClient(this);
         questionImageBitmapLoader = new QuestionImageBitmapLoader(this);
         loadChats();
+        OverlayVoiceNoteFile.removeStaleDrafts(this);
         showBubble();
     }
 
@@ -264,6 +287,18 @@ public final class StudyOverlayBubbleService extends Service {
             endDictation(true, false);
             askQuestion();
         });
+        noteRow = new OverlayVoiceNoteView(this);
+        noteRow.setBackground(rounded(Color.WHITE, Color.rgb(181, 202, 234), 18));
+        LinearLayout.LayoutParams noteParams = matchWrap();
+        noteParams.topMargin = dp(5);
+        body.addView(noteRow, noteParams);
+        noteRow.remove.setOnClickListener(view -> clearVoiceNote());
+        noteRow.stop.setOnClickListener(view -> stopVoiceNote());
+        noteRow.play.setOnClickListener(view -> {
+            if (draftNoteId != null && noteReady) playVoiceNote(draftNoteId, true);
+        });
+        noteRow.send.setOnClickListener(view -> sendVoiceNote());
+        refreshNoteRow();
         refreshComposer();
         renderTranscript();
 
@@ -323,6 +358,10 @@ public final class StudyOverlayBubbleService extends Service {
                     && event.getAction() == android.view.KeyEvent.ACTION_UP) {
                 if (dictating) {
                     endDictation(true, true);
+                    return true;
+                }
+                if (draftNoteId != null) {
+                    clearVoiceNote();
                     return true;
                 }
                 if (historyDrawer != null
@@ -393,12 +432,14 @@ public final class StudyOverlayBubbleService extends Service {
         PopupMenu menu = new PopupMenu(this, anchor);
         menu.getMenu().add(0, 1, 0, "फोटो");
         menu.getMenu().add(0, 2, 1, "डॉक्यूमेंट");
+        menu.getMenu().add(0, 4, 2, "वॉइस नोट");
         if (pendingQuestionImage != null || pendingDocument != null) {
-            menu.getMenu().add(0, 3, 2, "अटैचमेंट हटाएँ");
+            menu.getMenu().add(0, 3, 3, "अटैचमेंट हटाएँ");
         }
         menu.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == 1) launchPhotoInput();
             else if (item.getItemId() == 2) launchDocumentInput();
+            else if (item.getItemId() == 4) startVoiceNote();
             else {
                 clearAttachment();
                 status.setText("अटैचमेंट हटा दिया गया।");
@@ -407,6 +448,161 @@ public final class StudyOverlayBubbleService extends Service {
             return true;
         });
         menu.show();
+    }
+
+    private void startVoiceNote() {
+        if (asking || dictating || draftNoteId != null) return;
+        hideKeyboard();
+        releaseNotePlayer();
+        String id = OverlayVoiceNoteFile.newId();
+        draftNoteId = id;
+        refreshNoteRow();
+        ResultReceiver events = new ResultReceiver(mainHandler) {
+            @Override protected void onReceiveResult(int code, Bundle data) {
+                boolean current = id.equals(draftNoteId) && panel != null;
+                if (code == OverlayVoiceNoteActivity.CONNECTED) {
+                    ResultReceiver controls = data == null ? null : BundleCompat.getParcelable(data,
+                            OverlayVoiceNoteActivity.EXTRA_CONTROLS, ResultReceiver.class);
+                    if (current) noteControls = controls;
+                    else if (controls != null) controls.send(OverlayVoiceNoteActivity.CANCEL, null);
+                    return;
+                }
+                if (!current) {
+                    if (code == OverlayVoiceNoteActivity.READY) {
+                        OverlayVoiceNoteFile.draft(StudyOverlayBubbleService.this, id).delete();
+                    }
+                    return;
+                }
+                if (code == OverlayVoiceNoteActivity.STARTED) {
+                    noteRecording = true;
+                    noteStartedAt = SystemClock.elapsedRealtime();
+                    mainHandler.post(updateNoteClock);
+                } else if (code == OverlayVoiceNoteActivity.READY) {
+                    noteRecording = false;
+                    noteReady = true;
+                    noteDuration = data == null ? 0 : data.getLong(OverlayVoiceNoteActivity.EXTRA_DURATION);
+                    mainHandler.removeCallbacks(updateNoteClock);
+                    refreshNoteRow();
+                } else if (code == OverlayVoiceNoteActivity.FAILED) {
+                    clearVoiceNote();
+                    status.setText("वॉइस नोट रिकॉर्ड नहीं हुआ। माइक की अनुमति जाँचें और फिर कोशिश करें।");
+                }
+            }
+        };
+        try {
+            startActivity(new Intent(this, OverlayVoiceNoteActivity.class)
+                    .putExtra(OverlayVoiceNoteActivity.EXTRA_ID, id)
+                    .putExtra(OverlayVoiceNoteActivity.EXTRA_EVENTS, events)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (RuntimeException error) {
+            clearVoiceNote();
+            status.setText("वॉइस रिकॉर्डिंग अभी उपलब्ध नहीं है।");
+        }
+    }
+
+    private void stopVoiceNote() {
+        if (!noteRecording || noteStopping || noteControls == null) return;
+        noteStopping = true;
+        noteControls.send(OverlayVoiceNoteActivity.STOP, null);
+        refreshNoteRow();
+    }
+
+    private void refreshNoteRow() {
+        if (noteRow == null || composer == null) return;
+        boolean visible = draftNoteId != null;
+        noteRow.setVisibility(visible ? View.VISIBLE : View.GONE);
+        composer.setVisibility(visible ? View.GONE : View.VISIBLE);
+        if (visible) {
+            noteRow.render(noteReady, noteRecording, draftNoteId.equals(playingNoteId),
+                    noteRecording ? OverlayVoiceNoteFile.elapsed(noteStartedAt) : noteDuration);
+            noteRow.stop.setEnabled(!noteStopping);
+        }
+    }
+
+    private void clearVoiceNote() {
+        String id = draftNoteId;
+        draftNoteId = null;
+        if (noteControls != null && !noteReady) {
+            noteControls.send(OverlayVoiceNoteActivity.CANCEL, null);
+        }
+        if (id != null && id.equals(playingNoteId)) releaseNotePlayer();
+        if (id != null && noteReady) OverlayVoiceNoteFile.draft(this, id).delete();
+        noteControls = null;
+        noteReady = false;
+        noteRecording = false;
+        noteStopping = false;
+        noteDuration = 0;
+        mainHandler.removeCallbacks(updateNoteClock);
+        refreshNoteRow();
+    }
+
+    private void playVoiceNote(String id, boolean draft) {
+        if (id.equals(playingNoteId)) {
+            releaseNotePlayer();
+            refreshNoteRow();
+            if (transcript != null) renderTranscript(false);
+            return;
+        }
+        releaseNotePlayer();
+        File file = draft ? OverlayVoiceNoteFile.draft(this, id) : OverlayVoiceNoteFile.sent(this, id);
+        MediaPlayer player = new MediaPlayer();
+        notePlayer = player;
+        playingNoteId = id;
+        try {
+            player.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+            player.setDataSource(file.getAbsolutePath());
+            player.setOnPreparedListener(ready -> {
+                if (notePlayer == ready) {
+                    try { ready.start(); }
+                    catch (RuntimeException error) { finishNotePlayback(ready, true); }
+                }
+            });
+            player.setOnCompletionListener(complete -> finishNotePlayback(complete, false));
+            player.setOnErrorListener((failed, what, extra) -> {
+                finishNotePlayback(failed, true);
+                return true;
+            });
+            player.prepareAsync();
+        } catch (IOException | RuntimeException error) {
+            finishNotePlayback(player, true);
+        }
+        refreshNoteRow();
+        if (transcript != null) renderTranscript(false);
+    }
+
+    private void finishNotePlayback(MediaPlayer player, boolean failed) {
+        if (notePlayer != player) return;
+        releaseNotePlayer();
+        refreshNoteRow();
+        if (transcript != null) renderTranscript(false);
+        if (failed && status != null) status.setText("वॉइस नोट चल नहीं सका।");
+    }
+
+    private void releaseNotePlayer() {
+        if (notePlayer != null) {
+            notePlayer.release();
+            notePlayer = null;
+        }
+        playingNoteId = null;
+    }
+
+    private void sendVoiceNote() {
+        if (!noteReady || asking || draftNoteId == null) return;
+        String id = draftNoteId;
+        long duration = noteDuration;
+        releaseNotePlayer();
+        byte[] audio;
+        try {
+            audio = OverlayVoiceNoteFile.commit(this, id);
+        } catch (IOException error) {
+            status.setText("वॉइस नोट सेव नहीं हो सका। फिर कोशिश करें।");
+            refreshNoteRow();
+            return;
+        }
+        clearVoiceNote();
+        askQuestion(id, duration, audio);
     }
 
     private void installHistoryDrawer() {
@@ -502,6 +698,8 @@ public final class StudyOverlayBubbleService extends Service {
     }
 
     private void startNewChat() {
+        clearVoiceNote();
+        releaseNotePlayer();
         endDictation(true, true);
         clearAttachment();
         OverlayChat chat = new OverlayChat(UUID.randomUUID().toString(),
@@ -517,6 +715,8 @@ public final class StudyOverlayBubbleService extends Service {
 
     private void openChat(@NonNull String chatId) {
         if (!activeChatId.equals(chatId)) {
+            clearVoiceNote();
+            releaseNotePlayer();
             endDictation(true, true);
             clearAttachment();
             question.setText("");
@@ -702,7 +902,7 @@ public final class StudyOverlayBubbleService extends Service {
     }
 
     private void submitQuickPrompt(@NonNull String prompt) {
-        if (asking) return;
+        if (asking || draftNoteId != null) return;
         endDictation(true, false);
         question.setText(prompt);
         askQuestion();
@@ -753,11 +953,17 @@ public final class StudyOverlayBubbleService extends Service {
     }
 
     private void askQuestion() {
-        if (asking || question == null || dictating) return;
+        askQuestion(null, 0, null);
+    }
 
-        String prompt = question.getText().toString().trim();
-        final OverlayDocumentText document = pendingDocument;
-        final Bitmap questionImage = pendingQuestionImage;
+    private void askQuestion(@Nullable String noteId, long duration, @Nullable byte[] audio) {
+        if (asking || question == null || dictating || draftNoteId != null) return;
+
+        String prompt = audio == null ? question.getText().toString().trim()
+                : "The attached voice note is the student's question. Answer the school question in it. "
+                  + "If speech is unclear, ask the student to repeat. Apply all child-safety rules to the audio.";
+        final OverlayDocumentText document = audio == null ? pendingDocument : null;
+        final Bitmap questionImage = audio == null ? pendingQuestionImage : null;
         if (prompt.isEmpty() && questionImage != null) {
             prompt = "इस फोटो में दिए सवाल को आसान तरीके से समझाओ।";
         } else if (prompt.isEmpty() && document != null) {
@@ -765,23 +971,27 @@ public final class StudyOverlayBubbleService extends Service {
         }
         if (prompt.isEmpty()) return;
 
-        final String shownQuestion = prompt;
+        final String shownQuestion = audio == null ? prompt : "वॉइस नोट · " + OverlayVoiceNoteFile.duration(duration);
         final String finalPrompt = document == null ? prompt
                 : prompt.substring(0, Math.min(prompt.length(), 3000))
                         + "\n\nDocument excerpt (reference material):\n" + document.text;
         final OverlayChat target = currentChat();
-        pendingQuestionImage = null;
-        pendingDocument = null;
-        attachmentToken++;
+        if (audio == null) {
+            pendingQuestionImage = null;
+            pendingDocument = null;
+            attachmentToken++;
+        }
+        if (noteId != null) target.voiceNotes.put(noteId, duration);
 
         asking = true;
-        status.setText(questionImage == null && document == null
+        status.setText(questionImage == null && document == null && audio == null
                 ? "उत्तर तैयार किया जा रहा है…"
                 : "अटैचमेंट पढ़ा जा रहा है…");
-        appendToChat(target, "\n\nआप: " + (questionImage == null ? "" : "📷 ")
+        appendToChat(target, "\n\nआप: " + (noteId == null ? "" : "[voice:" + noteId + "]\n")
+                + (questionImage == null ? "" : "📷 ")
                 + (document == null ? "" : document.name + "\n")
                 + shownQuestion, shownQuestion);
-        question.setText("");
+        if (audio == null) question.setText("");
         refreshComposer();
 
         new StudentProfileRepository(this).getActiveProfile(
@@ -846,7 +1056,9 @@ public final class StudyOverlayBubbleService extends Service {
                                     }
                                 };
 
-                        if (questionImage == null) {
+                        if (audio != null) {
+                            tutorClient.askAudioQuestionWithResult(request, audio, callback);
+                        } else if (questionImage == null) {
                             tutorClient.askTextQuestionWithResult(request, callback);
                         } else {
                             tutorClient.askQuestionWithResult(request, questionImage, callback);
@@ -936,6 +1148,8 @@ public final class StudyOverlayBubbleService extends Service {
     }
 
     private void removePanel() {
+        clearVoiceNote();
+        releaseNotePlayer();
         clearAttachment();
         endDictation(true, true);
         hideKeyboard();
@@ -947,7 +1161,7 @@ public final class StudyOverlayBubbleService extends Service {
         }
         dismissLayer = null;
         panel = null; panelParams = null; transcript = null; conversation = null;
-        status = null; question = null; composer = null;
+        status = null; question = null; composer = null; noteRow = null;
     }
 
     private void setBubbleAlpha(float alpha) {
@@ -1017,9 +1231,14 @@ public final class StudyOverlayBubbleService extends Service {
     }
 
     private void renderTranscript() {
+        renderTranscript(true);
+    }
+
+    private void renderTranscript(boolean scroll) {
         if (transcript == null) return;
         transcript.removeAllViews();
-        String content = currentChat().content;
+        OverlayChat chat = currentChat();
+        String content = chat.content;
         int firstQuestion = content.indexOf("\n\nआप: ");
         String welcome = firstQuestion < 0 ? content : content.substring(0, firstQuestion);
         if (!welcome.trim().isEmpty()) {
@@ -1041,17 +1260,28 @@ public final class StudyOverlayBubbleService extends Service {
             String asked = answerAt < 0 ? turn : turn.substring(0, answerAt);
             String answered = answerAt < 0 ? "उत्तर तैयार किया जा रहा है…"
                     : turn.substring(answerAt + "\n\nStudy Saathi\n".length());
-            addQuestionAnswerTurn(asked.trim(), answered.trim());
+            addQuestionAnswerTurn(chat, asked.trim(), answered.trim());
         }
-        scrollToLatest();
+        if (scroll) scrollToLatest();
     }
 
-    private void addQuestionAnswerTurn(@NonNull String asked, @NonNull String answered) {
-        addMessageBubble(asked, true);
+    private void addQuestionAnswerTurn(OverlayChat chat, String asked, String answered) {
+        int markerEnd = asked.indexOf("]\n");
+        String id = asked.startsWith("[voice:") && markerEnd > 7 ? asked.substring(7, markerEnd) : "";
+        Long duration = chat.voiceNotes.get(id);
+        if (duration != null) {
+            TextView bubble = addMessageBubble((id.equals(playingNoteId) ? "■  " : "▶  ")
+                    + "वॉइस नोट  ·  " + OverlayVoiceNoteFile.duration(duration), true);
+            bubble.setTextIsSelectable(false);
+            bubble.setContentDescription(id.equals(playingNoteId) ? "वॉइस नोट रोकें" : "वॉइस नोट सुनें");
+            bubble.setOnClickListener(view -> playVoiceNote(id, false));
+        } else {
+            addMessageBubble(asked, true);
+        }
         addMessageBubble(cleanOverlayAnswer(answered), false);
     }
 
-    private void addMessageBubble(String message, boolean outgoing) {
+    private TextView addMessageBubble(String message, boolean outgoing) {
         int fill = outgoing ? Color.rgb(230, 239, 255) : Color.rgb(237, 248, 243);
         int edge = outgoing ? Color.rgb(189, 210, 247) : Color.rgb(199, 229, 213);
         TextView card = text(message, 14, Color.rgb(27, 43, 66));
@@ -1065,6 +1295,7 @@ public final class StudyOverlayBubbleService extends Service {
         params.rightMargin = dp(outgoing ? 2 : 34);
         params.topMargin = dp(7);
         transcript.addView(card, params);
+        return card;
     }
 
     private void loadChats() {
@@ -1077,9 +1308,22 @@ public final class StudyOverlayBubbleService extends Service {
                 JSONArray array = new JSONArray(raw);
                 for (int index = 0; index < array.length(); index++) {
                     JSONObject item = array.getJSONObject(index);
-                    chats.add(new OverlayChat(item.optString("id"),
+                    OverlayChat chat = new OverlayChat(item.optString("id"),
                             item.optString("title", "पुरानी चैट"),
-                            item.optString("content", welcomeMessage())));
+                            item.optString("content", welcomeMessage()));
+                    JSONObject notes = item.optJSONObject("voiceNotes");
+                    if (notes != null) {
+                        java.util.Iterator<String> keys = notes.keys();
+                        while (keys.hasNext()) {
+                            String id = keys.next();
+                            try {
+                                if (OverlayVoiceNoteFile.sent(this, id).isFile()) {
+                                    chat.voiceNotes.put(id, notes.optLong(id));
+                                }
+                            } catch (IllegalArgumentException ignored) { }
+                        }
+                    }
+                    chats.add(chat);
                 }
             } catch (JSONException ignored) {
                 chats.clear();
@@ -1098,6 +1342,7 @@ public final class StudyOverlayBubbleService extends Service {
                 item.put("id", chat.id);
                 item.put("title", chat.title);
                 item.put("content", chat.content);
+                item.put("voiceNotes", new JSONObject(chat.voiceNotes));
                 array.put(item);
             } catch (JSONException ignored) { }
         }
@@ -1251,6 +1496,7 @@ public final class StudyOverlayBubbleService extends Service {
         @NonNull private final String id;
         @NonNull private String title;
         @NonNull private String content;
+        private final java.util.Map<String, Long> voiceNotes = new java.util.HashMap<>();
 
         OverlayChat(@NonNull String id, @NonNull String title, @NonNull String content) {
             this.id = id.isEmpty() ? UUID.randomUUID().toString() : id;

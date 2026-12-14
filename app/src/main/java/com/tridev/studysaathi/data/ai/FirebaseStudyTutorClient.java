@@ -242,6 +242,27 @@ public final class FirebaseStudyTutorClient {
             @Nullable Bitmap questionImage,
             @NonNull TutorResultCallback callback
     ) {
+        askWithMedia(request, questionImage, null, callback);
+    }
+
+    public void askAudioQuestionWithResult(
+            @NonNull TutorRequest request,
+            @NonNull byte[] audio,
+            @NonNull TutorResultCallback callback
+    ) {
+        if (audio.length == 0 || audio.length > 1_000_000) {
+            deliverErrorOnMainThread(new IllegalArgumentException("Invalid voice note."), callback);
+            return;
+        }
+        askWithMedia(request, null, audio, callback);
+    }
+
+    private void askWithMedia(
+            @NonNull TutorRequest request,
+            @Nullable Bitmap questionImage,
+            @Nullable byte[] audio,
+            @NonNull TutorResultCallback callback
+    ) {
         if (!request.isValid()) {
             deliverErrorOnMainThread(
                     new IllegalArgumentException(
@@ -288,6 +309,7 @@ public final class FirebaseStudyTutorClient {
 
         boolean imageAttached =
                 questionImage != null;
+        boolean mediaAttached = imageAttached || audio != null;
 
         /*
          * ROUTE 1:
@@ -298,14 +320,14 @@ public final class FirebaseStudyTutorClient {
                         request.getSubjectName(),
                         request.getQuestion(),
                         request.getExplanationLanguage(),
-                        imageAttached
+                        mediaAttached
                 );
 
         if (offlineRouteResult.isHandled()) {
             deliverOfflineMathematicsAnswer(
                     request,
                     offlineRouteResult,
-                    imageAttached,
+                    mediaAttached,
                     callback
             );
 
@@ -319,7 +341,7 @@ public final class FirebaseStudyTutorClient {
         if (request.getApprovedChapterReference().isEmpty()
                 && isOfflineKnowledgeEligible(
                         request,
-                        imageAttached
+                        mediaAttached
                 )) {
             OfflineKnowledgeRepository.SearchResult
                     knowledgeSearchResult =
@@ -350,7 +372,7 @@ public final class FirebaseStudyTutorClient {
         if (request.getApprovedChapterReference().isEmpty()
                 && isCacheEligible(
                         request,
-                        imageAttached
+                        mediaAttached
                 )) {
             SmartAnswerCache.CacheLookupResult cacheLookupResult =
                     smartAnswerCache.findAnswer(
@@ -451,9 +473,10 @@ public final class FirebaseStudyTutorClient {
             );
         }
 
-        contentBuilder.addText(
-                completePrompt
-        );
+        if (audio != null) {
+            contentBuilder.addInlineData(audio, "audio/mp4");
+        }
+        contentBuilder.addText(completePrompt);
 
         Content promptContent =
                 contentBuilder.build();
@@ -580,7 +603,7 @@ public final class FirebaseStudyTutorClient {
                                     safeAnswer,
                                     SmartAnswerCache
                                             .SOURCE_FIREBASE_AI,
-                                    imageAttached
+                                    mediaAttached
                             );
                         }
 

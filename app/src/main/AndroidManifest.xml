@@ -71,6 +71,12 @@
             android:theme="@style/Theme.StudySaathi.TransparentVoice" />
 
         <activity
+            android:name=".overlay.OverlayVoiceNoteActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@style/Theme.StudySaathi.TransparentVoice" />
+
+        <activity
             android:name=".overlay.OverlayPhotoInputActivity"
             android:excludeFromRecents="true"
             android:exported="false"
