@@ -102,14 +102,32 @@
                 android:textStyle="bold" />
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/chooseBookLearningSourceButton"
+                android:id="@+id/scanBookLearningSourceButton"
                 style="@style/Widget.Material3.Button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:minHeight="48dp"
+                android:text="@string/study_scan_document" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/chooseBookLearningSourceButton"
+                style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 android:minHeight="52dp"
                 android:text="Choose Book File"
                 android:textAllCaps="false" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/assignBookScanToChapter"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:visibility="gone"
+                android:text="@string/study_scan_assign_chapter" />
 
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/selectedBookLearningSourceCard"

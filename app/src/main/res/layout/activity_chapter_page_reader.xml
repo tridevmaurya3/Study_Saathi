@@ -78,7 +78,7 @@
                         android:insetBottom="0dp"
                         android:minWidth="0dp"
                         android:padding="0dp"
-                        android:text="−"
+                        android:text="A−"
                         android:textAllCaps="false"
                         android:textSize="14sp" />
 
@@ -93,31 +93,40 @@
                         android:insetBottom="0dp"
                         android:minWidth="0dp"
                         android:padding="0dp"
-                        android:text="+"
+                        android:text="A+"
                         android:textAllCaps="false"
                         android:textSize="14sp" />
 
                 </LinearLayout>
 
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/chapterPageReaderImageCard"
+                <HorizontalScrollView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    app:cardCornerRadius="20dp"
-                    app:strokeWidth="1dp">
-
-                    <ImageView
-                        android:id="@+id/chapterPageReaderImageView"
-                        android:layout_width="match_parent"
-                        android:layout_height="420dp"
-                        android:adjustViewBounds="true"
-                        android:background="?attr/colorSurfaceVariant"
-                        android:contentDescription="Book learning page"
-                        android:padding="8dp"
-                        android:scaleType="fitCenter" />
-
-                </com.google.android.material.card.MaterialCardView>
+                    android:scrollbars="none">
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/chapterReaderSections"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="48dp"
+                            android:text="@string/study_scan_sections" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/chapterReaderSearch"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="48dp"
+                            android:text="@string/study_scan_search" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/chapterReaderOriginal"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="48dp"
+                            android:text="@string/study_scan_original" />
+                    </LinearLayout>
+                </HorizontalScrollView>
 
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/chapterPageReaderMatterCard"
@@ -167,6 +176,37 @@
                             android:textIsSelectable="true" />
 
                     </LinearLayout>
+
+                </com.google.android.material.card.MaterialCardView>
+
+                <ImageView
+                    android:id="@+id/chapterReaderDiagram"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:maxHeight="240dp"
+                    android:adjustViewBounds="true"
+                    android:contentDescription="@string/study_scan_add_figure"
+                    android:scaleType="fitCenter"
+                    android:visibility="gone" />
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/chapterPageReaderImageCard"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:visibility="gone"
+                    app:cardCornerRadius="20dp"
+                    app:strokeWidth="1dp">
+
+                    <ImageView
+                        android:id="@+id/chapterPageReaderImageView"
+                        android:layout_width="match_parent"
+                        android:layout_height="420dp"
+                        android:adjustViewBounds="true"
+                        android:background="?attr/colorSurfaceVariant"
+                        android:contentDescription="Book learning page"
+                        android:padding="8dp"
+                        android:scaleType="fitCenter" />
 
                 </com.google.android.material.card.MaterialCardView>
 

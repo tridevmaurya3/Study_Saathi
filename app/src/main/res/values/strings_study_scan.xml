@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="study_scan_document">Scan document</string>
+    <string name="study_scan_empty">No scanned pages were returned.</string>
+    <string name="study_scan_unavailable">The document scanner is unavailable. Choose a PDF or image instead.</string>
+    <string name="study_scan_page_count">%1$d scanned pages · document scan</string>
+    <string name="study_scan_edit_text">Edit OCR text</string>
+    <string name="study_scan_page_grid">Page review</string>
+    <string name="study_scan_page_label">Page %1$d · source %2$d</string>
+    <string name="study_scan_no_text">No OCR text detected. Compare with the original before approval.</string>
+    <string name="study_scan_text_saved">Digital text saved for the chapter reader.</string>
+    <string name="study_scan_text_required">Enter the readable text from this page.</string>
+    <string name="study_scan_original">Original page</string>
+    <string name="study_scan_hide_original">Hide original</string>
+    <string name="study_scan_sections">Sections</string>
+    <string name="study_scan_search">Find text</string>
+    <string name="study_scan_no_matches">No matching pages.</string>
+    <string name="study_scan_add_figure">Crop diagram</string>
+    <string name="study_scan_crop_instruction">Drag a rectangle around the diagram on the original page.</string>
+    <string name="study_scan_figure_unavailable">The scanned page image is unavailable on this device.</string>
+    <string name="study_scan_figure_saved">Diagram saved.</string>
+    <string name="study_scan_figure_failed">Could not save the diagram.</string>
+    <string name="study_scan_share_chapter">Share digital chapter</string>
+    <string name="study_scan_share_requires_approval">Approve at least one page before sharing the digital chapter.</string>
+    <string name="study_scan_share_failed">Could not prepare the digital chapter.</string>
+    <string name="study_scan_publish">Publish to Student Mode</string>
+    <string name="study_scan_published">Published to Student Mode</string>
+    <string name="study_scan_approve_with_gaps">Some pages have no OCR text. Review their original scans before publishing.</string>
+    <string name="study_scan_confirm_publish">Publish pages</string>
+    <string name="study_scan_quality_summary">Pages: %1$d · needs review: %2$d. Check short or repeated OCR against the original.</string>
+    <string name="study_scan_quality_flag">Review short or repeated OCR</string>
+    <string name="study_scan_edit_failed">Could not save digital text.</string>
+    <string name="study_scan_assign_chapter">Assign scan to one chapter</string>
+    <string name="study_scan_needs_chapter">Add a chapter to this book first, then assign the scan to it.</string>
+    <string name="study_scan_section_title">Section heading</string>
+</resources>

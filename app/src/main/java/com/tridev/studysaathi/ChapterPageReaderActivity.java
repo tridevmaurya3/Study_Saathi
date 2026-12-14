@@ -7,6 +7,9 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Bundle;
 import android.view.View;
+import android.widget.EditText;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.tridev.studysaathi.data.content.storage.DigitalChapterFiles;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -68,6 +71,7 @@ public final class ChapterPageReaderActivity
     private String chapterTitle = "Chapter";
 
     private int currentPageIndex = 0;
+    private boolean originalVisible;
     private boolean finishingChapter = false;
     private float readerTextSizeSp =
             DEFAULT_TEXT_SIZE_SP;
@@ -178,6 +182,31 @@ public final class ChapterPageReaderActivity
                             currentPageIndex + 1
                     );
                 });
+
+        binding.chapterReaderSections.setOnClickListener(view -> showPageIndex(""));
+        binding.chapterReaderSearch.setOnClickListener(view -> {
+            EditText input = new EditText(this);
+            input.setSingleLine(true);
+            input.setHint(R.string.study_scan_search);
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.study_scan_search)
+                    .setView(input)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(android.R.string.search_go,
+                            (dialog, which) -> showPageIndex(input.getText().toString()))
+                    .show();
+        });
+        binding.chapterReaderOriginal.setOnClickListener(view -> {
+            SchoolBookChapterPageEntity page = getCurrentPage();
+            if (page == null) return;
+            originalVisible = !originalVisible;
+            renderOriginal(page);
+            if (originalVisible && binding.chapterPageReaderImageCard.isShown()) {
+                binding.chapterPageReaderScrollView.post(() ->
+                        binding.chapterPageReaderScrollView.smoothScrollTo(
+                                0, binding.chapterPageReaderImageCard.getTop()));
+            }
+        });
 
         binding.chapterPageReaderDecreaseTextButton
                 .setOnClickListener(
@@ -416,6 +445,38 @@ public final class ChapterPageReaderActivity
                 .smoothScrollTo(0, 0);
     }
 
+    private void showPageIndex(String query) {
+        String normalized = query.trim().toLowerCase(Locale.ROOT);
+        ArrayList<Integer> indices = new ArrayList<>();
+        ArrayList<String> labels = new ArrayList<>();
+        for (int i = 0; i < pages.size(); i++) {
+            SchoolBookChapterPageEntity page = pages.get(i);
+            String title = page.getPageTitle();
+            String text = DigitalChapterFiles.readableText(page);
+            if (!title.toLowerCase(Locale.ROOT).contains(normalized)
+                    && !text.toLowerCase(Locale.ROOT).contains(normalized)) continue;
+            indices.add(i);
+            labels.add(getString(R.string.study_scan_page_label, i + 1,
+                    page.getSourceDocumentPageNumber()) + "\n" + title);
+        }
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this)
+                .setTitle(normalized.isEmpty() ? R.string.study_scan_sections : R.string.study_scan_search)
+                .setNegativeButton(android.R.string.cancel, null);
+        if (indices.isEmpty()) {
+            builder.setMessage(R.string.study_scan_no_matches);
+        } else {
+            builder.setItems(labels.toArray(new String[0]),
+                    (dialog, which) -> moveToPage(indices.get(which)));
+        }
+        builder.show();
+    }
+
+    private void renderOriginal(SchoolBookChapterPageEntity page) {
+        binding.chapterReaderOriginal.setText(originalVisible
+                ? R.string.study_scan_hide_original : R.string.study_scan_original);
+        showPageImage(originalVisible ? page.getPersistentPageImagePath() : null);
+    }
+
     private void showCurrentPage() {
         SchoolBookChapterPageEntity page =
                 getCurrentPage();
@@ -485,9 +546,13 @@ public final class ChapterPageReaderActivity
                 )
         );
 
-        showPageImage(
-                page.getPersistentPageImagePath()
-        );
+        originalVisible = false;
+        renderOriginal(page);
+        binding.chapterReaderOriginal.setEnabled(
+                new File(page.getPersistentPageImagePath()).isFile());
+        Bitmap diagram = DigitalChapterFiles.readDiagram(this, page.getPersistentPageImagePath());
+        binding.chapterReaderDiagram.setImageBitmap(diagram);
+        binding.chapterReaderDiagram.setVisibility(diagram == null ? View.GONE : View.VISIBLE);
 
         setNavigationEnabled(true);
 
@@ -656,8 +721,11 @@ public final class ChapterPageReaderActivity
                         ? View.VISIBLE
                         : View.GONE;
 
-        binding.chapterPageReaderImageCard
-                .setVisibility(contentVisibility);
+        binding.chapterPageReaderImageCard.setVisibility(View.GONE);
+        binding.chapterReaderDiagram.setVisibility(View.GONE);
+        binding.chapterReaderSections.setEnabled(visible);
+        binding.chapterReaderSearch.setEnabled(visible);
+        binding.chapterReaderOriginal.setEnabled(visible);
 
         binding.chapterPageReaderMatterCard
                 .setVisibility(contentVisibility);
@@ -768,65 +836,8 @@ public final class ChapterPageReaderActivity
     private static String createPageMatter(
             @NonNull SchoolBookChapterPageEntity page
     ) {
-        ArrayList<String> parts =
-                new ArrayList<>();
-
-        addUniquePart(
-                parts,
-                combineLanguages(
-                        page.getIntroductionEnglish(),
-                        page.getIntroductionHindi()
-                )
-        );
-
-        addUniquePart(
-                parts,
-                combineLanguages(
-                        page.getExplanationEnglish(),
-                        page.getExplanationHindi()
-                )
-        );
-
-        addUniquePart(
-                parts,
-                combineLanguages(
-                        page.getKeyPointsEnglish(),
-                        page.getKeyPointsHindi()
-                )
-        );
-
-        addUniquePart(
-                parts,
-                combineLanguages(
-                        page.getSummaryEnglish(),
-                        page.getSummaryHindi()
-                )
-        );
-
-        if (parts.isEmpty()) {
-            return firstNonEmpty(
-                    page.getRawOcrText(),
-                    "No readable learning matter "
-                            + "is available on this page."
-            );
-        }
-
-        return android.text.TextUtils.join(
-                "\n\n",
-                parts
-        );
-    }
-
-    private static void addUniquePart(
-            @NonNull List<String> parts,
-            @Nullable String value
-    ) {
-        String safeValue = safeText(value);
-
-        if (!safeValue.isEmpty()
-                && !parts.contains(safeValue)) {
-            parts.add(safeValue);
-        }
+        return firstNonEmpty(DigitalChapterFiles.readableText(page),
+                "No readable learning matter is available on this page.");
     }
 
     @NonNull

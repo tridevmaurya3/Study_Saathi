@@ -70,22 +70,28 @@ public final class BookDocumentPageExtractor {
             @NonNull BookLearningImportRequest request,
             @NonNull ExtractionCallback callback
     ) {
+        extractPages(request, Collections.emptyList(), callback);
+    }
+
+    public void extractPages(
+            @NonNull BookLearningImportRequest request,
+            @NonNull List<Uri> scannedPages,
+            @NonNull ExtractionCallback callback
+    ) {
         cancelled.set(false);
 
         executor.execute(() -> {
             try {
                 request.markReadingDocument();
 
-                ExtractionResult result =
-                        request.isPdf()
-                                ? extractPdfPages(
-                                request,
-                                callback
-                        )
-                                : extractImagePage(
-                                request,
-                                callback
-                        );
+                ExtractionResult result;
+                if (!scannedPages.isEmpty()) {
+                    result = importScannedPages(request, scannedPages, callback);
+                } else if (request.isPdf()) {
+                    result = extractPdfPages(request, callback);
+                } else {
+                    result = extractImagePage(request, callback);
+                }
 
                 ensureNotCancelled();
 
@@ -114,6 +120,51 @@ public final class BookDocumentPageExtractor {
                         )
                 );
             }
+        });
+    }
+
+    private ExtractionResult importScannedPages(
+            BookLearningImportRequest request, List<Uri> scans, ExtractionCallback callback
+    ) throws IOException {
+        File directory = createOutputDirectory(request);
+        ArrayList<String> paths = new ArrayList<>(scans.size());
+        for (Uri uri : scans) {
+            ensureNotCancelled();
+            File page = createPageFile(directory, paths.size() + 1);
+            try (InputStream input = appContext.getContentResolver().openInputStream(uri);
+                 FileOutputStream output = new FileOutputStream(page)) {
+                if (input == null) throw new IOException("The scanned page could not be opened.");
+                byte[] buffer = new byte[32 * 1024];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    ensureNotCancelled();
+                    output.write(buffer, 0, count);
+                }
+                if (page.length() == 0) throw new IOException("A scanned page was empty.");
+            } catch (IOException | RuntimeException error) {
+                // Remove every page from this attempt so it cannot be mistaken for a complete scan.
+                for (String path : paths) new File(path).delete();
+                page.delete();
+                throw error;
+            }
+            paths.add(page.getAbsolutePath());
+            postProgress(callback, paths.size(), scans.size());
+        }
+        return new ExtractionResult(request.getRequestId(), request.getSchoolBookRowId(),
+                request.getDisplayName(), directory.getAbsolutePath(), paths);
+    }
+
+    public void discardPreparedPages(@NonNull String requestId) {
+        if (!requestId.matches("[0-9a-fA-F-]{36}")) return;
+        executor.execute(() -> {
+            File cache = new File(appContext.getCacheDir(), "book_learning_imports");
+            File directory = new File(cache, requestId);
+            File[] pages = directory.listFiles();
+            if (pages == null) return;
+            for (File page : pages) {
+                if (page.isFile() && page.getName().endsWith(".jpg")) page.delete();
+            }
+            directory.delete();
         });
     }
 

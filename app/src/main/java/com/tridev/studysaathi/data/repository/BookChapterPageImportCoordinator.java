@@ -456,6 +456,9 @@ public final class BookChapterPageImportCoordinator {
             int chapterIndex,
             @NonNull BoundaryInput boundary
     ) {
+        if (boundary.exactChapterRowId > 0) {
+            return chapter.getChapterRowId() == boundary.exactChapterRowId ? 1000 : 0;
+        }
         int score = 0;
 
         if (chapter.getStartPageNumber()
@@ -540,6 +543,7 @@ public final class BookChapterPageImportCoordinator {
 
     public static final class BoundaryInput {
 
+        private final long exactChapterRowId;
         private final int order;
 
         @NonNull
@@ -554,6 +558,11 @@ public final class BookChapterPageImportCoordinator {
                 int startPage,
                 int endPage
         ) {
+            this(0L, order, title, startPage, endPage);
+        }
+
+        public BoundaryInput(long exactChapterRowId, int order, @NonNull String title,
+                             int startPage, int endPage) {
             if (order <= 0
                     || title.trim().isEmpty()
                     || startPage <= 0
@@ -563,6 +572,7 @@ public final class BookChapterPageImportCoordinator {
                 );
             }
 
+            this.exactChapterRowId = exactChapterRowId;
             this.order = order;
             this.title = title.trim();
             this.startPage = startPage;

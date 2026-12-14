@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="study_scan_document">डॉक्यूमेंट स्कैन करें</string>
+    <string name="study_scan_empty">स्कैन में कोई पेज नहीं मिला।</string>
+    <string name="study_scan_unavailable">डॉक्यूमेंट स्कैनर उपलब्ध नहीं है। PDF या इमेज चुनें।</string>
+    <string name="study_scan_page_count">%1$d स्कैन किए हुए पेज</string>
+    <string name="study_scan_edit_text">OCR टेक्स्ट सुधारें</string>
+    <string name="study_scan_page_grid">पेज रिव्यू</string>
+    <string name="study_scan_page_label">पेज %1$d · मूल पेज %2$d</string>
+    <string name="study_scan_no_text">OCR टेक्स्ट नहीं मिला। मंज़ूरी से पहले मूल पेज जाँचें।</string>
+    <string name="study_scan_text_saved">डिजिटल रीडर का टेक्स्ट सेव हो गया।</string>
+    <string name="study_scan_text_required">इस पेज का पढ़ने योग्य टेक्स्ट भरें।</string>
+    <string name="study_scan_original">मूल पेज</string>
+    <string name="study_scan_hide_original">मूल पेज छिपाएँ</string>
+    <string name="study_scan_sections">सेक्शन</string>
+    <string name="study_scan_search">टेक्स्ट खोजें</string>
+    <string name="study_scan_no_matches">कोई मेल खाता पेज नहीं मिला।</string>
+    <string name="study_scan_add_figure">डायग्राम क्रॉप करें</string>
+    <string name="study_scan_crop_instruction">मूल पेज पर डायग्राम के चारों ओर बॉक्स खींचें।</string>
+    <string name="study_scan_figure_unavailable">इस डिवाइस पर मूल पेज की इमेज उपलब्ध नहीं है।</string>
+    <string name="study_scan_figure_saved">डायग्राम सेव हो गया।</string>
+    <string name="study_scan_figure_failed">डायग्राम सेव नहीं हो सका।</string>
+    <string name="study_scan_share_chapter">डिजिटल चैप्टर भेजें</string>
+    <string name="study_scan_share_requires_approval">चैप्टर भेजने से पहले कम से कम एक पेज मंज़ूर करें।</string>
+    <string name="study_scan_share_failed">डिजिटल चैप्टर तैयार नहीं हो सका।</string>
+    <string name="study_scan_publish">Student Mode में प्रकाशित करें</string>
+    <string name="study_scan_published">Student Mode में प्रकाशित</string>
+    <string name="study_scan_approve_with_gaps">कुछ पेजों का OCR टेक्स्ट खाली है। प्रकाशित करने से पहले उनका मूल स्कैन जाँचें।</string>
+    <string name="study_scan_confirm_publish">पेज प्रकाशित करें</string>
+    <string name="study_scan_quality_summary">पेज: %1$d · जाँच बाकी: %2$d। कम या दोहराया OCR मूल पेज से मिलाएँ।</string>
+    <string name="study_scan_quality_flag">कम या दोहराया OCR जाँचें</string>
+    <string name="study_scan_edit_failed">डिजिटल टेक्स्ट सेव नहीं हो सका।</string>
+    <string name="study_scan_assign_chapter">स्कैन एक चैप्टर में जोड़ें</string>
+    <string name="study_scan_needs_chapter">इस किताब में पहले एक चैप्टर जोड़ें, फिर स्कैन उसमें रखें।</string>
+    <string name="study_scan_section_title">सेक्शन की हेडिंग</string>
+</resources>

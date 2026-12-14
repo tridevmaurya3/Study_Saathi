@@ -21,6 +21,7 @@ public final class SchoolBookChapterPageRepository {
 
     @NonNull
     private final SchoolBookChapterPageDao pageDao;
+    private final StudySaathiDatabase database;
 
     @NonNull
     private final Handler mainThreadHandler;
@@ -28,7 +29,7 @@ public final class SchoolBookChapterPageRepository {
     public SchoolBookChapterPageRepository(
             @NonNull Context context
     ) {
-        StudySaathiDatabase database =
+        database =
                 StudySaathiDatabase.getInstance(
                         context.getApplicationContext()
                 );
@@ -162,6 +163,19 @@ public final class SchoolBookChapterPageRepository {
         }, callback::onError);
     }
 
+    public void updateDigitalText(long chapterId, long pageId, @NonNull String title, @NonNull String text,
+                                  @NonNull OperationCallback callback) {
+        execute(() -> {
+            validateChapterRowId(chapterId);
+            if (title.trim().isEmpty() || text.trim().isEmpty()) {
+                throw new IllegalArgumentException("Page title and text are required.");
+            }
+            ensureUpdated(pageDao.updateDigitalText(chapterId, pageId, title, text,
+                    System.currentTimeMillis()));
+            postOperationSuccess(callback);
+        }, callback::onError);
+    }
+
     public void setPageParentApproved(
             long pageRowId,
             boolean approved,
@@ -186,26 +200,18 @@ public final class SchoolBookChapterPageRepository {
         }, callback::onError);
     }
 
-    public void setAllPagesParentApproved(
-            long chapterRowId,
-            boolean approved,
-            @NonNull CountOperationCallback callback
-    ) {
+    public void publishChapter(long chapterRowId, @NonNull CountOperationCallback callback) {
         execute(() -> {
             validateChapterRowId(chapterRowId);
-
-            int updatedRows =
-                    pageDao.updateAllPageApprovalsForChapter(
-                            chapterRowId,
-                            approved,
-                            System.currentTimeMillis()
-                    );
-
-            mainThreadHandler.post(
-                    () -> callback.onSuccess(
-                            updatedRows
-                    )
-            );
+            int updatedRows = database.runInTransaction(() -> {
+                long now = System.currentTimeMillis();
+                int count = pageDao.updateAllPageApprovalsForChapter(chapterRowId, true, now);
+                ensureUpdated(count);
+                ensureUpdated(database.schoolBookChapterDao()
+                        .setParentConfirmed(chapterRowId, true, now));
+                return count;
+            });
+            mainThreadHandler.post(() -> callback.onSuccess(updatedRows));
         }, callback::onError);
     }
 

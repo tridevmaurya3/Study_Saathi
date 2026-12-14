@@ -128,6 +128,10 @@ public interface SchoolBookChapterPageDao {
             long chapterRowId
     );
 
+    @Query("UPDATE school_book_chapter_pages SET raw_ocr_text = :text, page_title = :title, updated_at = :updatedAt "
+            + "WHERE chapter_page_row_id = :pageId AND chapter_row_id = :chapterId")
+    int updateDigitalText(long chapterId, long pageId, @NonNull String title, @NonNull String text, long updatedAt);
+
     @Query(
             "UPDATE school_book_chapter_pages "
                     + "SET parent_approved = :approved, "

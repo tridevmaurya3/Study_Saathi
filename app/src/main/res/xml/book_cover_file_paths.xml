@@ -37,4 +37,6 @@
         name="book_contents_cache"
         path="book_contents_cache/" />
 
+    <cache-path name="digital_chapters" path="digital_chapters/" />
+
 </paths>
