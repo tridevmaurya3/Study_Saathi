@@ -70,6 +70,15 @@ public final class StudyPageChrome {
         int ink = activity.getColor(R.color.ss_primary);
         header.setBackground(shape(activity, surface, 18, outline));
         header.setElevation(0);
+        int verticalSpacing = dp(activity, 4);
+        ViewGroup.LayoutParams headerParams = header.getLayoutParams();
+        if (headerParams.height > 0) {
+            headerParams.height += verticalSpacing;
+            header.setLayoutParams(headerParams);
+        }
+        if (header.getMinimumHeight() > 0) {
+            header.setMinimumHeight(header.getMinimumHeight() + verticalSpacing);
+        }
         ImageButton avatar = new ImageButton(activity);
         avatar.setId(R.id.study_header_avatar);
         avatar.setBackground(touchSurface(activity, R.color.ss_blue_soft, 24));
@@ -113,7 +122,7 @@ public final class StudyPageChrome {
 
         LinearLayout row = (LinearLayout) header;
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPaddingRelative(dp(activity, 10), dp(activity, 5), dp(activity, 8), dp(activity, 5));
+        row.setPaddingRelative(dp(activity, 10), dp(activity, 7), dp(activity, 8), dp(activity, 7));
         View navigation = PersistentNavigationController.findNavigationView(row);
         if (navigation instanceof TextView) {
             styleNavigation(activity, (TextView) navigation, parent ? R.drawable.ic_study_menu : R.drawable.ic_arrow_back);
@@ -126,7 +135,7 @@ public final class StudyPageChrome {
             button.removeAllViews();
             button.addView(menu, new ViewGroup.LayoutParams(-1, -1));
         }
-        if (navigation == null || parent) {
+        if (navigation == null && !parent) {
             ImageButton back = new ImageButton(activity);
             back.setId(R.id.study_header_back);
             back.setImageResource(R.drawable.ic_arrow_back);
@@ -136,10 +145,10 @@ public final class StudyPageChrome {
             back.setOnClickListener(v -> activity.getOnBackPressedDispatcher().onBackPressed());
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(activity, 40), dp(activity, 40));
             params.setMarginEnd(dp(activity, 6));
-            row.addView(back, parent ? 1 : 0, params);
+            row.addView(back, 0, params);
         }
 
-        int labelIndex = navigation == null ? 1 : (parent ? 2 : 1);
+        int labelIndex = navigation == null && parent ? 0 : 1;
         View labelGroup = row.getChildAt(labelIndex);
         if (labelGroup instanceof LinearLayout) {
             styleLabels(activity, (LinearLayout) labelGroup);

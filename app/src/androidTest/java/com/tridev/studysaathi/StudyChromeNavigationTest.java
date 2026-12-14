@@ -3,6 +3,7 @@ package com.tridev.studysaathi;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeTrue;
@@ -75,6 +76,8 @@ public class StudyChromeNavigationTest {
         try (ActivityScenario<ParentDashboardActivity> scenario =
                      ActivityScenario.launch(ParentDashboardActivity.class)) {
             scenario.onActivity(activity -> {
+                assertNotNull(activity.findViewById(R.id.buttonParentMenu));
+                assertNull(activity.findViewById(R.id.study_header_back));
                 assertTrue((activity.getWindow().getAttributes().flags
                         & WindowManager.LayoutParams.FLAG_SECURE) != 0);
                 assertTrue(activity.findViewById(R.id.study_header_avatar).performClick());
