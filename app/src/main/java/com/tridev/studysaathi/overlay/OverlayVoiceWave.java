@@ -10,7 +10,7 @@ import android.view.View;
 import androidx.annotation.NonNull;
 
 /** Small waveform that only draws while the recognizer reports active speech. */
-final class OverlayVoiceWave extends View {
+public final class OverlayVoiceWave extends View {
     private static final int BARS = 17;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float level;
@@ -23,7 +23,7 @@ final class OverlayVoiceWave extends View {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
-    void setLevel(float rms) {
+    public void setLevel(float rms) {
         level = Math.max(.12f, Math.min(1f, rms / 10f));
         invalidate();
     }

@@ -3,7 +3,6 @@ package com.tridev.studysaathi.overlay;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
-import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -17,34 +16,42 @@ import android.widget.TextView;
 import com.tridev.studysaathi.R;
 
 /** Compact bottom composer shared by the ordinary and inline dictation states. */
-final class OverlayComposerView extends LinearLayout {
+public final class OverlayComposerView extends LinearLayout {
     private final LinearLayout compose;
     private final LinearLayout dictation;
-    private final TextView dictatedText;
-    final EditText question;
-    final TextView attach;
-    final View microphone;
-    final View send;
-    final View cancel;
-    final View stop;
-    final View sendDictated;
-    final OverlayVoiceWave wave;
-    final TextView voiceStatus;
+    public final EditText question;
+    public final TextView attach;
+    public final View microphone;
+    public final View send;
+    public final View cancel;
+    public final View stop;
+    public final OverlayVoiceWave wave;
+    public final TextView voiceStatus;
 
-    OverlayComposerView(Context context, EditText input) {
+    public OverlayComposerView(Context context, EditText input) {
         super(context);
         question = input;
         setOrientation(VERTICAL);
 
-        dictatedText = label("", 13);
-        dictatedText.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        dictatedText.setSingleLine(true);
-        dictatedText.setEllipsize(TextUtils.TruncateAt.END);
-        dictatedText.setPadding(dp(9), 0, dp(9), 0);
-        dictatedText.setBackground(rounded(0xffeaf2ff, 0xffdae7fa, 10));
-        LayoutParams draft = new LayoutParams(-1, dp(28));
-        draft.topMargin = dp(4);
-        addView(dictatedText, draft);
+        dictation = new LinearLayout(context);
+        dictation.setGravity(Gravity.CENTER_VERTICAL);
+        dictation.setBackground(rounded(0xffe6f6f0, 0xffc7e7dc, 15));
+        addView(dictation, new LayoutParams(-1, dp(44)));
+        cancel = control("×", R.string.overlay_cancel_dictation);
+        dictation.addView(cancel, new LayoutParams(dp(44), -1));
+
+        LinearLayout voiceCenter = new LinearLayout(context);
+        voiceCenter.setGravity(Gravity.CENTER);
+        voiceCenter.setOrientation(VERTICAL);
+        dictation.addView(voiceCenter, new LayoutParams(0, -1, 1));
+        voiceStatus = label(context.getString(R.string.overlay_begin_speaking), 10);
+        voiceStatus.setSingleLine(true);
+        voiceCenter.addView(voiceStatus, new LayoutParams(-2, -2));
+        wave = new OverlayVoiceWave(context);
+        voiceCenter.addView(wave, new LayoutParams(-1, dp(19)));
+
+        stop = control("▪", R.string.overlay_stop_dictation);
+        dictation.addView(stop, new LayoutParams(dp(44), -1));
 
         FrameLayout frame = new FrameLayout(context);
         frame.setBackground(rounded(Color.WHITE, 0xffb5caea, 18));
@@ -76,39 +83,17 @@ final class OverlayComposerView extends LinearLayout {
         compose.addView(microphone, new LayoutParams(dp(42), -1));
         compose.addView(send, new LayoutParams(dp(42), -1));
 
-        dictation = new LinearLayout(context);
-        dictation.setGravity(Gravity.CENTER_VERTICAL);
-        frame.addView(dictation, new FrameLayout.LayoutParams(-1, -1));
-        cancel = control("×", R.string.overlay_cancel_dictation);
-        dictation.addView(cancel, new LayoutParams(dp(44), -1));
-
-        LinearLayout voiceCenter = new LinearLayout(context);
-        voiceCenter.setGravity(Gravity.CENTER);
-        dictation.addView(voiceCenter, new LayoutParams(0, -1, 1));
-        wave = new OverlayVoiceWave(context);
-        voiceCenter.addView(wave, new LayoutParams(dp(70), dp(19)));
-        voiceStatus = label(context.getString(R.string.overlay_begin_speaking), 10);
-        voiceStatus.setSingleLine(true);
-        voiceCenter.addView(voiceStatus, new LayoutParams(-2, -2));
-
-        stop = control("▪", R.string.overlay_stop_dictation);
-        dictation.addView(stop, new LayoutParams(dp(39), -1));
-        sendDictated = icon(R.drawable.ic_overlay_send_wide, R.string.overlay_send_dictated);
-        dictation.addView(sendDictated, new LayoutParams(dp(42), -1));
         render(false, false, false);
     }
 
-    void render(boolean dictating, boolean hasMessage, boolean asking) {
-        compose.setVisibility(dictating ? GONE : VISIBLE);
+    public void render(boolean dictating, boolean hasMessage, boolean asking) {
         dictation.setVisibility(dictating ? VISIBLE : GONE);
         send.setVisibility(hasMessage ? VISIBLE : GONE);
-        microphone.setVisibility(hasMessage ? GONE : VISIBLE);
+        microphone.setVisibility(hasMessage || dictating ? GONE : VISIBLE);
         send.setEnabled(!asking && hasMessage);
         microphone.setEnabled(!asking);
-        dictatedText.setText(question.getText().toString());
-        dictatedText.setVisibility(dictating && question.length() > 0 ? VISIBLE : GONE);
-        sendDictated.setEnabled(hasMessage && !asking);
-        sendDictated.setAlpha(sendDictated.isEnabled() ? 1f : .35f);
+        attach.setEnabled(!dictating && !asking);
+        question.setShowSoftInputOnFocus(!dictating);
         if (!dictating) wave.setVisibility(INVISIBLE);
     }
 

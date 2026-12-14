@@ -11,7 +11,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 @RunWith(AndroidJUnit4.class)
@@ -46,12 +45,13 @@ public class OverlayComposerTest {
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
             composer.layout(0, 0, width, composer.getMeasuredHeight());
             assertTrue(composer.cancel.getLeft() < composer.stop.getLeft());
-            assertTrue(composer.stop.getLeft() < composer.sendDictated.getLeft());
-            assertFalse(composer.sendDictated.isEnabled());
+            assertEquals(View.VISIBLE, ((View) input.getParent()).getVisibility());
+            assertEquals(View.GONE, composer.send.getVisibility());
 
             input.setText("नमूना बोला हुआ सवाल");
             composer.render(true, true, false);
-            assertTrue(composer.sendDictated.isEnabled());
+            assertEquals(View.VISIBLE, composer.send.getVisibility());
+            assertTrue(composer.send.isEnabled());
             composer.render(false, true, false);
             assertEquals("नमूना बोला हुआ सवाल", input.getText().toString());
             assertEquals(View.INVISIBLE, composer.wave.getVisibility());

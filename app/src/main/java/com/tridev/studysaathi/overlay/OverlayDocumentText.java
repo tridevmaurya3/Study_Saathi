@@ -21,19 +21,19 @@ import java.util.Locale;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-final class OverlayDocumentText {
+public final class OverlayDocumentText {
     private static final int MAX_CHARACTERS = 8500;
     private static final int MAX_DOCX_BYTES = 2 * 1024 * 1024;
 
-    final String name;
-    final String text;
+    public final String name;
+    public final String text;
 
     private OverlayDocumentText(String name, String text) {
         this.name = name;
         this.text = text;
     }
 
-    static OverlayDocumentText read(ContentResolver resolver, Uri uri) throws Exception {
+    public static OverlayDocumentText read(ContentResolver resolver, Uri uri) throws Exception {
         String name = "Document";
         long size = -1;
         try (Cursor cursor = resolver.query(uri,

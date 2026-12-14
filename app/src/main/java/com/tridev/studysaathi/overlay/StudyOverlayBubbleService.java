@@ -20,7 +20,6 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.WindowInsets;
 import android.view.inputmethod.EditorInfo;
-import android.widget.PopupMenu;
 import androidx.core.os.BundleCompat;
 import android.graphics.drawable.GradientDrawable;
 import android.media.AudioAttributes;
@@ -45,6 +44,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
+
+import com.tridev.studysaathi.ui.StudyChatControls;
 
 import androidx.appcompat.widget.AppCompatEditText;
 
@@ -96,6 +97,10 @@ public final class StudyOverlayBubbleService extends Service {
     private WindowManager.LayoutParams bubbleParams;
     private FrameLayout panel;
     private View dismissLayer;
+    private android.app.Notification overlayNotification;
+    private InlineDictation inlineDictation;
+    private boolean microphoneForeground;
+    private StudyChatControls.Attachments attachments;
     private View historyScrim;
     private LinearLayout historyDrawer;
     private LinearLayout historyList;
@@ -166,11 +171,12 @@ public final class StudyOverlayBubbleService extends Service {
         PendingIntent toggle = PendingIntent.getService(this, 71,
                 new Intent(this, StudyOverlayBubbleService.class).setAction(ACTION_TOGGLE),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        startForeground(47021, new NotificationCompat.Builder(this, CHANNEL)
+        overlayNotification = new NotificationCompat.Builder(this, CHANNEL)
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle("AI Study Assistant")
                 .setContentText("Tap to open the floating study panel")
-                .setContentIntent(toggle).setOngoing(true).build());
+                .setContentIntent(toggle).setOngoing(true).build();
+        setMicrophoneForeground(false);
         if (!signedIn() || (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this))) {
             stopSelf();
             return;
@@ -180,6 +186,20 @@ public final class StudyOverlayBubbleService extends Service {
         loadChats();
         OverlayVoiceNoteFile.removeStaleDrafts(this);
         showBubble();
+    }
+
+    private void setMicrophoneForeground(boolean enabled) {
+        if (Build.VERSION.SDK_INT >= 34) {
+            int type = android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE;
+            if (enabled) type |= android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+            startForeground(47021, overlayNotification, type);
+        } else if (Build.VERSION.SDK_INT >= 30) {
+            startForeground(47021, overlayNotification, enabled
+                    ? android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE : 0);
+        } else {
+            startForeground(47021, overlayNotification);
+        }
+        microphoneForeground = enabled;
     }
 
     private void showBubble() {
@@ -233,6 +253,10 @@ public final class StudyOverlayBubbleService extends Service {
         header.addView(title, new LinearLayout.LayoutParams(0, dp(38), 1));
         TextView minimize = headerAction("—");
         TextView close = headerAction("×");
+        TextView size = headerAction("Aa");
+        size.setContentDescription("चैट का फ़ॉन्ट साइज़");
+        header.addView(size);
+        size.setOnClickListener(v -> StudyChatControls.showTextSize(v, this::refreshChatTextSize));
         header.addView(minimize);
         header.addView(close);
         body.addView(header);
@@ -264,8 +288,21 @@ public final class StudyOverlayBubbleService extends Service {
 
         question = new OverlayQuestionEditText(this);
         composer = new OverlayComposerView(this, question);
+        attachments = new StudyChatControls.Attachments(composer.attach, this::launchPhotoInput,
+                this::launchDocumentInput, this::startVoiceNote, () -> {
+                    clearAttachment();
+                    status.setText("अटैचमेंट हटा दिया गया।");
+                    refreshComposer();
+                });
+        body.addView(attachments, matchWrap());
+        attachments.setVisibilityListener(visible -> tools.setVisibility(visible ? View.GONE : View.VISIBLE));
         body.addView(composer, matchWrap());
-        composer.attach.setOnClickListener(this::openAttachments);
+        composer.attach.setOnClickListener(v -> {
+            if (asking || dictating) return;
+            hideKeyboard();
+            attachments.toggle(pendingQuestionImage != null || pendingDocument != null);
+        });
+        refreshChatTextSize();
         question.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
@@ -277,17 +314,17 @@ public final class StudyOverlayBubbleService extends Service {
             if (action != EditorInfo.IME_ACTION_SEND
                     && (event == null || event.getKeyCode() != android.view.KeyEvent.KEYCODE_ENTER
                     || event.getAction() != android.view.KeyEvent.ACTION_DOWN)) return false;
+            if (dictating) endDictation(true, false);
             askQuestion();
             return true;
         });
         composer.microphone.setOnClickListener(view -> launchVoiceInput());
-        composer.send.setOnClickListener(view -> askQuestion());
-        composer.cancel.setOnClickListener(view -> endDictation(true, true));
-        composer.stop.setOnClickListener(view -> stopDictation());
-        composer.sendDictated.setOnClickListener(view -> {
-            endDictation(true, false);
+        composer.send.setOnClickListener(view -> {
+            if (dictating) endDictation(true, false);
             askQuestion();
         });
+        composer.cancel.setOnClickListener(view -> endDictation(true, true));
+        composer.stop.setOnClickListener(view -> stopDictation());
         noteRow = new OverlayVoiceNoteView(this);
         noteRow.setBackground(rounded(Color.WHITE, Color.rgb(181, 202, 234), 18));
         LinearLayout.LayoutParams noteParams = matchWrap();
@@ -314,7 +351,7 @@ public final class StudyOverlayBubbleService extends Service {
         minimize.setOnClickListener(v -> removePanel());
         close.setOnClickListener(v -> removePanel());
         title.setOnTouchListener(new PanelDragTouch());
-        question.setOnClickListener(v -> showKeyboard());
+        question.setOnClickListener(v -> { attachments.close(); showKeyboard(); });
         simpler.setOnClickListener(v -> submitQuickPrompt(
                 "पिछले उत्तर को और आसान भाषा में समझाओ।"));
         example.setOnClickListener(v -> submitQuickPrompt(
@@ -357,6 +394,10 @@ public final class StudyOverlayBubbleService extends Service {
         panel.setOnKeyListener((view, keyCode, event) -> {
             if (keyCode == android.view.KeyEvent.KEYCODE_BACK
                     && event.getAction() == android.view.KeyEvent.ACTION_UP) {
+                if (attachments.getVisibility() == View.VISIBLE) {
+                    attachments.close();
+                    return true;
+                }
                 if (dictating) {
                     endDictation(true, true);
                     return true;
@@ -428,27 +469,9 @@ public final class StudyOverlayBubbleService extends Service {
         }
     }
 
-    private void openAttachments(View anchor) {
-        if (asking) return;
-        PopupMenu menu = new PopupMenu(this, anchor);
-        menu.getMenu().add(0, 1, 0, "फोटो");
-        menu.getMenu().add(0, 2, 1, "डॉक्यूमेंट");
-        menu.getMenu().add(0, 4, 2, "वॉइस नोट");
-        if (pendingQuestionImage != null || pendingDocument != null) {
-            menu.getMenu().add(0, 3, 3, "अटैचमेंट हटाएँ");
-        }
-        menu.setOnMenuItemClickListener(item -> {
-            if (item.getItemId() == 1) launchPhotoInput();
-            else if (item.getItemId() == 2) launchDocumentInput();
-            else if (item.getItemId() == 4) startVoiceNote();
-            else {
-                clearAttachment();
-                status.setText("अटैचमेंट हटा दिया गया।");
-                refreshComposer();
-            }
-            return true;
-        });
-        menu.show();
+    private void refreshChatTextSize() {
+        if (question != null) question.setTextSize(StudyChatControls.textSize(this));
+        renderTranscript();
     }
 
     private void startVoiceNote() {
@@ -731,7 +754,7 @@ public final class StudyOverlayBubbleService extends Service {
     }
 
     private void showKeyboard() {
-        if (question == null) return;
+        if (question == null || dictating) return;
         question.setFocusableInTouchMode(true);
         question.requestFocus();
         ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
@@ -786,6 +809,16 @@ public final class StudyOverlayBubbleService extends Service {
                 }
             }
         };
+        if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            try {
+                setMicrophoneForeground(true);
+                startInlineVoice(generation, events);
+                return;
+            } catch (RuntimeException error) {
+                if (microphoneForeground) setMicrophoneForeground(false);
+            }
+        }
         try {
             startActivity(new Intent(this, OverlayVoiceInputActivity.class)
                     .putExtra(OverlayVoiceInputActivity.EXTRA_EVENTS, events)
@@ -794,6 +827,41 @@ public final class StudyOverlayBubbleService extends Service {
             endDictation(false, true);
             status.setText("बोलकर टाइप करना अभी उपलब्ध नहीं है।");
         }
+    }
+
+    private void startInlineVoice(int generation, ResultReceiver events) {
+        new StudentProfileRepository(this).getActiveProfile(
+                new StudentProfileRepository.SingleProfileCallback() {
+                    @Override public void onSuccess(@Nullable StudentProfileEntity profile) {
+                        if (!dictating || generation != voiceGeneration) return;
+                        inlineDictation = new InlineDictation(StudyOverlayBubbleService.this,
+                                new InlineDictation.Listener() {
+                                    @Override public void level(float rms) {
+                                        Bundle data = new Bundle();
+                                        data.putFloat(OverlayVoiceInputActivity.EXTRA_LEVEL, rms);
+                                        events.send(OverlayVoiceInputActivity.SPEAKING, data);
+                                    }
+                                    @Override public void silence() { events.send(OverlayVoiceInputActivity.SILENT, null); }
+                                    @Override public void partial(String text) { sendText(OverlayVoiceInputActivity.PARTIAL, text); }
+                                    @Override public void complete(String text, boolean failed) {
+                                        sendText(failed ? OverlayVoiceInputActivity.FAILED
+                                                : OverlayVoiceInputActivity.COMPLETE, text);
+                                    }
+                                    private void sendText(int event, String text) {
+                                        Bundle data = new Bundle();
+                                        data.putString(OverlayVoiceInputActivity.EXTRA_TEXT, text);
+                                        events.send(event, data);
+                                    }
+                                });
+                        try {
+                            inlineDictation.start(profile == null ? "" : profile.getExplanationLanguage());
+                            if (voiceStopping) inlineDictation.stop();
+                        } catch (RuntimeException error) {
+                            events.send(OverlayVoiceInputActivity.FAILED, null);
+                        }
+                    }
+                    @Override public void onError(@NonNull Exception error) { onSuccess(null); }
+                });
     }
 
     private void hideKeyboard() {
@@ -808,6 +876,7 @@ public final class StudyOverlayBubbleService extends Service {
         voiceStopping = true;
         composer.wave.setVisibility(View.INVISIBLE);
         composer.voiceStatus.setText(R.string.overlay_finish_text);
+        if (inlineDictation != null) inlineDictation.stop();
         if (voiceControls != null) voiceControls.send(OverlayVoiceInputActivity.STOP, null);
     }
 
@@ -820,6 +889,12 @@ public final class StudyOverlayBubbleService extends Service {
             voiceControls.send(OverlayVoiceInputActivity.CANCEL, null);
         }
         voiceControls = null;
+        if (inlineDictation != null) inlineDictation.cancel();
+        inlineDictation = null;
+        if (microphoneForeground) {
+            try { setMicrophoneForeground(false); }
+            catch (RuntimeException ignored) { microphoneForeground = false; }
+        }
         if (restoreDraft && question != null) {
             question.setText(originalDraft);
             question.setSelection(question.length());
@@ -1167,6 +1242,7 @@ public final class StudyOverlayBubbleService extends Service {
         dismissLayer = null;
         panel = null; panelParams = null; transcript = null; conversation = null;
         status = null; question = null; composer = null; noteRow = null;
+        attachments = null;
     }
 
     private void setBubbleAlpha(float alpha) {
@@ -1289,7 +1365,7 @@ public final class StudyOverlayBubbleService extends Service {
     private TextView addMessageBubble(String message, boolean outgoing) {
         int fill = outgoing ? Color.rgb(230, 239, 255) : Color.rgb(237, 248, 243);
         int edge = outgoing ? Color.rgb(189, 210, 247) : Color.rgb(199, 229, 213);
-        TextView card = text(message, 14, Color.rgb(27, 43, 66));
+        TextView card = text(message, StudyChatControls.textSize(this), Color.rgb(27, 43, 66));
         card.setTextIsSelectable(true);
         card.setLineSpacing(dp(2), 1f);
         card.setPadding(dp(outgoing ? 11 : 18), dp(8), dp(outgoing ? 18 : 11), dp(8));

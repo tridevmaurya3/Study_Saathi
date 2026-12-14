@@ -75,6 +75,24 @@
                         android:textSize="19sp"
                         android:textStyle="bold" />
 
+                    <TextView android:id="@+id/buttonSmartAiClose"
+                        android:layout_width="36dp" android:layout_height="42dp"
+                        android:layout_marginStart="3dp" android:gravity="center"
+                        android:background="@drawable/bg_companion_menu_button"
+                        android:text="×" android:textColor="@color/ss_primary" android:textSize="16sp"
+                        android:contentDescription="चैट बंद करें" />
+                    <TextView android:id="@+id/buttonSmartAiMinimize"
+                        android:layout_width="36dp" android:layout_height="42dp"
+                        android:layout_marginStart="3dp" android:gravity="center"
+                        android:background="@drawable/bg_companion_menu_button"
+                        android:text="—" android:textColor="@color/ss_primary" android:textSize="16sp"
+                        android:contentDescription="चैट छोटी करें" />
+                    <TextView android:id="@+id/buttonSmartAiFont"
+                        android:layout_width="36dp" android:layout_height="42dp"
+                        android:layout_marginStart="3dp" android:gravity="center"
+                        android:background="@drawable/bg_companion_menu_button"
+                        android:text="Aa" android:textColor="@color/ss_primary" android:textSize="16sp"
+                        android:contentDescription="चैट का फ़ॉन्ट साइज़" />
                 </LinearLayout>
 
                 <TextView
@@ -85,141 +103,6 @@
                     android:maxLines="2"
                     android:textColor="@color/ss_text_secondary"
                     android:textSize="12sp" />
-
-                <!-- Composer stays above the conversation, like a modern AI chat. -->
-                <com.google.android.material.textfield.TextInputLayout
-                    android:id="@+id/layoutSmartAiQuestion"
-                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:hint="@string/smart_companion_question_hint"
-                    app:boxBackgroundColor="@color/ss_surface"
-                    app:boxCornerRadiusBottomEnd="18dp"
-                    app:boxCornerRadiusBottomStart="18dp"
-                    app:boxCornerRadiusTopEnd="18dp"
-                    app:boxCornerRadiusTopStart="18dp"
-                    app:boxStrokeColor="@color/ss_primary"
-                    app:endIconContentDescription="@string/smart_companion_voice"
-                    app:endIconDrawable="@drawable/ic_mic"
-                    app:endIconMode="custom">
-
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/editSmartAiQuestion"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:imeOptions="actionSend"
-                        android:inputType="textCapSentences|textMultiLine"
-                        android:maxLines="3"
-                        android:minLines="2"
-                        android:textColor="@color/ss_text_primary"
-                        android:textSize="16sp" />
-
-                </com.google.android.material.textfield.TextInputLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:orientation="horizontal">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/buttonSmartAiPhoto"
-                        style="@style/Widget.StudySaathi.Button.Outlined"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:minHeight="48dp"
-                        android:text="@string/smart_companion_photo"
-                        android:textAllCaps="false"
-                        android:textSize="12sp"
-                        app:backgroundTint="@color/ss_yellow_soft"
-                        app:strokeColor="@color/ss_yellow_border" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/buttonSmartAiSend"
-                        style="@style/Widget.StudySaathi.Button.Primary"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="5dp"
-                        android:layout_weight="1"
-                        android:minHeight="48dp"
-                        android:text="@string/smart_companion_send"
-                        android:textAllCaps="false"
-                        android:textSize="12sp" />
-
-                </LinearLayout>
-
-                <!-- All four learning actions remain visible without horizontal scrolling. -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:orientation="horizontal">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/buttonSmartAiSimpler"
-                        style="@style/Widget.StudySaathi.Button.Outlined"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:minHeight="40dp"
-                        android:text="@string/smart_companion_simpler"
-                        android:textAllCaps="false"
-                        android:textSize="11sp"
-                        app:backgroundTint="@color/ss_blue_soft"
-                        app:strokeColor="@color/ss_blue_border" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/buttonSmartAiExample"
-                        style="@style/Widget.StudySaathi.Button.Outlined"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="5dp"
-                        android:layout_weight="1"
-                        android:minHeight="40dp"
-                        android:text="@string/smart_companion_example"
-                        android:textAllCaps="false"
-                        android:textSize="11sp"
-                        app:backgroundTint="@color/ss_green_soft"
-                        app:strokeColor="@color/ss_green_border" />
-
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:orientation="horizontal">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/buttonSmartAiVisual"
-                        style="@style/Widget.StudySaathi.Button.Outlined"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:minHeight="40dp"
-                        android:text="@string/smart_companion_visual"
-                        android:textAllCaps="false"
-                        android:textSize="11sp"
-                        app:backgroundTint="@color/ss_yellow_soft"
-                        app:strokeColor="@color/ss_yellow_border" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/buttonSmartAiQuiz"
-                        style="@style/Widget.StudySaathi.Button.Outlined"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="5dp"
-                        android:layout_weight="1"
-                        android:minHeight="40dp"
-                        android:text="@string/smart_companion_quiz"
-                        android:textAllCaps="false"
-                        android:textSize="11sp"
-                        app:backgroundTint="@color/ss_purple_soft"
-                        app:strokeColor="@color/ss_purple_border" />
-
-                </LinearLayout>
 
                 <TextView
                     android:id="@+id/textSmartAiStatus"
@@ -263,15 +146,63 @@
 
                 </androidx.core.widget.NestedScrollView>
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/buttonSmartAiNewChat"
-                    style="@style/Widget.Material3.Button.TextButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:minHeight="32dp"
-                    android:text="@string/smart_companion_new_chat"
-                    android:textAllCaps="false"
-                    android:textSize="11sp" />
+                <LinearLayout android:id="@+id/smartAiQuickActions"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/buttonSmartAiSimpler"
+                        style="@style/Widget.StudySaathi.Button.Outlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:minHeight="40dp"
+                        android:text="@string/smart_companion_simpler"
+                        android:textAllCaps="false"
+                        android:textSize="11sp"
+                        app:backgroundTint="@color/ss_blue_soft"
+                        app:strokeColor="@color/ss_blue_border" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/buttonSmartAiExample"
+                        style="@style/Widget.StudySaathi.Button.Outlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="3dp"
+                        android:layout_weight="1"
+                        android:minHeight="40dp"
+                        android:text="@string/smart_companion_example"
+                        android:textAllCaps="false"
+                        android:textSize="11sp"
+                        app:backgroundTint="@color/ss_green_soft"
+                        app:strokeColor="@color/ss_green_border" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/buttonSmartAiVisual"
+                        style="@style/Widget.StudySaathi.Button.Outlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:minHeight="40dp"
+                        android:text="@string/smart_companion_visual"
+                        android:textAllCaps="false"
+                        android:textSize="11sp"
+                        app:backgroundTint="@color/ss_yellow_soft"
+                        app:strokeColor="@color/ss_yellow_border" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/buttonSmartAiQuiz"
+                        style="@style/Widget.StudySaathi.Button.Outlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="3dp"
+                        android:layout_weight="1"
+                        android:minHeight="40dp"
+                        android:text="@string/smart_companion_quiz"
+                        android:textAllCaps="false"
+                        android:textSize="11sp"
+                        app:backgroundTint="@color/ss_purple_soft"
+                        app:strokeColor="@color/ss_purple_border" />
+                </LinearLayout>
+                <LinearLayout android:id="@+id/smartAiComposerHost"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" />
 
             </LinearLayout>
 

@@ -3,118 +3,96 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fillViewport="true"
+    android:clipToPadding="false"
     android:background="@drawable/bg_app_soft_mix">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:orientation="vertical"
-        android:padding="12dp">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:tag="study_page_header">
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/app_name" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/study_mode_header_subtitle" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="16dp">
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            app:cardBackgroundColor="#F8FBFF" app:cardCornerRadius="26dp"
+            app:cardElevation="0dp" app:strokeColor="#DBE5F4" app:strokeWidth="1dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:padding="16dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:gravity="center_vertical">
+                    <ImageView android:layout_width="36dp" android:layout_height="36dp"
+                        android:padding="7dp" android:background="@drawable/bg_companion_menu_button"
+                        android:src="@drawable/ic_study_book" android:importantForAccessibility="no"
+                        app:tint="@color/ss_primary" />
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp" android:layout_weight="1"
+                        android:text="@string/app_name" android:textSize="20sp"
+                        android:textColor="@color/ss_text_primary" android:textStyle="bold" />
+                    <TextView android:id="@+id/buttonModeHelp" android:layout_width="48dp"
+                        android:layout_height="48dp" android:gravity="center" android:text="?"
+                        android:background="@drawable/bg_companion_menu_button"
+                        android:textSize="20sp" android:textStyle="bold"
+                        android:textColor="@color/ss_primary" android:contentDescription="Mode selection help" />
+                    <ImageView android:layout_width="36dp" android:layout_height="36dp"
+                        android:layout_marginStart="5dp" android:padding="8dp"
+                        android:background="@drawable/bg_companion_menu_button"
+                        android:src="@drawable/ic_study_person" android:importantForAccessibility="no"
+                        app:tint="@color/ss_primary" />
+                </LinearLayout>
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp" android:text="Who is using the app?"
+                    android:textColor="@color/ss_text_primary" android:textSize="24sp" android:textStyle="bold" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp" android:text="Choose Student or Parent mode."
+                    android:textSize="14sp" android:textColor="@color/ss_text_secondary" />
+                <TextView android:id="@+id/textSignedInAccount" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_companion_menu_button" android:paddingHorizontal="11dp"
+                    android:paddingVertical="5dp" android:textSize="13sp" android:textColor="@color/ss_text_secondary" />
             </LinearLayout>
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/buttonModeHelp"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:contentDescription="Mode selection help"
-                android:insetLeft="0dp"
-                android:insetTop="0dp"
-                android:insetRight="0dp"
-                android:insetBottom="0dp"
-                android:minWidth="0dp"
-                android:text="?"
-                android:textColor="@color/ss_primary"
-                android:textSize="22sp"
-                android:textStyle="bold"
-                app:cornerRadius="16dp" />
-
-        </LinearLayout>
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:gravity="center"
-            android:text="Who is using the app?"
-            android:textColor="@color/ss_text_primary"
-            android:textSize="20sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/textSignedInAccount"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:gravity="center"
-            android:textColor="@color/ss_text_secondary"
-            android:textSize="13sp" />
-
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            app:cardBackgroundColor="@color/ss_green_soft"
-            app:cardCornerRadius="24dp"
-            app:strokeColor="@color/ss_green_border"
-            app:strokeWidth="1dp">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/buttonStudentMode"
-                style="@style/Widget.StudySaathi.Button.Primary"
-                android:layout_width="match_parent"
-                android:layout_height="72dp"
-                android:layout_margin="12dp"
-                android:text="Student Mode&#10;Learn, ask doubts and revise"
-                android:textAllCaps="false"
-                android:textSize="16sp" />
         </com.google.android.material.card.MaterialCardView>
-
         <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            app:cardBackgroundColor="@color/ss_purple_soft"
-            app:cardCornerRadius="24dp"
-            app:strokeColor="@color/ss_purple_border"
-            app:strokeWidth="1dp">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/buttonParentMode"
-                style="@style/Widget.StudySaathi.Button.Outlined"
-                android:layout_width="match_parent"
-                android:layout_height="72dp"
-                android:layout_margin="12dp"
-                android:text="Parent Mode&#10;Profiles, reports and safety controls"
-                android:textAllCaps="false"
-                android:textSize="16sp" />
+            android:id="@+id/buttonStudentMode" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="14dp"
+            android:clickable="true" android:focusable="true" android:contentDescription="Student Mode. Learn, ask doubts and revise"
+            app:cardBackgroundColor="#2454AC" app:cardCornerRadius="20dp" app:cardElevation="0dp"
+            app:strokeColor="#2454AC" app:strokeWidth="1dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:minHeight="84dp" android:padding="14dp" android:gravity="center_vertical"
+                android:importantForAccessibility="noHideDescendants">
+                <ImageView android:layout_width="38dp" android:layout_height="38dp"
+                    android:padding="5dp" android:src="@drawable/ic_study_book" app:tint="#FFFFFF" />
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1" android:layout_marginHorizontal="12dp" android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Student Mode" android:textSize="20sp" android:textStyle="bold"
+                        android:textColor="#FFFFFF" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Learn, ask doubts and revise" android:textSize="13sp" android:textColor="#FFFFFF" />
+                </LinearLayout>
+                <ImageView android:layout_width="20dp" android:layout_height="20dp"
+                    android:src="@drawable/ic_overlay_send_wide" app:tint="#FFFFFF" />
+            </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
-
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/buttonParentMode" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="14dp"
+            android:clickable="true" android:focusable="true" android:contentDescription="Parent Mode. Profiles, reports and safety controls"
+            app:cardBackgroundColor="#F4EFFA" app:cardCornerRadius="20dp" app:cardElevation="0dp"
+            app:strokeColor="#DED5EF" app:strokeWidth="1dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:minHeight="84dp" android:padding="14dp" android:gravity="center_vertical"
+                android:importantForAccessibility="noHideDescendants">
+                <ImageView android:layout_width="38dp" android:layout_height="38dp"
+                    android:padding="5dp" android:src="@drawable/ic_study_person" app:tint="#392D66" />
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1" android:layout_marginHorizontal="12dp" android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Parent Mode" android:textSize="20sp" android:textStyle="bold"
+                        android:textColor="#392D66" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Profiles, reports and safety controls" android:textSize="13sp" android:textColor="#392D66" />
+                </LinearLayout>
+                <ImageView android:layout_width="20dp" android:layout_height="20dp"
+                    android:src="@drawable/ic_overlay_send_wide" app:tint="#392D66" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
         <com.google.android.material.button.MaterialButton
             android:id="@+id/buttonSignOut"
             style="@style/Widget.StudySaathi.Button.Outlined"

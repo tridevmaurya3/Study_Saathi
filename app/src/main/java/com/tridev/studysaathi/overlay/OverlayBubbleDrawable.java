@@ -12,7 +12,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /** A single outlined shape with a tail at the upper outside corner. */
-final class OverlayBubbleDrawable extends Drawable {
+public final class OverlayBubbleDrawable extends Drawable {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
     private final boolean outgoing;
@@ -20,7 +20,7 @@ final class OverlayBubbleDrawable extends Drawable {
     private final float unit;
     private int alpha = 255;
 
-    OverlayBubbleDrawable(boolean outgoing, int fill, int stroke, float density) {
+    public OverlayBubbleDrawable(boolean outgoing, int fill, int stroke, float density) {
         this.outgoing = outgoing;
         this.fill = fill;
         this.stroke = stroke;

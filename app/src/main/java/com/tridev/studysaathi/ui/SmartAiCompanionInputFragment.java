@@ -31,6 +31,8 @@ public final class SmartAiCompanionInputFragment extends Fragment {
     private ActivityResultLauncher<Intent> voiceLauncher;
     private ActivityResultLauncher<String> galleryLauncher;
     private ActivityResultLauncher<Void> cameraLauncher;
+    private ActivityResultLauncher<String[]> documentLauncher;
+    private ActivityResultLauncher<String> microphonePermission;
 
     public static void ensureAttached(
             @NonNull AppCompatActivity activity
@@ -63,6 +65,14 @@ public final class SmartAiCompanionInputFragment extends Fragment {
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        microphonePermission = registerForActivityResult(new ActivityResultContracts.RequestPermission(),
+                granted -> {
+                    if (granted && getActivity() != null) SmartAiCompanionController.resumeInlineVoice(requireActivity());
+                });
+        documentLauncher = registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
+            if (uri != null && getActivity() != null) SmartAiCompanionController.deliverDocument(requireActivity(), uri);
+        });
 
         voiceLauncher = registerForActivityResult(
                 new ActivityResultContracts.StartActivityForResult(),
@@ -109,6 +119,15 @@ public final class SmartAiCompanionInputFragment extends Fragment {
                     }
                 }
         );
+    }
+
+    void requestInlineMicrophone() {
+        microphonePermission.launch(android.Manifest.permission.RECORD_AUDIO);
+    }
+
+    void launchDocument() {
+        documentLauncher.launch(new String[]{"text/plain", "application/pdf",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
     }
 
     public void launchVoice() {

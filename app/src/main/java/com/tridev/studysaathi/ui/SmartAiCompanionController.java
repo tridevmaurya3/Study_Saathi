@@ -17,6 +17,12 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
+import android.text.Editable;
+import android.text.TextWatcher;
+import com.tridev.studysaathi.overlay.InlineDictation;
+import com.tridev.studysaathi.overlay.CompanionVoiceNote;
+import com.tridev.studysaathi.overlay.OverlayComposerView;
+import com.tridev.studysaathi.overlay.OverlayBubbleDrawable;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -30,7 +36,6 @@ import androidx.core.widget.NestedScrollView;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.snackbar.Snackbar;
-import com.google.android.material.textfield.TextInputLayout;
 import com.tridev.studysaathi.AskStudySaathiActivity;
 import com.tridev.studysaathi.BackupExportActivity;
 import com.tridev.studysaathi.BackupRestoreActivity;
@@ -184,6 +189,16 @@ public final class SmartAiCompanionController {
         }
     }
 
+    static void deliverDocument(Activity activity, android.net.Uri uri) {
+        CompanionSession session = SESSIONS.get(activity);
+        if (session != null) session.readDocument(uri);
+    }
+
+    static void resumeInlineVoice(Activity activity) {
+        CompanionSession session = SESSIONS.get(activity);
+        if (session != null && session.card.getVisibility() == View.VISIBLE) session.launchVoice();
+    }
+
     public static void detach(@NonNull Activity activity) {
         CompanionSession session = SESSIONS.remove(activity);
         if (session != null) {
@@ -248,6 +263,11 @@ public final class SmartAiCompanionController {
         private final View dismissArea;
         @NonNull
         private final EditText questionInput;
+        private final OverlayComposerView composer;
+        private final CompanionVoiceNote voiceNote;
+        private final StudyChatControls.Attachments attachments;
+        private InlineDictation dictation;
+        private String voiceDraft = "";
         @NonNull
         private final LinearLayout conversationContainer;
         @NonNull
@@ -278,6 +298,32 @@ public final class SmartAiCompanionController {
         private ObjectAnimator pulseAnimator;
         @Nullable
         private Bitmap pendingQuestionImage;
+        private com.tridev.studysaathi.overlay.OverlayDocumentText pendingDocument;
+        private final java.util.concurrent.ExecutorService documentReader =
+                java.util.concurrent.Executors.newSingleThreadExecutor();
+
+        private void readDocument(android.net.Uri uri) {
+            documentReader.execute(() -> {
+                try {
+                    com.tridev.studysaathi.overlay.OverlayDocumentText document =
+                            com.tridev.studysaathi.overlay.OverlayDocumentText.read(activity.getContentResolver(), uri);
+                    activity.runOnUiThread(() -> {
+                        if (closed) return;
+                        clearComposerAttachment();
+                        pendingDocument = document;
+                        statusText.setText(document.name);
+                        statusText.setVisibility(View.VISIBLE);
+                        refreshComposer();
+                    });
+                } catch (Exception error) {
+                    activity.runOnUiThread(() -> {
+                        if (closed) return;
+                        statusText.setText("फ़ाइल का टेक्स्ट नहीं पढ़ा जा सका।");
+                        statusText.setVisibility(View.VISIBLE);
+                    });
+                }
+            });
+        }
 
         @NonNull
         private final String subjectName;
@@ -315,9 +361,19 @@ public final class SmartAiCompanionController {
             dismissArea = companion.findViewById(
                     R.id.smartAiDismissArea
             );
-            questionInput = companion.findViewById(
-                    R.id.editSmartAiQuestion
-            );
+            questionInput = new EditText(activity);
+            composer = new OverlayComposerView(activity, questionInput);
+            LinearLayout composerHost = companion.findViewById(R.id.smartAiComposerHost);
+            voiceNote = new CompanionVoiceNote(activity, composer, this::submitVoiceNote, this::showComposerError);
+            attachments = new StudyChatControls.Attachments(composer.attach,
+                    this::choosePhotoSource, this::chooseDocument, () -> {
+                        if (!requestInProgress && profile != null) voiceNote.start();
+                    }, this::clearComposerAttachment);
+            composerHost.addView(attachments);
+            composerHost.addView(composer);
+            composerHost.addView(voiceNote.view());
+            attachments.setVisibilityListener(visible -> companion.findViewById(R.id.smartAiQuickActions)
+                    .setVisibility(visible ? View.GONE : View.VISIBLE));
             conversationContainer = companion.findViewById(
                     R.id.containerSmartAiConversation
             );
@@ -369,14 +425,30 @@ public final class SmartAiCompanionController {
 
             aiButton.setOnClickListener(view -> toggleCard());
             dismissArea.setOnClickListener(view -> collapseCard());
-            companion.findViewById(R.id.buttonSmartAiSend)
-                    .setOnClickListener(view -> submitComposerQuestion());
-            TextInputLayout questionLayout = companion.findViewById(
-                    R.id.layoutSmartAiQuestion
-            );
-            questionLayout.setEndIconOnClickListener(view -> launchVoice());
-            companion.findViewById(R.id.buttonSmartAiPhoto)
-                    .setOnClickListener(view -> choosePhotoSource());
+            composer.send.setOnClickListener(view -> {
+                finishDictation(false);
+                submitComposerQuestion();
+            });
+            composer.microphone.setOnClickListener(view -> launchVoice());
+            composer.attach.setOnClickListener(view -> {
+                hideComposerKeyboard();
+                attachments.toggle(pendingQuestionImage != null || pendingDocument != null);
+            });
+            composer.cancel.setOnClickListener(view -> finishDictation(true));
+            composer.stop.setOnClickListener(view -> {
+                if (dictation != null) dictation.stop();
+            });
+            questionInput.setOnClickListener(view -> attachments.close());
+            questionInput.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
+                @Override public void onTextChanged(CharSequence text, int start, int before, int count) { refreshComposer(); }
+                @Override public void afterTextChanged(Editable text) {}
+            });
+            companion.findViewById(R.id.buttonSmartAiFont).setOnClickListener(view ->
+                    StudyChatControls.showTextSize(view, this::refreshChatSize));
+            companion.findViewById(R.id.buttonSmartAiMinimize).setOnClickListener(view -> collapseCard());
+            companion.findViewById(R.id.buttonSmartAiClose).setOnClickListener(view -> collapseCard());
+            refreshChatSize();
             companion.findViewById(R.id.buttonSmartAiSimpler)
                     .setOnClickListener(view ->
                             submitFollowUp(
@@ -397,8 +469,6 @@ public final class SmartAiCompanionController {
                             submitFollowUp(
                                     "पिछले विषय पर विद्यार्थी की वर्तमान कक्षा के अनुसार एक छोटा सवाल पूछो। अभी उसका उत्तर मत बताना।"
                             ));
-            companion.findViewById(R.id.buttonSmartAiNewChat)
-                    .setOnClickListener(view -> clearConversation());
             companion.findViewById(R.id.buttonSmartAiMenu)
                     .setOnClickListener(view -> showCompanionMenu());
 
@@ -407,7 +477,8 @@ public final class SmartAiCompanionController {
                         if (actionId != EditorInfo.IME_ACTION_SEND) {
                             return false;
                         }
-                        submitQuestion(safe(questionInput.getText()), null);
+                        finishDictation(false);
+                        submitComposerQuestion();
                         return true;
                     }
             );
@@ -775,10 +846,14 @@ public final class SmartAiCompanionController {
                         .setAction("Allow", view -> requestOverlayPermission())
                         .show();
             }
-            scrollToBottom();
+            refreshChatSize();
         }
 
         private void collapseCard() {
+            voiceNote.clear();
+            finishDictation(true);
+            attachments.close();
+            hideComposerKeyboard();
             card.animate().cancel();
             card.setVisibility(View.GONE);
             dismissArea.setVisibility(View.GONE);
@@ -797,19 +872,36 @@ public final class SmartAiCompanionController {
         }
 
         private void submitComposerQuestion() {
+            if (requestInProgress || profile == null) return;
             String question = safe(questionInput.getText());
-            submitQuestion(
-                    question,
-                    question.isEmpty()
-                            ? null
-                            : takePendingQuestionImage()
-            );
+            com.tridev.studysaathi.overlay.OverlayDocumentText document = pendingDocument;
+            pendingDocument = null;
+            Bitmap image = takePendingQuestionImage();
+            if (document != null) {
+                if (question.isEmpty()) question = "इस डॉक्यूमेंट को आसान भाषा में समझाओ।";
+                question += "\n\nसंदर्भ दस्तावेज़ (" + document.name + "):\n" + document.text;
+            } else if (image != null && question.isEmpty()) {
+                question = "इस फोटो में दिए गए सवाल को आसान तरीके से समझाओ।";
+            }
+            submitQuestion(question, image);
+            refreshComposer();
         }
 
-        private void submitQuestion(
-                @NonNull String question,
-                @Nullable Bitmap questionImage
-        ) {
+        private void showComposerError(String message) {
+            statusText.setText(message);
+            statusText.setVisibility(View.VISIBLE);
+        }
+
+        private void submitVoiceNote(byte[] audio) {
+            submitQuestion("वॉइस नोट", null, audio);
+        }
+
+        private void submitQuestion(@NonNull String question, @Nullable Bitmap questionImage) {
+            submitQuestion(question, questionImage, null);
+        }
+
+        private void submitQuestion(@NonNull String question, @Nullable Bitmap questionImage,
+                                    @Nullable byte[] audio) {
             if (requestInProgress) {
                 recycle(questionImage);
                 return;
@@ -833,7 +925,8 @@ public final class SmartAiCompanionController {
             }
 
             requestInProgress = true;
-            questionInput.setText("");
+            if (audio == null) questionInput.setText("");
+            refreshComposer();
             showStatus(R.string.smart_companion_thinking);
 
             String effectiveSubject = subjectName.isEmpty()
@@ -855,7 +948,7 @@ public final class SmartAiCompanionController {
                             activeProfile.getExplanationLanguage(),
                             effectiveSubject,
                             chapterTitle,
-                            question,
+                            audio == null ? question : "Listen to the student's voice note and answer the question. If unclear, ask them to repeat.",
                             conversationStore.buildConversationContext(turns),
                             buildApprovedReferenceForQuestion(question),
                             adaptiveLevel.getRequestValue(),
@@ -863,9 +956,7 @@ public final class SmartAiCompanionController {
                             learningStyle.getRequestValue()
                     );
 
-            tutorClient.askQuestionWithResult(
-                    request,
-                    questionImage,
+            FirebaseStudyTutorClient.TutorResultCallback callback =
                     new FirebaseStudyTutorClient.TutorResultCallback() {
                         @Override
                         public void onSuccess(
@@ -876,6 +967,7 @@ public final class SmartAiCompanionController {
                                 return;
                             }
                             requestInProgress = false;
+                            refreshComposer();
                             hideStatus();
                             addSuccessfulTurn(
                                     question,
@@ -893,10 +985,11 @@ public final class SmartAiCompanionController {
                                 return;
                             }
                             requestInProgress = false;
+                            refreshComposer();
 
                             LessonContent localLesson =
                                     approvedLessonContent;
-                            if (questionImage == null
+                            if (questionImage == null && audio == null
                                     && localLesson != null) {
                                 String localAnswer =
                                         DoubtAssistantEngine.createAnswer(
@@ -929,8 +1022,12 @@ public final class SmartAiCompanionController {
                                     R.string.smart_companion_answer_failed
                             );
                         }
-                    }
-            );
+                    };
+            if (audio == null) {
+                tutorClient.askQuestionWithResult(request, questionImage, callback);
+            } else {
+                tutorClient.askAudioQuestionWithResult(request, audio, callback);
+            }
         }
 
         private void addSuccessfulTurn(
@@ -997,31 +1094,48 @@ public final class SmartAiCompanionController {
                 @NonNull SmartCompanionConversationStore.Turn turn
         ) {
             welcomeText.setVisibility(View.GONE);
-            View turnView = LayoutInflater.from(activity).inflate(
-                    R.layout.item_study_conversation_turn,
-                    conversationContainer,
-                    false
-            );
-            TextView questionView = turnView.findViewById(
-                    R.id.textConversationQuestion
-            );
-            TextView answerView = turnView.findViewById(
-                    R.id.textConversationAnswer
-            );
-            questionView.setText(turn.getQuestion());
-
-            String verification = turn.isVerified()
-                    ? activity.getString(R.string.smart_companion_verified)
-                    : activity.getString(R.string.smart_companion_ai_checked);
-            String sourceLine = verification;
-            if (!turn.getSource().isEmpty()) {
-                sourceLine += " • " + turn.getSource();
-            }
-            answerView.setText(
-                    sourceLine + "\n\n" + turn.getAnswer()
-            );
-            conversationContainer.addView(turnView);
+            addBubble(turn.getQuestion(), true);
+            addBubble(turn.getAnswer(), false);
         }
+
+        private void addBubble(String message, boolean outgoing) {
+            TextView bubble = outgoing ? new TextView(activity)
+                    : new com.tridev.studysaathi.ui.widget.StudyMarkdownTextView(activity);
+            bubble.setText(message);
+            bubble.setTextSize(StudyChatControls.textSize(activity));
+            bubble.setTextColor(0xff1b2b42);
+            bubble.setTextIsSelectable(true);
+            bubble.setPadding(dp(activity, outgoing ? 11 : 18), dp(activity, 9),
+                    dp(activity, outgoing ? 18 : 11), dp(activity, 9));
+            bubble.setBackground(new OverlayBubbleDrawable(outgoing,
+                    outgoing ? 0xffe6efff : 0xffedf8f3,
+                    outgoing ? 0xffbdd2f7 : 0xffc7e5d5,
+                    activity.getResources().getDisplayMetrics().density));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+            params.setMargins(dp(activity, outgoing ? 32 : 2), dp(activity, 7),
+                    dp(activity, outgoing ? 2 : 32), 0);
+            conversationContainer.addView(bubble, params);
+        }
+
+        private void refreshChatSize() {
+            int size = StudyChatControls.textSize(activity);
+            questionInput.setTextSize(size);
+            welcomeText.setTextSize(size);
+            renderAllTurns();
+        }
+
+        private void hideComposerKeyboard() {
+            android.view.inputmethod.InputMethodManager keyboard =
+                    activity.getSystemService(android.view.inputmethod.InputMethodManager.class);
+            if (keyboard != null) keyboard.hideSoftInputFromWindow(questionInput.getWindowToken(), 0);
+            questionInput.clearFocus();
+        }
+
+        private void refreshComposer() {
+            composer.render(dictation != null, questionInput.length() > 0 || pendingQuestionImage != null
+                    || pendingDocument != null, requestInProgress);
+        }
+
 
         private void saveParentInsight(
                 @NonNull String question,
@@ -1072,11 +1186,67 @@ public final class SmartAiCompanionController {
         }
 
         private void launchVoice() {
-            SmartAiCompanionInputFragment fragment =
-                    SmartAiCompanionInputFragment.find(activity);
-            if (fragment != null) {
-                fragment.launchVoice();
+            if (requestInProgress || dictation != null) return;
+            if (androidx.core.content.ContextCompat.checkSelfPermission(activity,
+                    android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                SmartAiCompanionInputFragment fragment = SmartAiCompanionInputFragment.find(activity);
+                if (fragment != null) fragment.requestInlineMicrophone();
+                return;
             }
+            hideComposerKeyboard();
+            voiceDraft = safe(questionInput.getText());
+            dictation = new InlineDictation(activity, new InlineDictation.Listener() {
+                @Override public void level(float rms) {
+                    composer.wave.setVisibility(View.VISIBLE);
+                    composer.wave.setLevel(rms);
+                    composer.voiceStatus.setText(R.string.overlay_listening);
+                }
+                @Override public void silence() {
+                    composer.wave.setVisibility(View.INVISIBLE);
+                    composer.voiceStatus.setText(R.string.overlay_finish_text);
+                }
+                @Override public void partial(String text) {
+                    questionInput.setText(voiceDraft.isEmpty() ? text : voiceDraft + " " + text);
+                    questionInput.setSelection(questionInput.length());
+                }
+                @Override public void complete(String text, boolean failed) {
+                    if (!text.isEmpty()) partial(text);
+                    finishDictation(false);
+                    if (failed) statusText.setText("आवाज़ नहीं मिली। फिर से कोशिश करें।");
+                    if (failed) statusText.setVisibility(View.VISIBLE);
+                }
+            });
+            try {
+                composer.voiceStatus.setText(R.string.overlay_begin_speaking);
+                dictation.start(profile == null ? "" : profile.getExplanationLanguage());
+                refreshComposer();
+            } catch (RuntimeException failure) {
+                finishDictation(false);
+                statusText.setText("बोलकर टाइप करना उपलब्ध नहीं है।");
+                statusText.setVisibility(View.VISIBLE);
+            }
+        }
+
+        private void finishDictation(boolean restore) {
+            if (dictation == null) return;
+            dictation.cancel();
+            dictation = null;
+            if (restore) questionInput.setText(voiceDraft);
+            voiceDraft = "";
+            refreshComposer();
+        }
+
+        private void chooseDocument() {
+            SmartAiCompanionInputFragment fragment = SmartAiCompanionInputFragment.find(activity);
+            if (fragment != null) fragment.launchDocument();
+        }
+
+        private void clearComposerAttachment() {
+            recycle(pendingQuestionImage);
+            pendingQuestionImage = null;
+            pendingDocument = null;
+            hideStatus();
+            refreshComposer();
         }
 
         private void choosePhotoSource() {
@@ -1148,6 +1318,8 @@ public final class SmartAiCompanionController {
             pendingQuestionImage = bitmap;
             questionInput.requestFocus();
             questionInput.setHint("जैसे: सवाल नं. 3 का जवाब बताओ");
+            pendingDocument = null;
+            refreshComposer();
             showTemporaryStatus(R.string.smart_companion_photo_ready);
         }
 
@@ -1194,6 +1366,9 @@ public final class SmartAiCompanionController {
 
         private void close() {
             closed = true;
+            voiceNote.clear();
+            finishDictation(true);
+            documentReader.shutdownNow();
             imageLoader.close();
             recycle(pendingQuestionImage);
             pendingQuestionImage = null;
