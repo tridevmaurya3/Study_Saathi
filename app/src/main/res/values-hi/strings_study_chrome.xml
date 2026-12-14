@@ -1,0 +1,19 @@
+<resources>
+    <string name="study_header_back">वापस</string>
+    <string name="study_header_profile">प्रोफाइल</string>
+    <string name="study_mode_header_subtitle">विद्यार्थी और अभिभावक मोड</string>
+    <string name="study_profile_photo_failed">प्रोफाइल फोटो खोल नहीं सके</string>
+    <string name="study_subtitle_book_chapter_boundary_review">अध्यायों के पृष्ठ जाँचें</string>
+    <string name="study_subtitle_book_cover_scan">कवर या ISBN से किताब खोजें</string>
+    <string name="study_subtitle_book_learning_import">PDF या फोटो से पृष्ठ जोड़ें</string>
+    <string name="study_subtitle_book_match_review">स्कूल की निर्धारित किताब की पुष्टि करें</string>
+    <string name="study_subtitle_chapter_page_reader">स्वीकृत पुस्तक पृष्ठ पढ़ें</string>
+    <string name="study_subtitle_cloud_backup_diagnostic">क्लाउड खाते और बैकअप की स्थिति देखें</string>
+    <string name="study_subtitle_manual_school_book">स्कूल की किताब जोड़ें या बदलें</string>
+    <string name="study_subtitle_school_book_chapter_content_editor">पाठ सामग्री संपादित और स्वीकृत करें</string>
+    <string name="study_subtitle_school_book_chapter_page_review">स्कैन किए अध्याय के पृष्ठ जाँचें</string>
+    <string name="study_subtitle_school_curriculum_setup">स्कूल, विषय और निर्धारित किताबें</string>
+    <string name="study_menu_parent_profile">अभिभावक प्रोफाइल</string>
+    <string name="study_menu_student_mode">विद्यार्थी मोड</string>
+    <string name="study_change_profile_photo">प्रोफाइल फोटो बदलें</string>
+</resources>

@@ -18,7 +18,9 @@
             android:background="?attr/colorSurface"
             app:navigationIcon="@drawable/ic_arrow_back"
             app:title="Chapter Learning Content"
-            app:titleTextColor="?attr/colorOnSurface" />
+            app:titleTextColor="?attr/colorOnSurface"
+            android:tag="study_page_header"
+        app:subtitle="@string/study_subtitle_school_book_chapter_content_editor" />
 
         <ScrollView
             android:id="@+id/chapterContentScrollView"

@@ -4,9 +4,13 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 
+import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.GravityCompat;
+import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.snackbar.Snackbar;
@@ -20,6 +24,8 @@ import com.tridev.studysaathi.data.local.entity.SchoolCurriculumProfileEntity;
 import com.tridev.studysaathi.databinding.ActivityDashboardBinding;
 import com.tridev.studysaathi.databinding.BottomSheetStudyToolsBinding;
 import com.tridev.studysaathi.model.ChapterItem;
+import com.tridev.studysaathi.ui.StudyDrawerStyle;
+import com.tridev.studysaathi.ui.StudyProfilePhoto;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -38,6 +44,39 @@ public class DashboardActivity extends AppCompatActivity {
     private LessonProgressRepository lessonProgressRepository;
 
     private StudentProfileEntity activeStudentProfile;
+
+    private static final String PHOTO_PROFILE_ID = "photo_profile_id";
+    private static final String PHOTO_PROFILE_CREATED_AT = "photo_profile_created_at";
+    private long photoProfileId;
+    private long photoProfileCreatedAt;
+    private final ActivityResultLauncher<String> photoPicker = registerForActivityResult(
+            new ActivityResultContracts.GetContent(), uri -> {
+                if (uri != null && photoProfileId > 0) {
+                    StudyProfilePhoto.save(this, photoProfileId, photoProfileCreatedAt, uri);
+                }
+            });
+
+    public void openProfileDrawer() {
+        binding.dashboardRoot.openDrawer(GravityCompat.END);
+    }
+
+    public boolean chooseProfilePhoto() {
+        if (activeStudentProfile == null) {
+            openProfileDrawer();
+            return true;
+        }
+        photoProfileId = activeStudentProfile.getProfileId();
+        photoProfileCreatedAt = activeStudentProfile.getCreatedAt();
+        photoPicker.launch("image/*");
+        return true;
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        outState.putLong(PHOTO_PROFILE_ID, photoProfileId);
+        outState.putLong(PHOTO_PROFILE_CREATED_AT, photoProfileCreatedAt);
+        super.onSaveInstanceState(outState);
+    }
 
     private boolean continueLessonAvailable;
 
@@ -65,7 +104,31 @@ public class DashboardActivity extends AppCompatActivity {
         lessonProgressRepository =
                 new LessonProgressRepository(this);
 
+        if (savedInstanceState != null) {
+            photoProfileId = savedInstanceState.getLong(PHOTO_PROFILE_ID);
+            photoProfileCreatedAt = savedInstanceState.getLong(PHOTO_PROFILE_CREATED_AT);
+        }
+        StudyDrawerStyle.apply(binding.dashboardRoot, binding.studyMenuDrawerPanel.getRoot());
+        bindDrawerBackAction();
         setupClickListeners();
+    }
+
+    private void bindDrawerBackAction() {
+        DrawerLayout drawer = binding.dashboardRoot;
+        OnBackPressedCallback closeDrawer = new OnBackPressedCallback(false) {
+            @Override
+            public void handleOnBackPressed() {
+                drawer.closeDrawers();
+            }
+        };
+        getOnBackPressedDispatcher().addCallback(this, closeDrawer);
+        drawer.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
+            @Override
+            public void onDrawerSlide(@NonNull View view, float slideOffset) {
+                closeDrawer.setEnabled(drawer.isDrawerVisible(GravityCompat.START)
+                        || drawer.isDrawerVisible(GravityCompat.END));
+            }
+        });
     }
 
     @Override
@@ -129,16 +192,6 @@ public class DashboardActivity extends AppCompatActivity {
         binding.buttonQuickParentReport.setOnClickListener(view ->
                 startActivity(new Intent(this, ParentDashboardActivity.class)));
 
-        /*
-         * Dashboard का profile icon/card अब सीधे Settings & Profiles
-         * screen खोलेगा।
-         */
-        binding.cardProfileShortcut.setOnClickListener(view ->
-                binding.dashboardRoot.openDrawer(
-                        GravityCompat.END
-                )
-        );
-
         binding.cardStudentHelp.setOnClickListener(view -> {
             Intent help = new Intent(this, HelpAboutActivity.class);
             help.putExtra(
@@ -154,6 +207,7 @@ public class DashboardActivity extends AppCompatActivity {
                 )
         );
 
+        binding.profileDrawerPanel.buttonChangeProfilePhoto.setOnClickListener(v -> chooseProfilePhoto());
         setupProfileDrawerActions();
         setupStudyMenuActions();
     }
@@ -407,6 +461,10 @@ public class DashboardActivity extends AppCompatActivity {
                 )
         );
 
+        binding.profileDrawerPanel.buttonChangeProfilePhoto.setEnabled(true);
+        binding.studyMenuDrawerPanel.textStudyMenuStudent.setText(studentName);
+        binding.studyMenuDrawerPanel.textStudyMenuClass.setText(studentProfile.getStudentClass());
+
         String profileDetails =
                 studentProfile.getEducationBoard()
                         + "  •  "
@@ -423,10 +481,6 @@ public class DashboardActivity extends AppCompatActivity {
                         R.string.explanation_language_format,
                         studentProfile.getExplanationLanguage()
                 )
-        );
-
-        binding.textProfileInitial.setText(
-                getStudentInitial(studentName)
         );
 
         binding.profileDrawerPanel.textDrawerProfileInitial
@@ -907,6 +961,9 @@ public class DashboardActivity extends AppCompatActivity {
     }
 
     private void showProfileNotFoundState() {
+        binding.profileDrawerPanel.buttonChangeProfilePhoto.setEnabled(false);
+        binding.studyMenuDrawerPanel.textStudyMenuStudent.setText(R.string.study_menu_student_mode);
+        binding.studyMenuDrawerPanel.textStudyMenuClass.setText(null);
         continueLessonAvailable = false;
 
         continueSubjectName = "";
@@ -926,8 +983,6 @@ public class DashboardActivity extends AppCompatActivity {
         binding.textExplanationLanguage.setText(
                 R.string.create_profile_to_continue
         );
-
-        binding.textProfileInitial.setText("S");
 
         binding.textCompletedLessonsValue.setText("0");
         binding.textStreakValue.setText("0");

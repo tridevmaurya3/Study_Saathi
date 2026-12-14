@@ -33,28 +33,29 @@
                 <!-- App header -->
                 <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="68dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="68dp"
                     android:background="@color/ss_background"
                     android:paddingStart="12dp"
                     android:paddingEnd="12dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:elevation="6dp">
+                    android:elevation="6dp"
+                    android:tag="study_page_header">
 
                     <com.google.android.material.card.MaterialCardView
                         android:id="@+id/cardDashboardMenu"
-                        android:layout_width="46dp"
-                        android:layout_height="46dp"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
                         android:layout_marginEnd="10dp"
                         android:clickable="true"
                         android:contentDescription="Open study menu"
                         android:focusable="true"
                         android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="@color/ss_surface"
-                        app:cardCornerRadius="15dp"
+                        app:cardBackgroundColor="@color/ss_background"
+                        app:cardCornerRadius="22dp"
                         app:cardElevation="0dp"
-                        app:strokeColor="@color/ss_outline"
-                        app:strokeWidth="1dp">
+                        app:strokeWidth="0dp">
 
                         <TextView
                             android:layout_width="match_parent"
@@ -91,60 +92,16 @@
                             android:textColor="@color/ss_text_secondary"
                             android:textSize="12sp" />
 
+                        <TextClock
+                            android:id="@+id/dashboardClock"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:format12Hour="EEE, d MMM • h:mm:ss a"
+                            android:format24Hour="EEE, d MMM • HH:mm:ss"
+                            android:textColor="@color/ss_primary"
+                            android:textSize="11sp" />
+
                     </LinearLayout>
-
-                    <com.google.android.material.card.MaterialCardView
-                        android:id="@+id/cardStudentHelp"
-                        android:layout_width="46dp"
-                        android:layout_height="46dp"
-                        android:layout_marginEnd="8dp"
-                        android:clickable="true"
-                        android:contentDescription="Student mode help"
-                        android:focusable="true"
-                        android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="@color/ss_surface"
-                        app:cardCornerRadius="15dp"
-                        app:cardElevation="0dp"
-                        app:strokeColor="@color/ss_outline"
-                        app:strokeWidth="1dp">
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:gravity="center"
-                            android:text="?"
-                            android:textColor="@color/ss_primary"
-                            android:textSize="21sp"
-                            android:textStyle="bold" />
-
-                    </com.google.android.material.card.MaterialCardView>
-
-                    <com.google.android.material.card.MaterialCardView
-                        android:id="@+id/cardProfileShortcut"
-                        android:layout_width="46dp"
-                        android:layout_height="46dp"
-                        android:clickable="true"
-                        android:contentDescription="@string/manage_student_profiles"
-                        android:focusable="true"
-                        android:foreground="?attr/selectableItemBackground"
-                        app:cardBackgroundColor="@color/ss_surface"
-                        app:cardCornerRadius="15dp"
-                        app:cardElevation="0dp"
-                        app:strokeColor="@color/ss_outline"
-                        app:strokeWidth="1dp">
-
-                        <TextView
-                            android:id="@+id/textProfileInitial"
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:fontFamily="sans-serif-rounded"
-                            android:gravity="center"
-                            android:text="S"
-                            android:textColor="@color/ss_primary"
-                            android:textSize="20sp"
-                            android:textStyle="bold" />
-
-                    </com.google.android.material.card.MaterialCardView>
 
                 </LinearLayout>
 
@@ -165,16 +122,57 @@
                         android:orientation="vertical"
                         android:padding="16dp">
 
-                        <TextView
-                            android:layout_width="wrap_content"
+                        <LinearLayout
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:fontFamily="sans-serif-medium"
-                            android:letterSpacing="0.06"
-                            android:text="@string/my_learning_dashboard"
-                            android:textAllCaps="true"
-                            android:textColor="@color/ss_primary"
-                            android:textSize="11sp"
-                            android:textStyle="bold" />
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <ImageView
+                                android:layout_width="34dp"
+                                android:layout_height="34dp"
+                                android:layout_marginEnd="8dp"
+                                android:contentDescription="@null"
+                                android:src="@mipmap/ic_launcher_round" />
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_weight="1"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="sans-serif-medium"
+                                android:letterSpacing="0.06"
+                                android:text="@string/my_learning_dashboard"
+                                android:textAllCaps="true"
+                                android:textColor="@color/ss_primary"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+
+                            <com.google.android.material.card.MaterialCardView
+                                android:id="@+id/cardStudentHelp"
+                                android:layout_width="46dp"
+                                android:layout_height="46dp"
+                                android:layout_marginEnd="8dp"
+                                android:clickable="true"
+                                android:contentDescription="Student mode help"
+                                android:focusable="true"
+                                android:foreground="?attr/selectableItemBackground"
+                                app:cardBackgroundColor="@color/ss_surface"
+                                app:cardCornerRadius="15dp"
+                                app:cardElevation="0dp"
+                                app:strokeColor="@color/ss_outline"
+                                app:strokeWidth="1dp">
+
+                                <TextView
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent"
+                                    android:gravity="center"
+                                    android:text="?"
+                                    android:textColor="@color/ss_primary"
+                                    android:textSize="21sp"
+                                    android:textStyle="bold" />
+
+                            </com.google.android.material.card.MaterialCardView>
+                        </LinearLayout>
 
                         <TextView
                             android:id="@+id/textGreeting"

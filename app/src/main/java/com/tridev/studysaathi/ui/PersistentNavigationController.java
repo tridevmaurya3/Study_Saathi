@@ -17,8 +17,6 @@ import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.view.ViewCompat;
 import androidx.core.widget.NestedScrollView;
 
-import com.tridev.studysaathi.R;
-
 import java.util.Collections;
 import java.util.Locale;
 import java.util.Map;
@@ -102,7 +100,6 @@ public final class PersistentNavigationController {
         header.setTranslationX(0F);
         header.setTranslationY(0F);
         header.setMinimumHeight(dp(activity, 56));
-        header.setBackgroundColor(activity.getColor(R.color.ss_background));
         if (!(header instanceof Toolbar)) {
             header.setPaddingRelative(
                     Math.max(header.getPaddingStart(), dp(activity, 12)),
@@ -161,14 +158,16 @@ public final class PersistentNavigationController {
                             headerHeight
                     );
             params.gravity = Gravity.TOP;
+            params.setMarginStart(dp(host.getContext(), 12));
+            params.setMarginEnd(dp(host.getContext(), 12));
             return params;
         }
         if (host instanceof FrameLayout) {
-            return new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    headerHeight,
-                    Gravity.TOP
-            );
+            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, headerHeight, Gravity.TOP);
+            params.setMarginStart(dp(host.getContext(), 12));
+            params.setMarginEnd(dp(host.getContext(), 12));
+            return params;
         }
         return new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -200,7 +199,7 @@ public final class PersistentNavigationController {
     }
 
     @Nullable
-    private static View findNavigationView(@NonNull View view) {
+    static View findNavigationView(@NonNull View view) {
         if (isDeclaredNavigationView(view)) {
             return view;
         }
@@ -236,7 +235,8 @@ public final class PersistentNavigationController {
             return false;
         }
 
-        return entryName.equals("buttonback")
+        return entryName.equals("study_header_back")
+                || entryName.equals("buttonback")
                 || entryName.equals("backbutton")
                 || (entryName.contains("back")
                         && entryName.endsWith("button"))
@@ -271,7 +271,7 @@ public final class PersistentNavigationController {
         return null;
     }
 
-    private static int dp(@NonNull Activity activity, int value) {
+    private static int dp(@NonNull android.content.Context activity, int value) {
         return Math.round(
                 value
                         * activity.getResources()

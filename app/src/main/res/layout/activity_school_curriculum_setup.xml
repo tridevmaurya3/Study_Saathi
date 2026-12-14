@@ -29,7 +29,9 @@
                 android:background="@color/ss_surface"
                 app:navigationIcon="@drawable/ic_arrow_back"
                 app:title="School Curriculum Setup"
-                app:titleCentered="false" />
+                app:titleCentered="false"
+                android:tag="study_page_header"
+        app:subtitle="@string/study_subtitle_school_curriculum_setup" />
 
             <LinearLayout
                 android:layout_width="match_parent"

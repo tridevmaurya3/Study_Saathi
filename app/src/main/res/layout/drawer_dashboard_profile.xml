@@ -102,6 +102,15 @@
             android:background="@color/ss_outline" />
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/buttonChangeProfilePhoto"
+            style="@style/Widget.StudySaathi.Button.DrawerCompact"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/study_change_profile_photo"
+            android:textAllCaps="false" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/buttonDrawerHelp"
             style="@style/Widget.StudySaathi.Button.DrawerCompact"
             android:layout_width="match_parent"

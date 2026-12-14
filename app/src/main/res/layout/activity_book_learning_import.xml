@@ -15,7 +15,9 @@
         android:title="Import Book Content"
         app:layout_anchorGravity="top"
         app:navigationIcon="@drawable/ic_arrow_back"
-        app:titleTextColor="?attr/colorOnSurface" />
+        app:titleTextColor="?attr/colorOnSurface"
+        android:tag="study_page_header"
+        app:subtitle="@string/study_subtitle_book_learning_import" />
 
     <androidx.core.widget.NestedScrollView
         android:id="@+id/bookLearningImportScrollView"

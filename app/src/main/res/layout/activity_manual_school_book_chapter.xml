@@ -15,23 +15,36 @@
         android:paddingEnd="12dp"
         android:paddingBottom="12dp">
 
-        <TextView
-            android:id="@+id/chapterFormTitleTextView"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Add School Book Chapter"
-            android:textColor="#152238"
-            android:textSize="24sp"
-            android:textStyle="bold" />
+            android:orientation="horizontal"
+            android:tag="study_page_header">
 
-        <TextView
-            android:id="@+id/chapterFormSubtitleTextView"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="Enter the chapter exactly as it appears in the confirmed school book."
-            android:textColor="#5E6B7A"
-            android:textSize="14sp" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/chapterFormTitleTextView"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Add School Book Chapter"
+                    android:textColor="#152238"
+                    android:textSize="24sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/chapterFormSubtitleTextView"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Enter the chapter exactly as it appears in the confirmed school book."
+                    android:textColor="#5E6B7A"
+                    android:textSize="14sp" />
+            </LinearLayout>
+        </LinearLayout>
 
         <ProgressBar
             android:id="@+id/chapterSaveProgressBar"

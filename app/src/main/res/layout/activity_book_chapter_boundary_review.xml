@@ -14,7 +14,9 @@
         android:elevation="0dp"
         android:title="Step 2 • Check Chapters"
         app:navigationIcon="@drawable/ic_arrow_back"
-        app:titleTextColor="?attr/colorOnSurface" />
+        app:titleTextColor="?attr/colorOnSurface"
+        android:tag="study_page_header"
+        app:subtitle="@string/study_subtitle_book_chapter_boundary_review" />
 
     <LinearLayout
         android:layout_width="match_parent"

@@ -18,7 +18,9 @@
             android:background="?attr/colorSurface"
             app:navigationIcon="@drawable/ic_arrow_back"
             app:title="Chapter Reader"
-            app:titleTextColor="?attr/colorOnSurface" />
+            app:titleTextColor="?attr/colorOnSurface"
+            android:tag="study_page_header"
+        app:subtitle="@string/study_subtitle_chapter_page_reader" />
 
         <com.google.android.material.progressindicator.LinearProgressIndicator
             android:id="@+id/chapterPageReaderProgressIndicator"

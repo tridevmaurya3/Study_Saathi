@@ -28,6 +28,18 @@
             android:paddingEnd="12dp"
             android:paddingBottom="12dp">
 
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:background="@drawable/bg_help_step_badge"
+                android:gravity="center"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:text="SECURE"
+                android:textColor="@color/ss_on_primary"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -595,8 +607,13 @@
         app:trackThickness="5dp" />
 
     <LinearLayout
+        android:id="@+id/parentDashboardHeader"
+        android:tag="study_page_header"
         android:layout_width="match_parent"
-        android:layout_height="68dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginTop="8dp"
+        android:minHeight="60dp"
         android:layout_gravity="top|start"
         android:background="@color/ss_background"
         android:elevation="6dp"
@@ -669,18 +686,6 @@
             android:textStyle="bold"
             app:backgroundTint="@color/ss_surface"
             app:cornerRadius="14dp" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="32dp"
-            android:background="@drawable/bg_help_step_badge"
-            android:gravity="center"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:text="SECURE"
-            android:textColor="@color/ss_on_primary"
-            android:textSize="9sp"
-            android:textStyle="bold" />
 
     </LinearLayout>
 

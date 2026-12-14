@@ -1,0 +1,19 @@
+<resources>
+    <string name="study_header_back">Back</string>
+    <string name="study_header_profile">Profile</string>
+    <string name="study_mode_header_subtitle">Student and Parent access</string>
+    <string name="study_profile_photo_failed">Could not open this profile photo</string>
+    <string name="study_subtitle_book_chapter_boundary_review">Confirm chapter ranges</string>
+    <string name="study_subtitle_book_cover_scan">Find a school book by its cover or ISBN</string>
+    <string name="study_subtitle_book_learning_import">Import learning pages from PDF or images</string>
+    <string name="study_subtitle_book_match_review">Confirm the prescribed book</string>
+    <string name="study_subtitle_chapter_page_reader">Read approved school-book pages</string>
+    <string name="study_subtitle_cloud_backup_diagnostic">Check cloud account and backup status</string>
+    <string name="study_subtitle_manual_school_book">Add or edit a prescribed school book</string>
+    <string name="study_subtitle_school_book_chapter_content_editor">Edit and approve teaching content</string>
+    <string name="study_subtitle_school_book_chapter_page_review">Review scanned chapter pages</string>
+    <string name="study_subtitle_school_curriculum_setup">School, subjects and prescribed books</string>
+    <string name="study_menu_parent_profile">Parent profile</string>
+    <string name="study_menu_student_mode">Student Mode</string>
+    <string name="study_change_profile_photo">Change profile photo</string>
+</resources>

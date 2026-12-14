@@ -101,6 +101,16 @@ public class ParentDashboardActivity
                 );
 
         setContentView(binding.getRoot());
+        com.tridev.studysaathi.ui.StudyDrawerStyle.apply(
+                binding.parentDashboardRoot, binding.parentNavigationDrawer.getRoot());
+        binding.parentDashboardHeader.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> {
+            android.view.ViewGroup.MarginLayoutParams params =
+                    (android.view.ViewGroup.MarginLayoutParams) binding.contentParentDashboard.getLayoutParams();
+            if (params.topMargin != b) {
+                params.topMargin = b;
+                binding.contentParentDashboard.setLayoutParams(params);
+            }
+        });
 
         getOnBackPressedDispatcher().addCallback(
                 this,
@@ -474,6 +484,10 @@ public class ParentDashboardActivity
                         true
                 )
         );
+    }
+
+    public void openHeaderProfile() {
+        if (parentAccessVerified) openProfileManager();
     }
 
     private void openFromDrawer(@NonNull Class<?> destination) {
