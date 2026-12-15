@@ -238,8 +238,16 @@ public final class BookContentsScanActivity
 
         binding.startContentsOcrButton
                 .setOnClickListener(view ->
-                        startOcrScan()
+                        startOcrScan(false)
                 );
+
+        binding.startGeminiOcrButton.setOnClickListener(view ->
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                        .setTitle("Read with Gemini")
+                        .setMessage("Send this contents-page image to Google Gemini for transcription?")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Send image", (dialog, which) -> startOcrScan(true))
+                        .show());
 
         binding.reviewDetectedChaptersButton
                 .setOnClickListener(view ->
@@ -302,7 +310,7 @@ public final class BookContentsScanActivity
         }
     }
 
-    private void startOcrScan() {
+    private void startOcrScan(boolean online) {
         Uri imageUri =
                 selectedImageUri;
 
@@ -319,9 +327,7 @@ public final class BookContentsScanActivity
 
         hideError();
 
-        latestScanResult =
-                null;
-
+        if (!online) latestScanResult = null;
         refreshScanResultState();
 
         ocrScanner.scanFromUri(
@@ -329,6 +335,7 @@ public final class BookContentsScanActivity
                 bookRowId,
                 imageUri,
                 selectedImagePath,
+                online,
                 result -> {
                     if (!canUpdateScreen()) {
                         return;
@@ -338,8 +345,7 @@ public final class BookContentsScanActivity
                             false
                     );
 
-                    latestScanResult =
-                            result;
+                    if (!online || result.isSuccessful()) latestScanResult = result;
 
                     if (!result.isSuccessful()) {
                         showError(
@@ -381,6 +387,8 @@ public final class BookContentsScanActivity
                                 && hasValidBook()
                                 && !processing
                 );
+
+        binding.startGeminiOcrButton.setEnabled(hasImage && hasValidBook() && !processing);
 
         if (!hasImage) {
             binding.contentsImagePreviewImageView
@@ -527,6 +535,9 @@ public final class BookContentsScanActivity
                                 && hasValidBook()
                                 && selectedImageUri != null
                 );
+
+        binding.startGeminiOcrButton.setEnabled(!processing && hasValidBook()
+                && selectedImageUri != null);
 
         binding.reviewDetectedChaptersButton
                 .setEnabled(

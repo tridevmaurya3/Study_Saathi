@@ -19,6 +19,7 @@ import com.google.firebase.ai.type.ThinkingLevel;
  * 5. भविष्य में AI configuration को एक ही स्थान से नियंत्रित करना।
  */
 public final class StudyAiGenerationConfig {
+    public static final String MODEL_NAME = "gemini-3.5-flash";
 
     /**
      * एक सामान्य child-friendly answer के लिए पर्याप्त output limit।

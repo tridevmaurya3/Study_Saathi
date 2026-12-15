@@ -47,9 +47,6 @@ import java.util.concurrent.Executor;
  */
 public final class FirebaseStudyTutorClient {
 
-    private static final String MODEL_NAME =
-            "gemini-3.5-flash";
-
     private static final int MAXIMUM_QUESTION_LENGTH =
             12000;
 
@@ -603,7 +600,7 @@ public final class FirebaseStudyTutorClient {
                                     SmartTutorAnswerResult
                                             .fromFirebaseAi(
                                                     safeAnswer,
-                                                    MODEL_NAME
+                                                    StudyAiGenerationConfig.MODEL_NAME
                                             );
                         }
 
@@ -1607,7 +1604,7 @@ public final class FirebaseStudyTutorClient {
 
         GenerativeModel generativeModel =
                 firebaseAI.generativeModel(
-                        MODEL_NAME,
+                        StudyAiGenerationConfig.MODEL_NAME,
                         generationConfig
                 );
 
