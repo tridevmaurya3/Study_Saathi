@@ -169,6 +169,10 @@ public class DashboardActivity extends AppCompatActivity {
                 showStudyToolsBottomSheet()
         );
 
+        binding.buttonQuickDoubtBox.setOnClickListener(view ->
+                startActivity(new Intent(this, DoubtBoxActivity.class)));
+        binding.buttonQuickFocusTimer.setOnClickListener(view ->
+                startActivity(new Intent(this, FocusTimerActivity.class)));
         binding.buttonQuickRevision.setOnClickListener(view ->
                 startActivity(new Intent(this, RevisionActivity.class)));
         binding.buttonQuickMockExam.setOnClickListener(view ->

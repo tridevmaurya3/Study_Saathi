@@ -240,8 +240,8 @@
                     <!-- Completed lesson summary -->
                     <com.google.android.material.card.MaterialCardView
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:minHeight="94dp"
+                        android:layout_height="match_parent"
+                        android:minHeight="80dp"
                         android:layout_marginEnd="7dp"
                         android:layout_weight="1"
                         app:cardBackgroundColor="@color/ss_green_soft"
@@ -252,9 +252,10 @@
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
-                            android:gravity="center_vertical"
+                            android:gravity="center_horizontal"
                             android:orientation="vertical"
-                            android:padding="8dp">
+                            android:paddingHorizontal="7dp"
+                            android:paddingVertical="5dp">
                             <TextView
                                 android:id="@+id/textCompletedLessonsValue"
                                 android:layout_width="wrap_content"
@@ -267,7 +268,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="5dp"
+                                android:layout_marginTop="2dp"
                                 android:fontFamily="sans-serif-rounded"
                                 android:text="@string/lessons_done"
                                 android:textColor="@color/ss_text_primary"
@@ -277,9 +278,9 @@
                                 android:id="@+id/textCompletedLessonsDetail"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="5dp"
+                                android:layout_marginTop="2dp"
                                 android:fontFamily="sans-serif"
-                                android:lineSpacingExtra="1dp"
+                                android:gravity="center"
                                 android:text="@string/lessons_done_empty_detail"
                                 android:textColor="@color/ss_text_secondary"
                                 android:textSize="12sp" />
@@ -288,8 +289,8 @@
                     <!-- Streak summary -->
                     <com.google.android.material.card.MaterialCardView
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:minHeight="94dp"
+                        android:layout_height="match_parent"
+                        android:minHeight="80dp"
                         android:layout_marginStart="7dp"
                         android:layout_weight="1"
                         app:cardBackgroundColor="@color/ss_yellow_soft"
@@ -300,9 +301,10 @@
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
-                            android:gravity="center_vertical"
+                            android:gravity="center_horizontal"
                             android:orientation="vertical"
-                            android:padding="8dp">
+                            android:paddingHorizontal="7dp"
+                            android:paddingVertical="5dp">
                             <TextView
                                 android:id="@+id/textStreakValue"
                                 android:layout_width="wrap_content"
@@ -315,7 +317,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="5dp"
+                                android:layout_marginTop="2dp"
                                 android:fontFamily="sans-serif-rounded"
                                 android:text="@string/learning_streak"
                                 android:textColor="@color/ss_text_primary"
@@ -325,9 +327,9 @@
                                 android:id="@+id/textStreakDetail"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="5dp"
+                                android:layout_marginTop="2dp"
                                 android:fontFamily="sans-serif"
-                                android:lineSpacingExtra="1dp"
+                                android:gravity="center"
                                 android:text="@string/streak_empty_detail"
                                 android:textColor="@color/ss_text_secondary"
                                 android:textSize="12sp" />
@@ -343,7 +345,9 @@
                         android:id="@+id/buttonSubjects"
                         style="@style/Widget.StudySaathi.Button.Outlined"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="48dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
                         android:layout_marginEnd="7dp"
                         android:layout_weight="1"
                         android:text="@string/subjects"
@@ -355,7 +359,9 @@
                         android:id="@+id/buttonRevision"
                         style="@style/Widget.StudySaathi.Button.Outlined"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="48dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
                         android:layout_marginStart="7dp"
                         android:layout_weight="1"
                         android:text="@string/revision"
@@ -368,8 +374,10 @@
                     android:id="@+id/buttonAskSaathi"
                     style="@style/Widget.StudySaathi.Button.Outlined"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_height="48dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                    android:layout_marginTop="4dp"
                     android:text="@string/ask_study_saathi"
                     android:textAllCaps="false"
                     android:textSize="15sp"
@@ -378,13 +386,15 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="4dp"
                     android:orientation="horizontal">
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/buttonSmartStudyPlan"
                         style="@style/Widget.StudySaathi.Button.Primary"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="48dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
                         android:layout_marginEnd="7dp"
                         android:layout_weight="1"
                         android:text="Smart Study Plan"
@@ -394,7 +404,9 @@
                         android:id="@+id/buttonStudyTools"
                         style="@style/Widget.StudySaathi.Button.Outlined"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="48dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
                         android:layout_marginStart="7dp"
                         android:layout_weight="1"
                         android:text="Study Tools"
@@ -509,14 +521,17 @@
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
+                            android:layout_marginTop="4dp"
                             android:orientation="horizontal">
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/buttonQuickRevision"
                                 style="@style/Widget.StudySaathi.Button.Outlined"
                                 android:layout_width="0dp"
-                                android:layout_height="56dp"
-                                android:layout_marginEnd="5dp"
+                                android:layout_height="48dp"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:paddingHorizontal="3dp"
+                                android:maxLines="2"
                                 android:layout_weight="1"
                                 android:gravity="center"
                                 android:text="↻ Revision"
@@ -529,8 +544,12 @@
                                 android:id="@+id/buttonQuickMockExam"
                                 style="@style/Widget.StudySaathi.Button.Outlined"
                                 android:layout_width="0dp"
-                                android:layout_height="56dp"
-                                android:layout_marginStart="5dp"
+                                android:layout_height="48dp"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:paddingHorizontal="3dp"
+                                android:maxLines="2"
+                                android:layout_marginStart="4dp"
                                 android:layout_weight="1"
                                 android:gravity="center"
                                 android:text="◷ Mock Exam"
@@ -539,18 +558,16 @@
                                 app:backgroundTint="@color/ss_red_soft"
                                 app:cornerRadius="16dp"
                                 app:strokeColor="@color/ss_red_border" />
-                        </LinearLayout>
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:orientation="horizontal">
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/buttonQuickFlashcards"
                                 style="@style/Widget.StudySaathi.Button.Outlined"
                                 android:layout_width="0dp"
-                                android:layout_height="56dp"
-                                android:layout_marginEnd="5dp"
+                                android:layout_height="48dp"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:paddingHorizontal="3dp"
+                                android:maxLines="2"
+                                android:layout_marginStart="4dp"
                                 android:layout_weight="1"
                                 android:gravity="center"
                                 android:text="▤ Flashcards"
@@ -559,12 +576,21 @@
                                 app:backgroundTint="@color/ss_blue_soft"
                                 app:cornerRadius="16dp"
                                 app:strokeColor="@color/ss_blue_border" />
+                        </LinearLayout>
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:orientation="horizontal">
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/buttonQuickMistakes"
                                 style="@style/Widget.StudySaathi.Button.Outlined"
                                 android:layout_width="0dp"
-                                android:layout_height="56dp"
-                                android:layout_marginStart="5dp"
+                                android:layout_height="48dp"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:paddingHorizontal="3dp"
+                                android:maxLines="2"
                                 android:layout_weight="1"
                                 android:gravity="center"
                                 android:text="! Mistakes"
@@ -573,18 +599,16 @@
                                 app:backgroundTint="@color/ss_red_soft"
                                 app:cornerRadius="16dp"
                                 app:strokeColor="@color/ss_red_border" />
-                        </LinearLayout>
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:orientation="horizontal">
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/buttonQuickWhiteboard"
                                 style="@style/Widget.StudySaathi.Button.Outlined"
                                 android:layout_width="0dp"
-                                android:layout_height="56dp"
-                                android:layout_marginEnd="5dp"
+                                android:layout_height="48dp"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:paddingHorizontal="3dp"
+                                android:maxLines="2"
+                                android:layout_marginStart="4dp"
                                 android:layout_weight="1"
                                 android:gravity="center"
                                 android:text="✎ Whiteboard"
@@ -597,8 +621,12 @@
                                 android:id="@+id/buttonQuickReminders"
                                 style="@style/Widget.StudySaathi.Button.Outlined"
                                 android:layout_width="0dp"
-                                android:layout_height="56dp"
-                                android:layout_marginStart="5dp"
+                                android:layout_height="48dp"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:paddingHorizontal="3dp"
+                                android:maxLines="2"
+                                android:layout_marginStart="4dp"
                                 android:layout_weight="1"
                                 android:gravity="center"
                                 android:text="◷ Reminders"
@@ -611,14 +639,17 @@
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
+                            android:layout_marginTop="4dp"
                             android:orientation="horizontal">
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/buttonQuickOffline"
                                 style="@style/Widget.StudySaathi.Button.Outlined"
                                 android:layout_width="0dp"
-                                android:layout_height="56dp"
-                                android:layout_marginEnd="5dp"
+                                android:layout_height="48dp"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:paddingHorizontal="3dp"
+                                android:maxLines="2"
                                 android:layout_weight="1"
                                 android:gravity="center"
                                 android:text="⇩ Offline"
@@ -631,8 +662,12 @@
                                 android:id="@+id/buttonQuickTour"
                                 style="@style/Widget.StudySaathi.Button.Outlined"
                                 android:layout_width="0dp"
-                                android:layout_height="56dp"
-                                android:layout_marginStart="5dp"
+                                android:layout_height="48dp"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:paddingHorizontal="3dp"
+                                android:maxLines="2"
+                                android:layout_marginStart="4dp"
                                 android:layout_weight="1"
                                 android:gravity="center"
                                 android:text="ⓘ App Tour"
@@ -641,18 +676,16 @@
                                 app:backgroundTint="@color/ss_purple_soft"
                                 app:cornerRadius="16dp"
                                 app:strokeColor="@color/ss_purple_border" />
-                        </LinearLayout>
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:orientation="horizontal">
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/buttonQuickAchievements"
                                 style="@style/Widget.StudySaathi.Button.Outlined"
                                 android:layout_width="0dp"
-                                android:layout_height="56dp"
-                                android:layout_marginEnd="5dp"
+                                android:layout_height="48dp"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:paddingHorizontal="3dp"
+                                android:maxLines="2"
+                                android:layout_marginStart="4dp"
                                 android:layout_weight="1"
                                 android:gravity="center"
                                 android:text="★ Rewards"
@@ -661,12 +694,21 @@
                                 app:backgroundTint="@color/ss_blue_soft"
                                 app:cornerRadius="16dp"
                                 app:strokeColor="@color/ss_blue_border" />
+                        </LinearLayout>
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:orientation="horizontal">
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/buttonQuickParentReport"
                                 style="@style/Widget.StudySaathi.Button.Outlined"
                                 android:layout_width="0dp"
-                                android:layout_height="56dp"
-                                android:layout_marginStart="5dp"
+                                android:layout_height="48dp"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:paddingHorizontal="3dp"
+                                android:maxLines="2"
                                 android:layout_weight="1"
                                 android:gravity="center"
                                 android:text="▥ Parent Report"
@@ -675,6 +717,42 @@
                                 app:backgroundTint="@color/ss_green_soft"
                                 app:cornerRadius="16dp"
                                 app:strokeColor="@color/ss_green_border" />
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/buttonQuickDoubtBox"
+                                style="@style/Widget.StudySaathi.Button.Outlined"
+                                android:layout_width="0dp"
+                                android:layout_height="48dp"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:paddingHorizontal="3dp"
+                                android:maxLines="2"
+                                android:layout_marginStart="4dp"
+                                android:layout_weight="1"
+                                android:gravity="center"
+                                android:text="? Doubt Box"
+                                android:textAllCaps="false"
+                                android:textSize="13sp"
+                                app:backgroundTint="@color/ss_purple_soft"
+                                app:cornerRadius="16dp"
+                                app:strokeColor="@color/ss_purple_border" />
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/buttonQuickFocusTimer"
+                                style="@style/Widget.StudySaathi.Button.Outlined"
+                                android:layout_width="0dp"
+                                android:layout_height="48dp"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:paddingHorizontal="3dp"
+                                android:maxLines="2"
+                                android:layout_marginStart="4dp"
+                                android:layout_weight="1"
+                                android:gravity="center"
+                                android:text="◴ Focus Timer"
+                                android:textAllCaps="false"
+                                android:textSize="13sp"
+                                app:backgroundTint="@color/ss_teal_soft"
+                                app:cornerRadius="16dp"
+                                app:strokeColor="@color/ss_teal_border" />
                         </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
