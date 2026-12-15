@@ -3,12 +3,21 @@ package com.tridev.studysaathi.data.content.scanner;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Matrix;
+import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.ai.FirebaseAI;
 import com.google.firebase.ai.java.GenerativeModelFutures;
+import com.google.firebase.ai.type.APINotConfiguredException;
 import com.google.firebase.ai.type.Content;
 import com.google.firebase.ai.type.GenerativeBackend;
 import com.google.firebase.ai.type.GenerationConfig;
+import com.google.firebase.ai.type.InvalidAPIKeyException;
+import com.google.firebase.ai.type.PermissionMissingException;
+import com.google.firebase.ai.type.QuotaExceededException;
+import com.google.firebase.ai.type.RequestTimeoutException;
 import com.google.firebase.ai.type.Schema;
+import com.google.firebase.ai.type.ServiceDisabledException;
+import com.google.firebase.appcheck.FirebaseAppCheck;
+import com.tridev.studysaathi.BuildConfig;
 import com.google.mlkit.vision.common.InputImage;
 import com.tridev.studysaathi.data.ai.FirebaseAiQuotaCooldownManager;
 import com.tridev.studysaathi.data.ai.FirebaseAiRequestRateLimiter;
@@ -52,6 +61,19 @@ final class GeminiContentsRecognition {
         }
         Bitmap bitmap = input.getBitmapInternal();
         if (bitmap == null) throw new IOException("No image to transcribe.");
+        try {
+            // Check attestation before sending the page. Firebase AI will reuse the cached token.
+            Tasks.await(FirebaseAppCheck.getInstance().getAppCheckToken(false), 20, TimeUnit.SECONDS);
+        } catch (ExecutionException error) {
+            return BookContentsScanResult.failure(bookId, imagePath, BuildConfig.DEBUG
+                    ? "Firebase App Check could not verify this debug build. Check its registration "
+                            + "in the Firebase project or use Read Chapters from Image."
+                    : "Firebase App Check could not verify this app. Use a verified installation "
+                            + "or choose Read Chapters from Image.");
+        } catch (TimeoutException error) {
+            return BookContentsScanResult.failure(bookId, imagePath,
+                    "Firebase App Check did not respond. Check your connection or use Read Chapters from Image.");
+        }
         float scale = Math.min(1f, (float) MAX_IMAGE_EDGE / Math.max(bitmap.getWidth(), bitmap.getHeight()));
         Matrix transform = new Matrix();
         transform.setScale(scale, scale);
@@ -75,11 +97,32 @@ final class GeminiContentsRecognition {
         var response = model.generateContent(new Content.Builder().addImage(bitmap).addText(PROMPT).build());
         try {
             return parse(response.get(45, TimeUnit.SECONDS).getText(), bookId, imagePath);
-        } catch (ExecutionException | TimeoutException | JSONException error) {
-            throw new IOException("Gemini transcription unavailable.", error);
+        } catch (ExecutionException error) {
+            return BookContentsScanResult.failure(bookId, imagePath, failureMessage(error.getCause()));
+        } catch (TimeoutException error) {
+            return BookContentsScanResult.failure(bookId, imagePath, failureMessage(error));
+        } catch (JSONException error) {
+            throw new IOException("Gemini returned an invalid transcription.", error);
         } finally {
             if (!response.isDone()) response.cancel(true);
         }
+    }
+
+    private static String failureMessage(Throwable error) {
+        if (error instanceof PermissionMissingException) {
+            return "Firebase denied Gemini access. Check App Check and Firebase AI Logic settings.";
+        }
+        if (error instanceof APINotConfiguredException || error instanceof InvalidAPIKeyException
+                || error instanceof ServiceDisabledException) {
+            return "Gemini is unavailable in this Firebase configuration. Use Read Chapters from Image.";
+        }
+        if (error instanceof QuotaExceededException) {
+            return "Gemini reached its usage limit. Try later or use Read Chapters from Image.";
+        }
+        if (error instanceof RequestTimeoutException || error instanceof TimeoutException) {
+            return "Gemini did not respond in time. Try online again or use Read Chapters from Image.";
+        }
+        return "Gemini could not read this page. Try again online or use Read Chapters from Image.";
     }
 
     static BookContentsScanResult parse(String answer, long bookId, String imagePath)
