@@ -30,7 +30,7 @@
     <string name="study_scan_quality_summary">Pages: %1$d · needs review: %2$d. Check short or repeated OCR against the original.</string>
     <string name="study_scan_quality_flag">Review short or repeated OCR</string>
     <string name="study_scan_edit_failed">Could not save digital text.</string>
-    <string name="study_scan_assign_chapter">Assign scan to one chapter</string>
+    <string name="study_scan_assign_chapter">Assign to One Chapter</string>
     <string name="study_scan_needs_chapter">Add a chapter to this book first, then assign the scan to it.</string>
     <string name="study_scan_section_title">Section heading</string>
     <string name="study_smart_camera">Smart Camera</string>
@@ -38,7 +38,7 @@
     <string name="study_scan_chapter_subtitle">Add pages to this chapter for Parent review.</string>
     <string name="study_scan_read_review">Read Text &amp; Review</string>
     <string name="study_scan_continue">Continue Smart Scan</string>
-    <string name="study_scan_resume">%1$d pages saved on this phone. Continue with page %2$d.</string>
+    <string name="study_scan_resume">%1$d saved on this phone · Next is page %2$d</string>
     <string name="study_scan_process">Process %1$d Pages</string>
     <string name="study_scan_discard">Discard Scan Draft</string>
     <string name="study_scan_discard_prompt">Delete the saved pages for this scan draft?</string>
@@ -51,4 +51,17 @@
     <string name="study_use_cover_photo">Use Cover</string>
     <string name="study_use_contents_photo">Use Contents Photo</string>
     <string name="study_contents_photo_ready">Photo ready. Tap Read Chapters from Image to continue.</string>
+    <string name="study_scan_draft_heading">Scanned pages</string>
+    <string name="study_scan_draft_page_label">Page %1$d</string>
+    <string name="study_scan_progress_steps">1 Book file  ›  2 Chapters  ›  3 Material</string>
+    <string name="study_scan_delete_page">Delete page %1$d</string>
+    <string name="study_scan_delete_page_message">This page will be removed from the scan draft. The other pages will stay in the draft.</string>
+    <string name="study_scan_delete">Delete</string>
+    <string name="study_scan_previous_pages">Previous pages</string>
+    <string name="study_scan_next_pages">Next pages</string>
+    <string name="study_scan_remove_chapter_named">Remove chapter: %1$s</string>
+    <string name="study_scan_remove_chapter_title">Remove detected chapter?</string>
+    <string name="study_scan_remove_chapter_message">%1$s will be removed from this scan review. The scanned pages stay in the draft.</string>
+    <string name="study_scan_no_chapters">No detected chapters left to review.</string>
+    <string name="study_scan_add_chapter">+ Add Chapter</string>
 </resources>

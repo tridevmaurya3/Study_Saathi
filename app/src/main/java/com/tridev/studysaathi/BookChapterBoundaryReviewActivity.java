@@ -12,6 +12,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.google.android.material.snackbar.Snackbar;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.tridev.studysaathi.data.content.parser
         .BookChapterBoundaryDetector;
 import com.tridev.studysaathi.databinding
@@ -38,6 +39,8 @@ public final class BookChapterBoundaryReviewActivity
     private ActivityBookChapterBoundaryReviewBinding binding;
 
     private BookChapterBoundaryReviewAdapter adapter;
+    private static final String STATE_REMOVED_CHAPTERS = "removed_chapters";
+    private final ArrayList<Integer> removedChapters = new ArrayList<>();
 
     private BookChapterBoundaryDetector.DetectionResult
             detectionResult;
@@ -98,6 +101,10 @@ public final class BookChapterBoundaryReviewActivity
             return;
         }
 
+        if (savedInstanceState != null) {
+            ArrayList<Integer> restored = savedInstanceState.getIntegerArrayList(STATE_REMOVED_CHAPTERS);
+            if (restored != null) removedChapters.addAll(restored);
+        }
         setupToolbar();
         setupList();
         setupButtons();
@@ -148,7 +155,8 @@ public final class BookChapterBoundaryReviewActivity
                                         .approveChapterBoundariesButton
                                         .setEnabled(
                                                 hasCandidates
-                                        )
+                                        ),
+                        this::confirmRemoveCandidate
                 );
 
         binding.chapterBoundaryReviewRecyclerView
@@ -162,10 +170,33 @@ public final class BookChapterBoundaryReviewActivity
         binding.chapterBoundaryReviewRecyclerView
                 .setAdapter(adapter);
 
-        adapter.submitCandidates(
-                detectionResult
-                        .getChapterCandidates()
-        );
+        List<BookChapterBoundaryDetector.ChapterBoundaryCandidate> candidates = new ArrayList<>();
+        for (BookChapterBoundaryDetector.ChapterBoundaryCandidate candidate
+                : detectionResult.getChapterCandidates()) {
+            if (!removedChapters.contains(candidate.getDetectedOrder())) candidates.add(candidate);
+        }
+        adapter.submitCandidates(candidates);
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putIntegerArrayList(STATE_REMOVED_CHAPTERS, removedChapters);
+    }
+
+    private void confirmRemoveCandidate(BookChapterBoundaryReviewAdapter.ReviewInput input) {
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.study_scan_remove_chapter_title)
+                .setMessage(getString(R.string.study_scan_remove_chapter_message, input.getTitle()))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.study_scan_delete, (confirmation, which) -> {
+                    removedChapters.add(input.getDetectedOrder());
+                    adapter.removeCandidate(input);
+                    showDetectionSummary();
+                }).show();
+        dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setTextColor(
+                com.google.android.material.color.MaterialColors.getColor(binding.getRoot(),
+                        com.google.android.material.R.attr.colorError, 0xffb52e32));
     }
 
     private void setupButtons() {
@@ -182,10 +213,7 @@ public final class BookChapterBoundaryReviewActivity
     }
 
     private void showDetectionSummary() {
-        int totalCandidates =
-                detectionResult
-                        .getChapterCandidates()
-                        .size();
+        int totalCandidates = adapter.getItemCount();
 
         int carefulReviewCount = 0;
 
@@ -194,17 +222,17 @@ public final class BookChapterBoundaryReviewActivity
                 : detectionResult
                 .getChapterCandidates()) {
 
-            if (candidate.requiresCarefulReview()) {
+            if (!removedChapters.contains(candidate.getDetectedOrder())
+                    && candidate.requiresCarefulReview()) {
                 carefulReviewCount++;
             }
         }
 
         binding.chapterBoundaryReviewSummaryTextView
                 .setText(
-                        totalCandidates
-                                + (totalCandidates == 1
-                                ? " chapter मिला"
-                                : " chapters मिले")
+                        totalCandidates == 0 ? getString(R.string.study_scan_no_chapters)
+                                : totalCandidates + (totalCandidates == 1
+                                        ? " detected chapter" : " detected chapters")
                 );
 
         binding.chapterBoundaryReviewBookTitleTextView

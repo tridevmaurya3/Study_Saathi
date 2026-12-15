@@ -12,7 +12,7 @@
         android:layout_height="?attr/actionBarSize"
         android:background="?attr/colorSurface"
         android:elevation="0dp"
-        android:title="Step 2 • Check Chapters"
+        android:title="Review Detected Chapters"
         app:navigationIcon="@drawable/ic_arrow_back"
         app:titleTextColor="?attr/colorOnSurface"
         android:tag="study_page_header"
@@ -56,7 +56,7 @@
                 android:id="@+id/chapterBoundaryReviewWarningCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="8dp"
                 app:cardBackgroundColor="?attr/colorSecondaryContainer"
                 app:cardCornerRadius="14dp"
                 app:cardElevation="0dp"
@@ -66,7 +66,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="14dp">
+                    android:padding="10dp">
 
                     <TextView
                         android:layout_width="match_parent"
@@ -123,7 +123,7 @@
                 android:layout_height="wrap_content"
                 android:enabled="false"
                 android:minHeight="52dp"
-                android:text="Save Chapters &amp; Continue"
+                android:text="Continue to Material"
                 android:textAllCaps="false" />
 
             <com.google.android.material.button.MaterialButton

@@ -55,6 +55,24 @@ public class ScanDraftStoreTest {
         assertPages(draft.clearIfUnchanged(snapshot), 11);
     }
 
+    @Test public void deletesOnlyChosenPageAndAppendsAfterAnExistingLegacyBatch() throws IOException {
+        ScanDraftStore draft = new ScanDraftStore(storage.getRoot(), 9, 0);
+        List<File> first = draft.append(batch(1, 10));
+        File legacyBatch = new File(first.get(0).getParentFile().getParentFile(), "batch-000011-legacy");
+        assertTrue(legacyBatch.mkdir());
+        File legacyPage = new File(legacyBatch, "000001.jpg");
+        Files.write(legacyPage.toPath(), new byte[]{11});
+
+        for (int i = 1; i < first.size(); i++) draft.removePage(first.get(i));
+        assertEquals(Arrays.asList(first.get(0), legacyPage), draft.removePage(first.get(1)));
+        List<File> appended = draft.append(batch(12, 1));
+        assertEquals(3, appended.size());
+        assertEquals(first.get(0), appended.get(0));
+        assertEquals(legacyPage, appended.get(1));
+        assertArrayEquals(new byte[]{12}, Files.readAllBytes(appended.get(2).toPath()));
+        assertEquals(appended, new ScanDraftStore(storage.getRoot(), 9, 0).pages());
+    }
+
     private static List<ScanDraftStore.PageSource> batch(int first, int count) {
         List<ScanDraftStore.PageSource> pages = new ArrayList<>();
         for (int i = first; i < first + count; i++) {

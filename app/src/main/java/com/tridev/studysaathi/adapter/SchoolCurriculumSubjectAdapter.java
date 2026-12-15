@@ -907,6 +907,7 @@ public final class SchoolCurriculumSubjectAdapter
                     schoolSubject.getSubjectRowId();
 
             boundPrimaryBook = null;
+            binding.buttonAddCurriculumSubjectChapter.setVisibility(View.GONE);
             boundSetupStatus = null;
 
             String englishSubjectName =
@@ -981,6 +982,24 @@ public final class SchoolCurriculumSubjectAdapter
                             )
                     );
 
+            binding.buttonChangeCurriculumSubjectBook.setOnClickListener(
+                    view -> openBookScannerDirectly(schoolSubject));
+            binding.buttonAddCurriculumSubjectChapter.setOnClickListener(view -> {
+                SchoolBookEntity book = boundPrimaryBook;
+                ComponentActivity activity = hostActivity;
+                if (book == null || book.getBookRowId() <= 0L || activity == null
+                        || activity.isFinishing() || activity.isDestroyed()) return;
+                Intent intent = new Intent(activity,
+                        com.tridev.studysaathi.ManualSchoolBookChapterActivity.class);
+                intent.putExtra(com.tridev.studysaathi.ManualSchoolBookChapterActivity.EXTRA_BOOK_ROW_ID,
+                        book.getBookRowId());
+                if (contentImportLauncher != null) {
+                    contentImportLauncher.launch(intent);
+                } else {
+                    activity.startActivity(intent);
+                }
+            });
+
             binding.buttonManageCurriculumSubjectChapters
                     .setOnClickListener(view ->
                             openContentSetupNextStep(
@@ -1037,6 +1056,8 @@ public final class SchoolCurriculumSubjectAdapter
             boolean exactBookAvailable =
                     !bookName.isEmpty();
 
+            binding.buttonScanCurriculumSubjectBook.setVisibility(exactBookAvailable ? View.GONE : View.VISIBLE);
+            binding.buttonChangeCurriculumSubjectBook.setVisibility(exactBookAvailable ? View.VISIBLE : View.GONE);
             if (!exactBookAvailable) {
                 binding.textCurriculumSubjectBookName
                         .setText(
@@ -1081,11 +1102,6 @@ public final class SchoolCurriculumSubjectAdapter
             binding.textCurriculumSubjectBookStatus
                     .setText(
                             "Confirmed"
-                    );
-
-            binding.buttonScanCurriculumSubjectBook
-                    .setText(
-                            "Change Book"
                     );
 
             binding.buttonManageCurriculumSubjectChapters
@@ -1137,6 +1153,9 @@ public final class SchoolCurriculumSubjectAdapter
                             }
 
                             boundPrimaryBook = schoolBook;
+                            if (schoolBook.getBookRowId() > 0 && !safeText(schoolSubject.getBookName()).isEmpty()) {
+                                binding.buttonAddCurriculumSubjectChapter.setVisibility(View.VISIBLE);
+                            }
 
                             loadActualContentProgress(
                                     schoolSubject,

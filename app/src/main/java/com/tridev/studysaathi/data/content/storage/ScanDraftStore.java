@@ -60,11 +60,20 @@ public final class ScanDraftStore {
                     output.getFD().sync();
                 }
             }
-            File batch = new File(directory, "batch-" + padded(existing.size() + 1) + "-" + UUID.randomUUID());
+            int nextBatch = existing.isEmpty() ? 1 : Integer.parseInt(
+                    existing.get(existing.size() - 1).getParentFile().getName().substring(6, 12)) + 1;
+            File batch = new File(directory, "batch-" + padded(nextBatch) + "-" + UUID.randomUUID());
             Files.move(staging.toPath(), batch.toPath(), StandardCopyOption.ATOMIC_MOVE);
         } finally {
             deleteTree(staging);
         }
+        return pages();
+    }
+
+    public List<File> removePage(File page) throws IOException {
+        List<File> current = pages();
+        if (!current.contains(page)) return current;
+        Files.deleteIfExists(page.toPath());
         return pages();
     }
 

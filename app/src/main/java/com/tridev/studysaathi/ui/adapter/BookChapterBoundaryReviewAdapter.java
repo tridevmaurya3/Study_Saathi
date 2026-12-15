@@ -30,11 +30,14 @@ public final class BookChapterBoundaryReviewAdapter
 
     @NonNull
     private final ChangeListener changeListener;
+    private final java.util.function.Consumer<ReviewInput> removeRequest;
 
     public BookChapterBoundaryReviewAdapter(
-            @NonNull ChangeListener changeListener
+            @NonNull ChangeListener changeListener,
+            @NonNull java.util.function.Consumer<ReviewInput> removeRequest
     ) {
         this.changeListener = changeListener;
+        this.removeRequest = removeRequest;
         setHasStableIds(true);
     }
 
@@ -57,6 +60,14 @@ public final class BookChapterBoundaryReviewAdapter
         changeListener.onReviewChanged(
                 !reviewInputs.isEmpty()
         );
+    }
+
+    public void removeCandidate(ReviewInput input) {
+        int index = reviewInputs.indexOf(input);
+        if (index < 0) return;
+        reviewInputs.remove(index);
+        notifyItemRemoved(index);
+        notifyReviewChanged();
     }
 
     @NonNull
@@ -355,6 +366,10 @@ public final class BookChapterBoundaryReviewAdapter
                 @NonNull ReviewInput input
         ) {
             removeWatchers();
+            binding.removeChapterBoundaryButton.setOnClickListener(view -> removeRequest.accept(input));
+            binding.removeChapterBoundaryButton.setContentDescription(
+                    binding.getRoot().getContext().getString(
+                            com.tridev.studysaathi.R.string.study_scan_remove_chapter_named, input.title));
 
             binding.includeChapterBoundaryCheckBox
                     .setOnCheckedChangeListener(null);

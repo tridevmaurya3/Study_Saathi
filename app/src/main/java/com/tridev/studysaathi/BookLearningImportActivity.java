@@ -7,6 +7,8 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.view.Gravity;
 import android.widget.ImageView;
+import android.widget.FrameLayout;
+import android.graphics.drawable.GradientDrawable;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.net.Uri;
@@ -221,6 +223,7 @@ public final class BookLearningImportActivity
         int count = savedScanFiles.size();
         binding.scanBookLearningSourceButton.setText(count == 0
                 ? R.string.study_smart_camera : R.string.study_scan_continue);
+        binding.bookScanDraftCard.setVisibility(count == 0 ? View.GONE : View.VISIBLE);
         binding.bookScanDraftStatus.setVisibility(count == 0 ? View.GONE : View.VISIBLE);
         if (count > 0) {
             binding.bookScanDraftStatus.setText(count == ScanDraftStore.MAX_PAGES
@@ -231,24 +234,61 @@ public final class BookLearningImportActivity
         binding.useBookScanDraft.setVisibility(count > 0 && scannedPages.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
+    private int draftThumbnailStart;
+    private static final int DRAFT_THUMBNAILS_PER_GROUP = 4;
+
     private void showDraftThumbnails(List<File> files) {
         LinearLayout thumbnails = binding.bookScanDraftThumbnails;
         thumbnails.removeAllViews();
         thumbnails.setVisibility(files.isEmpty() ? View.GONE : View.VISIBLE);
-        if (files.isEmpty()) return;
+        binding.bookScanDraftNavigation.setVisibility(
+                files.size() > DRAFT_THUMBNAILS_PER_GROUP ? View.VISIBLE : View.GONE);
+        if (files.isEmpty()) {
+            draftThumbnailStart = 0;
+            return;
+        }
 
         List<ImageView> images = new ArrayList<>();
-        int start = Math.max(0, files.size() - 4);
-        int height = Math.round(getResources().getDisplayMetrics().density * 62);
-        for (int i = start; i < files.size(); i++) {
+        int lastGroupStart = ((files.size() - 1) / DRAFT_THUMBNAILS_PER_GROUP) * DRAFT_THUMBNAILS_PER_GROUP;
+        draftThumbnailStart = Math.max(0, Math.min(draftThumbnailStart, lastGroupStart));
+        int start = draftThumbnailStart;
+        int end = Math.min(start + DRAFT_THUMBNAILS_PER_GROUP, files.size());
+        binding.bookScanDraftPrevious.setVisibility(start > 0 ? View.VISIBLE : View.INVISIBLE);
+        binding.bookScanDraftNext.setVisibility(end < files.size() ? View.VISIBLE : View.INVISIBLE);
+        int height = draftDp(76);
+        for (int i = start; i < end; i++) {
             LinearLayout tile = new LinearLayout(this);
             tile.setOrientation(LinearLayout.VERTICAL);
             tile.setGravity(Gravity.CENTER);
             ImageView page = new ImageView(this);
             page.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            tile.addView(page, new LinearLayout.LayoutParams(-1, height));
+            FrameLayout preview = new FrameLayout(this);
+            preview.addView(page, new FrameLayout.LayoutParams(-1, height));
+            TextView remove = new TextView(this);
+            remove.setText("×");
+            remove.setTextSize(19);
+            int errorColor = com.google.android.material.color.MaterialColors.getColor(
+                    remove, com.google.android.material.R.attr.colorError, 0xffb52e32);
+            remove.setTextColor(errorColor);
+            remove.setGravity(Gravity.CENTER);
+            remove.setContentDescription(getString(R.string.study_scan_delete_page, i + 1));
+            remove.setFocusable(true);
+            GradientDrawable circle = new GradientDrawable();
+            circle.setShape(GradientDrawable.OVAL);
+            circle.setColor(com.google.android.material.color.MaterialColors.getColor(
+                    remove, com.google.android.material.R.attr.colorSurface, 0xffffffff));
+            circle.setStroke(draftDp(1), errorColor);
+            remove.setBackground(circle);
+            FrameLayout.LayoutParams cut = new FrameLayout.LayoutParams(
+                    draftDp(30), draftDp(30), Gravity.TOP | Gravity.END);
+            cut.setMarginEnd(draftDp(4));
+            preview.addView(remove, cut);
+            File file = files.get(i);
+            int pageNumber = i + 1;
+            remove.setOnClickListener(view -> confirmDeleteDraftPage(file, pageNumber));
+            tile.addView(preview);
             TextView label = new TextView(this);
-            label.setText(String.valueOf(i + 1));
+            label.setText(getString(R.string.study_scan_draft_page_label, i + 1));
             label.setGravity(Gravity.CENTER);
             tile.addView(label, new LinearLayout.LayoutParams(-1, -2));
             thumbnails.addView(tile, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -256,7 +296,7 @@ public final class BookLearningImportActivity
         }
         SCAN_STORAGE.execute(() -> {
             List<Bitmap> bitmaps = new ArrayList<>();
-            for (int i = start; i < files.size(); i++) {
+            for (int i = start; i < end; i++) {
                 BitmapFactory.Options options = new BitmapFactory.Options();
                 options.inJustDecodeBounds = true;
                 BitmapFactory.decodeFile(files.get(i).getPath(), options);
@@ -268,10 +308,33 @@ public final class BookLearningImportActivity
                 bitmaps.add(BitmapFactory.decodeFile(files.get(i).getPath(), options));
             }
             runOnUiThread(() -> {
-                if (!canUpdateScreen() || savedScanFiles != files) return;
+                if (!canUpdateScreen() || savedScanFiles != files || draftThumbnailStart != start) {
+                    for (Bitmap bitmap : bitmaps) if (bitmap != null) bitmap.recycle();
+                    return;
+                }
                 for (int i = 0; i < images.size(); i++) images.get(i).setImageBitmap(bitmaps.get(i));
             });
         });
+    }
+
+    private int draftDp(int dp) {
+        return Math.round(dp * getResources().getDisplayMetrics().density);
+    }
+
+    private void confirmDeleteDraftPage(File file, int pageNumber) {
+        if (savingScan || openingScanner || extractingPages) return;
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(getString(R.string.study_scan_delete_page, pageNumber) + "?")
+                .setMessage(R.string.study_scan_delete_page_message)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.study_scan_delete, (confirmation, which) -> {
+                    if (!savingScan && !openingScanner && !extractingPages) {
+                        updateScanDraft(() -> scanDraftStore.removePage(file), !scannedPages.isEmpty());
+                    }
+                }).show();
+        dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setTextColor(
+                com.google.android.material.color.MaterialColors.getColor(binding.getRoot(),
+                        com.google.android.material.R.attr.colorError, 0xffb52e32));
     }
 
     private void discardScanDraft() {
@@ -427,6 +490,8 @@ public final class BookLearningImportActivity
         showBookTitle();
         if (targetChapterId > 0) {
             binding.bookLearningImportToolbar.setTitle(R.string.study_scan_chapter);
+            binding.bookLearningImportTitleTextView.setVisibility(View.VISIBLE);
+            binding.bookLearningImportSubtitleTextView.setVisibility(View.VISIBLE);
             binding.bookLearningImportTitleTextView.setText(targetChapterTitle);
             binding.bookLearningImportSubtitleTextView.setText(R.string.study_scan_chapter_subtitle);
             binding.bookLearningSafetyCard.setVisibility(View.GONE);
@@ -477,6 +542,14 @@ public final class BookLearningImportActivity
     private void setupClickListeners() {
         binding.scanBookLearningSourceButton.setOnClickListener(view -> openDocumentScanner());
         binding.discardBookScanDraft.setOnClickListener(view -> discardScanDraft());
+        binding.bookScanDraftPrevious.setOnClickListener(view -> {
+            draftThumbnailStart -= DRAFT_THUMBNAILS_PER_GROUP;
+            showDraftThumbnails(savedScanFiles);
+        });
+        binding.bookScanDraftNext.setOnClickListener(view -> {
+            draftThumbnailStart += DRAFT_THUMBNAILS_PER_GROUP;
+            showDraftThumbnails(savedScanFiles);
+        });
         binding.useBookScanDraft.setOnClickListener(view -> {
             useSavedScan();
             updateScanDraftControls();

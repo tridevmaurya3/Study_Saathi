@@ -240,6 +240,18 @@
                 android:textSize="12sp" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/buttonAddCurriculumSubjectChapter"
+                style="@style/Widget.Material3.Button"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minHeight="36dp"
+                android:text="@string/study_scan_add_chapter"
+                android:visibility="gone"
+                android:textAllCaps="false"
+                android:textSize="12sp" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/buttonManageCurriculumSubjectChapters"
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="0dp"
@@ -260,6 +272,19 @@
             android:layout_height="wrap_content"
             android:gravity="end"
             android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/buttonChangeCurriculumSubjectBook"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minHeight="36dp"
+                android:text="Change Book"
+                android:visibility="gone"
+                android:textAllCaps="false"
+                android:textColor="@color/ss_primary"
+                android:textSize="12sp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/buttonEditCurriculumSubject"
