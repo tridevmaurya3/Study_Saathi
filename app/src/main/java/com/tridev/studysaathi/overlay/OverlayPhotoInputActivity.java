@@ -5,13 +5,14 @@ import com.tridev.studysaathi.photo.StudyPhotoContract;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.ResultReceiver;
 
 import androidx.activity.ComponentActivity;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.content.ContextCompat;
+import androidx.core.os.BundleCompat;
 
 
 /**
@@ -25,13 +26,15 @@ public final class OverlayPhotoInputActivity extends ComponentActivity {
 
     static final String EXTRA_DOCUMENT_MODE = "overlay_document_mode";
     static final String EXTRA_CAMERA_MODE = "overlay_camera_mode";
+    static final String RESULT_URI = "overlay_attachment_uri";
+    static final String RESULT_RELEASE_DOCUMENT = "overlay_release_document";
     private boolean resultSent;
     private final ActivityResultLauncher<Boolean> photoLauncher =
             registerForActivityResult(new StudyPhotoContract(), this::handleGalleryResult);
 
     private final ActivityResultLauncher<String[]> documentLauncher =
             registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
-                if (uri != null) deliverAttachment(uri, true);
+                if (uri != null) deliverDocument(uri);
                 else finish();
             });
 
@@ -61,45 +64,54 @@ public final class OverlayPhotoInputActivity extends ComponentActivity {
             return;
         }
 
-        deliverPhoto(imageUri);
+        deliverAttachment(imageUri);
     }
 
-    private void deliverPhoto(@NonNull Uri imageUri) {
-        deliverAttachment(imageUri, false);
-    }
-
-    private void deliverAttachment(@NonNull Uri uri, boolean document) {
-        Intent serviceIntent = new Intent(this, StudyOverlayBubbleService.class)
-                .setAction(document ? StudyOverlayBubbleService.ACTION_DOCUMENT_RESULT
-                        : StudyOverlayBubbleService.ACTION_PHOTO_RESULT)
-                .setData(uri)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                .putExtra(StudyOverlayBubbleService.EXTRA_ATTACHMENT_TOKEN,
-                        getIntent().getIntExtra(StudyOverlayBubbleService.EXTRA_ATTACHMENT_TOKEN, -1));
-
+    private void deliverDocument(Uri uri) {
+        boolean releaseAfterRead = false;
         try {
-            ContextCompat.startForegroundService(this, serviceIntent);
-            resultSent = true;
-        } catch (RuntimeException ignored) {
-            // The overlay service may have been stopped while the picker was open.
+            boolean alreadyPersisted = getContentResolver().getPersistedUriPermissions().stream()
+                    .anyMatch(permission -> uri.equals(permission.getUri()) && permission.isReadPermission());
+            if (!alreadyPersisted) {
+                getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                releaseAfterRead = true;
+            }
+        } catch (SecurityException error) {
+            android.util.Log.w("StudyPhotoFlow", "Document provider did not offer a persistent grant", error);
         }
-
+        if (!sendResult(uri, releaseAfterRead) && releaseAfterRead) {
+            getContentResolver().releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        }
         finish();
     }
+
+    private void deliverAttachment(@NonNull Uri imageUri) {
+        sendResult(imageUri, false);
+        finish();
+    }
+
+    private boolean sendResult(@Nullable Uri uri, boolean releaseAfterRead) {
+        if (resultSent) return false;
+        resultSent = true;
+        Bundle extras = getIntent().getExtras();
+        if (extras == null) return false;
+        ResultReceiver receiver = BundleCompat.getParcelable(extras,
+                StudyOverlayBubbleService.EXTRA_ATTACHMENT_RESULT, ResultReceiver.class);
+        if (receiver == null) return false;
+        Bundle result = new Bundle();
+        result.putParcelable(RESULT_URI, uri);
+        result.putBoolean(RESULT_RELEASE_DOCUMENT, releaseAfterRead);
+        receiver.send(uri == null ? RESULT_CANCELED : RESULT_OK, result);
+        return true;
+    }
+
     @Override public void finish() {
-        if (!resultSent) {
-            resultSent = true;
-            Intent cancel = new Intent(this, StudyOverlayBubbleService.class)
-                    .setAction(StudyOverlayBubbleService.ACTION_ATTACHMENT_CLOSED)
-                    .putExtra(StudyOverlayBubbleService.EXTRA_ATTACHMENT_TOKEN,
-                            getIntent().getIntExtra(StudyOverlayBubbleService.EXTRA_ATTACHMENT_TOKEN, -1));
-            try {
-                ContextCompat.startForegroundService(this, cancel);
-            } catch (RuntimeException ignored) {
-                // The overlay may have been closed while the picker was open.
-            }
-        }
+        sendResult(null, false);
         super.finish();
     }
 
+    @Override protected void onDestroy() {
+        if (isFinishing()) sendResult(null, false);
+        super.onDestroy();
+    }
 }

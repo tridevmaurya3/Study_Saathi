@@ -68,7 +68,7 @@ import com.tridev.studysaathi.data.local.entity.SchoolBookChapterContentEntity;
 import com.tridev.studysaathi.data.local.entity.StudentProfileEntity;
 import com.tridev.studysaathi.data.learning.StudentKnowledgeGraphStore;
 import com.tridev.studysaathi.data.learning.AdaptiveLearningLevelResolver;
-import com.tridev.studysaathi.data.learning.BookSemanticSearch;
+import com.tridev.studysaathi.data.learning.DigitalChapterReference;
 import com.tridev.studysaathi.data.learning.ExactBookPageCitationBuilder;
 import com.tridev.studysaathi.data.learning.LearningStyleMemoryStore;
 import com.tridev.studysaathi.data.learning.LearningStylePreference;
@@ -770,7 +770,7 @@ public final class SmartAiCompanionController {
                                 ) {
                                     if (!closed && content != null) {
                                         mergeApprovedChapterReference(
-                                                buildChapterReference(content), false);
+                                                DigitalChapterReference.chapterText(content), false);
                                         approvedLessonContent =
                                                 SchoolBookChapterContentLessonMapper
                                                         .toLessonContent(
@@ -800,7 +800,7 @@ public final class SmartAiCompanionController {
                                     List<ExactBookPageCitationBuilder.PageReference> references =
                                             new ArrayList<>();
                                     for (SchoolBookChapterPageEntity page : pages) {
-                                        references.add(toPageReference(page));
+                                        references.add(DigitalChapterReference.fromPage(page));
                                     }
                                     approvedPageReferences.clear();
                                     approvedPageReferences.addAll(references);
@@ -830,31 +830,8 @@ public final class SmartAiCompanionController {
 
         @NonNull
         private String buildApprovedReferenceForQuestion(@NonNull String question) {
-            List<ExactBookPageCitationBuilder.PageReference> relevantPages =
-                    BookSemanticSearch.findRelevantPages(question, approvedPageReferences, 3);
-            String exactPages = ExactBookPageCitationBuilder.build(relevantPages);
-            if (exactPages.isEmpty()) return approvedChapterReference;
-            if (approvedChapterReference.isEmpty()) return exactPages;
-            return exactPages + "\n\n" + approvedChapterReference;
-        }
-
-        @NonNull
-        private ExactBookPageCitationBuilder.PageReference toPageReference(
-                @NonNull SchoolBookChapterPageEntity page) {
-            StringBuilder content = new StringBuilder();
-            appendReference(content, page.getIntroductionHindi());
-            appendReference(content, page.getIntroductionEnglish());
-            appendReference(content, page.getExplanationHindi());
-            appendReference(content, page.getExplanationEnglish());
-            appendReference(content, page.getKeyPointsHindi());
-            appendReference(content, page.getKeyPointsEnglish());
-            appendReference(content, page.getExamplesHindi());
-            appendReference(content, page.getExamplesEnglish());
-            appendReference(content, page.getSummaryHindi());
-            appendReference(content, page.getSummaryEnglish());
-            return new ExactBookPageCitationBuilder.PageReference(
-                    page.getSourceDocumentPageNumber(), page.getPageTitle(),
-                    content.toString());
+            return DigitalChapterReference.forQuestion(question, approvedPageReferences,
+                    approvedChapterReference);
         }
 
         private void toggleCard() {
@@ -1431,37 +1408,6 @@ public final class SmartAiCompanionController {
             );
         }
         return formatted.toString();
-    }
-
-    @NonNull
-    private static String buildChapterReference(
-            @NonNull SchoolBookChapterContentEntity content
-    ) {
-        StringBuilder reference = new StringBuilder();
-        appendReference(reference, content.getChapterIntroductionHindi());
-        appendReference(reference, content.getChapterIntroductionEnglish());
-        appendReference(reference, content.getDetailedExplanationHindi());
-        appendReference(reference, content.getDetailedExplanationEnglish());
-        appendReference(reference, content.getKeyPointsHindi());
-        appendReference(reference, content.getKeyPointsEnglish());
-        appendReference(reference, content.getWorkedExamplesHindi());
-        appendReference(reference, content.getWorkedExamplesEnglish());
-        appendReference(reference, content.getChapterSummaryHindi());
-        appendReference(reference, content.getChapterSummaryEnglish());
-        if (reference.length() <= 12000) {
-            return reference.toString().trim();
-        }
-        return reference.substring(0, 12000).trim();
-    }
-
-    private static void appendReference(
-            @NonNull StringBuilder target,
-            @Nullable String value
-    ) {
-        String text = safe(value);
-        if (!text.isEmpty() && target.length() < 12000) {
-            target.append(text).append("\n\n");
-        }
     }
 
     @NonNull

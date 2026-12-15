@@ -38,6 +38,7 @@ import com.tridev.studysaathi.data.ai.SmartTutorAnswerResult;
 import com.tridev.studysaathi.data.learning.StudentKnowledgeGraphStore;
 import com.tridev.studysaathi.data.learning.AdaptiveLearningLevelResolver;
 import com.tridev.studysaathi.data.learning.LearningStyleMemoryStore;
+import com.tridev.studysaathi.data.learning.DigitalChapterReference;
 import com.tridev.studysaathi.data.learning.LearningStylePreference;
 import com.tridev.studysaathi.data.learning.StudentMisconceptionDetector;
 import com.tridev.studysaathi.data.ai.RecommendedRevisionProgressStore;
@@ -3234,6 +3235,34 @@ public class AskStudySaathiActivity
                 imageSelected
         );
 
+        if (selectedChapter == null) {
+            prepareGroundedQuestion(question, questionImageUri, requestGeneration, "");
+            return;
+        }
+        DigitalChapterReference.load(this, selectedChapter.getChapterRowId(),
+                new DigitalChapterReference.Callback() {
+                    @Override public void onLoaded(DigitalChapterReference reference) {
+                        if (!isActivityAvailable() || requestGeneration != aiAnswerRequestGeneration) return;
+                        if (questionImageUri == null && !reference.hasText()) {
+                            finishSmartAiLoadingState();
+                            showCompletedAnswer(question, "इस चैप्टर का स्वीकृत डिजिटल पाठ अभी उपलब्ध नहीं है।");
+                            return;
+                        }
+                        prepareGroundedQuestion(question, questionImageUri, requestGeneration,
+                                reference.forQuestion(question));
+                    }
+
+                    @Override public void onError(Exception error) {
+                        if (isActivityAvailable() && requestGeneration == aiAnswerRequestGeneration) {
+                            finishSmartAiLoadingState();
+                            showCompletedAnswer(question, "डिजिटल पाठ पढ़ा नहीं जा सका। फिर कोशिश करें।");
+                        }
+                    }
+                });
+    }
+
+    private void prepareGroundedQuestion(@NonNull String question, @Nullable Uri questionImageUri,
+                                         int requestGeneration, @NonNull String chapterReference) {
         AdaptiveLearningLevelResolver.AdaptiveLevel adaptiveLevel =
                 new AdaptiveLearningLevelResolver(this).resolve(
                         activeStudentProfile.getProfileId(),
@@ -3256,7 +3285,7 @@ public class AskStudySaathiActivity
                         getSelectedChapterTitle(),
                         question,
                         "",
-                        "",
+                        chapterReference,
                         adaptiveLevel.getRequestValue(),
                         misconception.getRequestContext(),
                         learningStyle.getRequestValue()

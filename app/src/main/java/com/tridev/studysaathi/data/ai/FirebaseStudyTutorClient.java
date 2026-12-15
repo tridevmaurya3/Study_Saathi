@@ -326,7 +326,8 @@ public final class FirebaseStudyTutorClient {
                         mediaAttached
                 );
 
-        if (offlineRouteResult.isHandled()) {
+        if (offlineRouteResult.isHandled() && request.getApprovedChapterReference().isEmpty()
+                && request.getConversationContext().isEmpty()) {
             deliverOfflineMathematicsAnswer(
                     request,
                     offlineRouteResult,
@@ -399,10 +400,25 @@ public final class FirebaseStudyTutorClient {
         }
 
         if (floatingText && CloudflareStudyTutor.isConfigured()) {
-            String prompt = "Class: " + request.getStudentClass()
-                    + "\nSubject: " + request.getSubjectName()
-                    + "\n" + SmartTutorAnswerVerifier.buildAiVerificationInstruction(request.getExplanationLanguage())
-                    + "\nQuestion: " + limitText(request.getQuestion(), MAXIMUM_QUESTION_LENGTH);
+            StringBuilder contextPrompt = new StringBuilder("Class: ")
+                    .append(request.getStudentClass())
+                    .append("\nSubject: ").append(request.getSubjectName())
+                    .append("\nChapter: ").append(request.getChapterTitle())
+                    .append("\nAnswer language: ").append(request.getExplanationLanguage())
+                    .append("\n").append(SmartTutorAnswerVerifier.buildAiVerificationInstruction(
+                            request.getExplanationLanguage()));
+            String reference = limitText(request.getApprovedChapterReference(), 12000);
+            if (!reference.isEmpty()) {
+                contextPrompt.append("\nAnswer from the relevant approved chapter text. ")
+                        .append("If it does not answer the question, say so. Cite only printed page ")
+                        .append("numbers in VERIFIED_BOOK_PAGE blocks, with a 'पेज N' or 'Page N' label.");
+                appendApprovedChapterReference(contextPrompt, reference);
+            }
+            appendConversationInstructions(contextPrompt,
+                    limitText(request.getConversationContext(), 3600));
+            contextPrompt.append("\nCurrent question: ")
+                    .append(limitText(request.getQuestion(), 4500));
+            String prompt = contextPrompt.toString();
             CloudflareStudyTutor.ask(prompt, new TutorResultCallback() {
                 @Override public void onSuccess(@NonNull SmartTutorAnswerResult result) {
                     SmartTutorSafetyGuard.GuardedAnswer safe = SmartTutorSafetyGuard.inspectAnswer(
@@ -1400,6 +1416,9 @@ public final class FirebaseStudyTutorClient {
     private String prepareConversationContext(
             @NonNull TutorRequest request
     ) {
+        if (request.useOnlyProvidedConversation) {
+            return limitText(request.getConversationContext(), MAXIMUM_CONVERSATION_CONTEXT_LENGTH);
+        }
         synchronized (CONVERSATION_LOCK) {
             String requestScope =
                     createConversationScope(
@@ -1440,6 +1459,7 @@ public final class FirebaseStudyTutorClient {
             @NonNull TutorRequest request,
             @NonNull String answer
     ) {
+        if (request.useOnlyProvidedConversation) return;
         synchronized (CONVERSATION_LOCK) {
             String requestScope =
                     createConversationScope(
@@ -2292,6 +2312,8 @@ public final class FirebaseStudyTutorClient {
         @NonNull
         private final String learningStyle;
 
+        private final boolean useOnlyProvidedConversation;
+
         public TutorRequest(
                 @Nullable String studentName,
                 @Nullable String educationBoard,
@@ -2409,6 +2431,27 @@ public final class FirebaseStudyTutorClient {
                 @Nullable String misconceptionContext,
                 @Nullable String learningStyle
         ) {
+            this(studentName, educationBoard, studentClass, explanationLanguage, subjectName,
+                    chapterTitle, question, conversationContext, approvedChapterReference,
+                    adaptiveLearningLevel, misconceptionContext, learningStyle, false);
+        }
+
+        public TutorRequest(
+                @Nullable String studentName,
+                @Nullable String educationBoard,
+                @Nullable String studentClass,
+                @Nullable String explanationLanguage,
+                @Nullable String subjectName,
+                @Nullable String chapterTitle,
+                @Nullable String question,
+                @Nullable String conversationContext,
+                @Nullable String approvedChapterReference,
+                @Nullable String adaptiveLearningLevel,
+                @Nullable String misconceptionContext,
+                @Nullable String learningStyle,
+                boolean useOnlyProvidedConversation
+        ) {
+            this.useOnlyProvidedConversation = useOnlyProvidedConversation;
             this.studentName =
                     safeText(
                             studentName

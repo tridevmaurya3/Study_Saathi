@@ -56,6 +56,8 @@ import androidx.core.content.ContextCompat;
 
 import com.google.firebase.auth.FirebaseAuth;
 import com.tridev.studysaathi.R;
+import com.tridev.studysaathi.data.learning.DigitalChapterReference;
+import com.tridev.studysaathi.data.ai.BookAnswerGroundingValidator;
 import com.tridev.studysaathi.data.ai.CloudflareStudyTutor;
 import com.tridev.studysaathi.data.ai.FirebaseStudyTutorClient;
 import com.tridev.studysaathi.data.ai.QuestionImageBitmapLoader;
@@ -80,10 +82,7 @@ import java.util.UUID;
 public final class StudyOverlayBubbleService extends Service {
     private static final String CHANNEL = "study_ai_overlay";
     static final String ACTION_TOGGLE = "com.tridev.studysaathi.overlay.TOGGLE";
-    static final String ACTION_ATTACHMENT_CLOSED = "com.tridev.studysaathi.overlay.ATTACHMENT_CLOSED";
-    static final String ACTION_PHOTO_RESULT = "com.tridev.studysaathi.overlay.PHOTO_RESULT";
-    static final String ACTION_DOCUMENT_RESULT = "com.tridev.studysaathi.overlay.DOCUMENT_RESULT";
-    static final String EXTRA_ATTACHMENT_TOKEN = "overlay_attachment_token";
+    static final String EXTRA_ATTACHMENT_RESULT = "overlay_attachment_result";
     private static final String PREFS = "study_ai_overlay_preferences";
     private static final String KEY_ALPHA = "bubble_alpha";
     private static final String KEY_PANEL_WIDTH = "panel_width";
@@ -92,6 +91,10 @@ public final class StudyOverlayBubbleService extends Service {
     private static final String KEY_PANEL_Y = "panel_y";
     private static final String KEY_CHATS = "overlay_chats";
     private static final String KEY_ACTIVE_CHAT = "active_overlay_chat";
+    private static final String PAGE_SOURCE_MARKER = "\n\n[[CHAPTER_SOURCE]]";
+    private static final java.util.regex.Pattern PAGE_BLOCK = java.util.regex.Pattern.compile(
+            "\\[\\[VERIFIED_BOOK_PAGE page=([0-9]+)(?: [^\\n]*)?\\]\\]\\n(.*?)\\n\\[\\[END_VERIFIED_BOOK_PAGE\\]\\]",
+            java.util.regex.Pattern.DOTALL);
 
     private WindowManager windowManager;
     private TextView bubble;
@@ -108,6 +111,9 @@ public final class StudyOverlayBubbleService extends Service {
     private WindowManager.LayoutParams panelParams;
     private LinearLayout transcript;
     private TextView status;
+    private TextView studyScope;
+    private OverlayStudyScope scopeSheet;
+    private boolean attachmentLoading;
     private EditText question;
     private ScrollView conversation;
     private OverlayComposerView composer;
@@ -267,6 +273,30 @@ public final class StudyOverlayBubbleService extends Service {
         status = text("इस screen के बारे में पूछें • General Studies", 11,
                 Color.rgb(83, 94, 117));
         body.addView(status, matchWrap());
+        studyScope = text("", 12, Color.rgb(37, 57, 87));
+        studyScope.setSingleLine(true);
+        studyScope.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        studyScope.setPadding(dp(9), dp(4), dp(9), dp(4));
+        studyScope.setBackground(rounded(0xffeef3fa, 0xffcbdcf1, 11));
+        body.addView(studyScope, new LinearLayout.LayoutParams(-2, -2));
+        studyScope.setOnClickListener(view -> {
+            if (asking || dictating || attachmentPickerOpen || attachmentLoading) return;
+            attachments.close();
+            hideKeyboard();
+            if (scopeSheet.getVisibility() == View.VISIBLE) {
+                scopeSheet.close();
+            } else {
+                OverlayChat chat = currentChat();
+                scopeSheet.open(chat.scope, selection -> {
+                    if (!chat.scope.matches(selection)) {
+                        chat.scope = selection;
+                        chat.memory = "";
+                        saveChats();
+                    }
+                    refreshStudyScope();
+                });
+            }
+        });
 
         conversation = new ScrollView(this);
         conversation.setFillViewport(true);
@@ -276,6 +306,9 @@ public final class StudyOverlayBubbleService extends Service {
         transcript.setPadding(dp(3), dp(6), dp(3), dp(5));
         conversation.addView(transcript);
         body.addView(conversation, new LinearLayout.LayoutParams(-1, 0, 1));
+        scopeSheet = new OverlayStudyScope(this);
+        body.addView(scopeSheet, matchWrap());
+        refreshStudyScope();
 
         LinearLayout tools = actionRow();
         Button simpler = actionButton("आसान बताओ", Color.rgb(237, 245, 255), Color.rgb(201, 218, 246));
@@ -302,7 +335,8 @@ public final class StudyOverlayBubbleService extends Service {
         attachments.setVisibilityListener(visible -> tools.setVisibility(visible ? View.GONE : View.VISIBLE));
         body.addView(composer, matchWrap());
         composer.attach.setOnClickListener(v -> {
-            if (asking || dictating) return;
+            if (asking || dictating || attachmentLoading) return;
+            scopeSheet.close();
             hideKeyboard();
             attachments.toggle(pendingQuestionImage != null || pendingDocument != null);
         });
@@ -434,7 +468,7 @@ public final class StudyOverlayBubbleService extends Service {
         boolean hasMessage = !question.getText().toString().trim().isEmpty()
                 || pendingQuestionImage != null || pendingDocument != null;
         photoPreview.show(pendingQuestionImage, asking || dictating);
-        composer.render(dictating, hasMessage, asking);
+        composer.render(dictating, hasMessage, asking || attachmentLoading);
     }
 
     private void scrollToLatest() {
@@ -727,6 +761,7 @@ public final class StudyOverlayBubbleService extends Service {
     }
 
     private void startNewChat() {
+        if (scopeSheet != null) scopeSheet.close();
         clearVoiceNote();
         releaseNotePlayer();
         endDictation(true, true);
@@ -743,6 +778,7 @@ public final class StudyOverlayBubbleService extends Service {
     }
 
     private void openChat(@NonNull String chatId) {
+        if (scopeSheet != null) scopeSheet.close();
         if (!activeChatId.equals(chatId)) {
             clearVoiceNote();
             releaseNotePlayer();
@@ -915,17 +951,42 @@ public final class StudyOverlayBubbleService extends Service {
     }
 
     private void launchAttachmentPicker(boolean document, boolean camera) {
-        if (asking || dictating || panel == null || attachmentPickerOpen) return;
+        if (asking || dictating || panel == null || attachmentPickerOpen || attachmentLoading) return;
         hideKeyboard();
         int token = ++attachmentToken;
         attachmentPickerOpen = true;
+        ResultReceiver result = new ResultReceiver(mainHandler) {
+            @Override protected void onReceiveResult(int code, Bundle data) {
+                Uri uri = data == null ? null : BundleCompat.getParcelable(data,
+                        OverlayPhotoInputActivity.RESULT_URI, Uri.class);
+                boolean releaseDocument = document && data != null
+                        && data.getBoolean(OverlayPhotoInputActivity.RESULT_RELEASE_DOCUMENT);
+                if (!attachmentPickerOpen || token != attachmentToken) {
+                    releaseDocumentGrant(uri, releaseDocument);
+                    return;
+                }
+                restoreAttachmentPanel();
+                android.util.Log.i("StudyPhotoFlow", "Floating AI picker returned: "
+                        + (uri == null ? "closed" : "attachment"));
+                if (uri == null) {
+                    if (status != null) status.setText("फोटो या डॉक्यूमेंट चुनना रद्द हुआ।");
+                } else if (canAttach(token)) {
+                    attachmentLoading = true;
+                    refreshComposer();
+                    if (document) loadOverlayDocument(uri, token, releaseDocument);
+                    else loadOverlayPhoto(uri, token);
+                } else {
+                    releaseDocumentGrant(uri, releaseDocument);
+                }
+            }
+        };
         android.util.Log.i("StudyPhotoFlow", "Floating AI picker: "
                 + (document ? "document" : camera ? "camera" : "gallery"));
         try {
             startActivity(new Intent(this, OverlayPhotoInputActivity.class)
                     .putExtra(OverlayPhotoInputActivity.EXTRA_DOCUMENT_MODE, document)
                     .putExtra(OverlayPhotoInputActivity.EXTRA_CAMERA_MODE, camera)
-                    .putExtra(EXTRA_ATTACHMENT_TOKEN, token)
+                    .putExtra(EXTRA_ATTACHMENT_RESULT, result)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             setAttachmentWindowsVisible(false);
         } catch (RuntimeException error) {
@@ -959,6 +1020,7 @@ public final class StudyOverlayBubbleService extends Service {
                     recycleBitmap(bitmap);
                     return;
                 }
+                attachmentLoading = false;
                 recyclePendingQuestionImage();
                 pendingDocument = null;
                 pendingQuestionImage = bitmap;
@@ -967,18 +1029,23 @@ public final class StudyOverlayBubbleService extends Service {
             }
 
             @Override public void onError(@NonNull Throwable error) {
-                if (canAttach(token)) status.setText("फोटो पढ़ी नहीं जा सकी। दूसरी फोटो चुनें।");
+                if (!canAttach(token)) return;
+                attachmentLoading = false;
+                android.util.Log.w("StudyPhotoFlow", "Floating AI could not decode the photo", error);
+                status.setText("फोटो पढ़ी नहीं जा सकी। दूसरी फोटो चुनें।");
+                refreshComposer();
             }
         });
     }
 
-    private void loadOverlayDocument(@NonNull Uri uri, int token) {
+    private void loadOverlayDocument(@NonNull Uri uri, int token, boolean releaseDocument) {
         status.setText("डॉक्यूमेंट पढ़ा जा रहा है…");
         documentExecutor.execute(() -> {
             try {
                 OverlayDocumentText document = OverlayDocumentText.read(getContentResolver(), uri);
                 mainHandler.post(() -> {
                     if (!canAttach(token)) return;
+                    attachmentLoading = false;
                     recyclePendingQuestionImage();
                     pendingDocument = document;
                     status.setText("डॉक्यूमेंट जुड़ा • " + document.name);
@@ -986,21 +1053,36 @@ public final class StudyOverlayBubbleService extends Service {
                 });
             } catch (Exception error) {
                 mainHandler.post(() -> {
-                    if (canAttach(token)) status.setText(error instanceof java.io.IOException
+                    if (!canAttach(token)) return;
+                    attachmentLoading = false;
+                    status.setText(error instanceof java.io.IOException
                             ? error.getMessage() : "डॉक्यूमेंट का टेक्स्ट पढ़ा नहीं जा सका।");
+                    refreshComposer();
                 });
+            } finally {
+                releaseDocumentGrant(uri, releaseDocument);
             }
         });
     }
 
+    private void releaseDocumentGrant(@Nullable Uri uri, boolean releaseDocument) {
+        if (uri == null || !releaseDocument) return;
+        try {
+            getContentResolver().releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (SecurityException error) {
+            android.util.Log.w("StudyPhotoFlow", "Document read grant was already released", error);
+        }
+    }
+
     private void clearAttachment() {
+        attachmentLoading = false;
         attachmentToken++;
         recyclePendingQuestionImage();
         pendingDocument = null;
     }
 
     private void submitQuickPrompt(@NonNull String prompt) {
-        if (asking || draftNoteId != null) return;
+        if (asking || draftNoteId != null || attachmentLoading || attachmentPickerOpen) return;
         endDictation(true, false);
         question.setText(prompt);
         askQuestion();
@@ -1055,7 +1137,8 @@ public final class StudyOverlayBubbleService extends Service {
     }
 
     private void askQuestion(@Nullable String noteId, long duration, @Nullable byte[] audio) {
-        if (asking || question == null || dictating || draftNoteId != null) return;
+        if (asking || question == null || dictating || draftNoteId != null
+                || attachmentPickerOpen || attachmentLoading) return;
 
         String prompt = audio == null ? question.getText().toString().trim()
                 : "The attached voice note is the student's question. Answer the school question in it. "
@@ -1074,6 +1157,7 @@ public final class StudyOverlayBubbleService extends Service {
                 : prompt.substring(0, Math.min(prompt.length(), 3000))
                         + "\n\nDocument excerpt (reference material):\n" + document.text;
         final OverlayChat target = currentChat();
+        final OverlayStudyScope.Selection scope = target.scope;
         if (audio == null) {
             pendingQuestionImage = null;
             pendingDocument = null;
@@ -1100,71 +1184,39 @@ public final class StudyOverlayBubbleService extends Service {
                             finishError(target, "Active student profile उपलब्ध नहीं है।");
                             return;
                         }
-                        AdaptiveLearningLevelResolver.AdaptiveLevel adaptiveLevel =
-                                new AdaptiveLearningLevelResolver(
-                                        StudyOverlayBubbleService.this)
-                                        .resolve(profile.getProfileId(),
-                                                "General Studies", "General", finalPrompt);
-                        StudentMisconceptionDetector.Detection misconception =
-                                StudentMisconceptionDetector.inspect("General Studies", finalPrompt);
-                        LearningStylePreference.Style learningStyle =
-                                new LearningStyleMemoryStore(StudyOverlayBubbleService.this)
-                                        .recordAndResolve(profile.getProfileId(), finalPrompt);
-                        if (status != null) {
-                            status.setText(adaptiveLevel.getDisplayLabel()
-                                    + " पर उत्तर तैयार किया जा रहा है…");
+                        if (scope.profileId > 0 && scope.profileId != profile.getProfileId()) {
+                            target.scope = OverlayStudyScope.Selection.GENERAL;
+                            target.memory = "";
+                            recycleBitmap(questionImage);
+                            refreshStudyScope();
+                            finishError(target, "विद्यार्थी प्रोफ़ाइल बदल गई। विषय और चैप्टर फिर चुनें।");
+                            return;
                         }
-                        FirebaseStudyTutorClient.TutorRequest request =
-                                new FirebaseStudyTutorClient.TutorRequest(
-                                        profile.getStudentName(), profile.getEducationBoard(),
-                                        profile.getStudentClass(), profile.getExplanationLanguage(),
-                                        "General Studies", "", finalPrompt,
-                                        "", "", adaptiveLevel.getRequestValue(),
-                                        misconception.getRequestContext(),
-                                        learningStyle.getRequestValue());
-
-                        FirebaseStudyTutorClient.TutorResultCallback callback =
-                                new FirebaseStudyTutorClient.TutorResultCallback() {
-                                    @Override public void onSuccess(@NonNull SmartTutorAnswerResult result) {
-                                        recycleBitmap(questionImage);
-                                        new StudentKnowledgeGraphStore(StudyOverlayBubbleService.this)
-                                                .recordAnswer(profile.getProfileId(),
-                                                        "General Studies", "General", finalPrompt, result);
-                                        new StudentKnowledgeGraphStore(StudyOverlayBubbleService.this)
-                                                .recordMisconceptionReview(profile.getProfileId(),
-                                                        "General Studies", "General", finalPrompt,
-                                                        misconception);
-                                        asking = false;
-                                        refreshComposer();
-                                        if (status != null) status.setText("उत्तर तैयार है");
-                                        appendToChat(target, "\n\nStudy Saathi\n"
-                                                + result.buildSourceBadgeText()
-                                                + " • "
-                                                + result.getConfidenceLevel().getDisplayLabel()
-                                                + " • " + adaptiveLevel.getDisplayLabel()
-                                                + (misconception.shouldReview()
-                                                ? " • " + misconception.getDisplayLabel() : "")
-                                                + "\n"
-                                                + result.getRawAnswerText(), null);
+                        if (scope.chapterId <= 0) {
+                            requestAnswer(profile, target, scope, shownQuestion, finalPrompt,
+                                    questionImage, document, audio, "");
+                            return;
+                        }
+                        DigitalChapterReference.load(StudyOverlayBubbleService.this, scope.chapterId,
+                                new DigitalChapterReference.Callback() {
+                                    @Override public void onLoaded(DigitalChapterReference source) {
+                                        if (!source.hasText() && questionImage == null
+                                                && document == null && audio == null) {
+                                            finishError(target, "इस चैप्टर का स्वीकृत डिजिटल पाठ अभी उपलब्ध नहीं है।");
+                                            return;
+                                        }
+                                        String previous = profile.getProfileId() == target.memoryProfileId
+                                                ? OverlayConversationContext.lastQuestion(target.memory) : "";
+                                        requestAnswer(profile, target, scope, shownQuestion, finalPrompt,
+                                                questionImage, document, audio,
+                                                source.forQuestion(shownQuestion + "\n" + previous));
                                     }
 
-                                    @Override public void onError(@NonNull Throwable error) {
+                                    @Override public void onError(Exception error) {
                                         recycleBitmap(questionImage);
-                                        finishError(target, error instanceof CloudflareStudyTutor.RequestException
-                                                ? error.getMessage()
-                                                : "अभी उत्तर नहीं मिल पाया। Internet जाँचकर दोबारा प्रयास करें।");
+                                        finishError(target, "डिजिटल पाठ पढ़ा नहीं जा सका। फिर कोशिश करें।");
                                     }
-                                };
-
-                        if (audio != null) {
-                            tutorClient.askAudioQuestionWithResult(request, audio, callback);
-                        } else if (questionImage == null && document == null) {
-                            tutorClient.askFloatingTextQuestionWithResult(request, callback);
-                        } else if (questionImage == null) {
-                            tutorClient.askTextQuestionWithResult(request, callback);
-                        } else {
-                            tutorClient.askQuestionWithResult(request, questionImage, callback);
-                        }
+                                });
                     }
 
                     @Override public void onError(@NonNull Exception error) {
@@ -1172,6 +1224,91 @@ public final class StudyOverlayBubbleService extends Service {
                         finishError(target, "Student profile load नहीं हो पाया।");
                     }
                 });
+    }
+
+    private void requestAnswer(StudentProfileEntity profile, OverlayChat target,
+                               OverlayStudyScope.Selection scope, String shownQuestion,
+                               String finalPrompt, @Nullable Bitmap questionImage,
+                               @Nullable OverlayDocumentText document, @Nullable byte[] audio,
+                               String reference) {
+        String subject = scope.subject;
+        String chapter = scope.chapter;
+        String memory = profile.getProfileId() == target.memoryProfileId ? target.memory : "";
+        AdaptiveLearningLevelResolver.AdaptiveLevel adaptiveLevel =
+                new AdaptiveLearningLevelResolver(
+                        StudyOverlayBubbleService.this)
+                        .resolve(profile.getProfileId(),
+                                subject, chapter, finalPrompt);
+        StudentMisconceptionDetector.Detection misconception =
+                StudentMisconceptionDetector.inspect(subject, finalPrompt);
+        LearningStylePreference.Style learningStyle =
+                new LearningStyleMemoryStore(StudyOverlayBubbleService.this)
+                        .recordAndResolve(profile.getProfileId(), finalPrompt);
+        if (status != null) {
+            status.setText(adaptiveLevel.getDisplayLabel()
+                    + " पर उत्तर तैयार किया जा रहा है…");
+        }
+        FirebaseStudyTutorClient.TutorRequest request =
+                new FirebaseStudyTutorClient.TutorRequest(
+                        profile.getStudentName(), profile.getEducationBoard(),
+                        profile.getStudentClass(), profile.getExplanationLanguage(),
+                        subject, chapter, finalPrompt,
+                        memory, reference, adaptiveLevel.getRequestValue(),
+                        misconception.getRequestContext(),
+                        learningStyle.getRequestValue(), true);
+
+        FirebaseStudyTutorClient.TutorResultCallback callback =
+                new FirebaseStudyTutorClient.TutorResultCallback() {
+                    @Override public void onSuccess(@NonNull SmartTutorAnswerResult result) {
+                        recycleBitmap(questionImage);
+                        new StudentKnowledgeGraphStore(StudyOverlayBubbleService.this)
+                                .recordAnswer(profile.getProfileId(),
+                                        subject, chapter, finalPrompt, result);
+                        new StudentKnowledgeGraphStore(StudyOverlayBubbleService.this)
+                                .recordMisconceptionReview(profile.getProfileId(),
+                                        subject, chapter, finalPrompt,
+                                        misconception);
+                        if (target.scope.matches(scope)) {
+                            target.memoryProfileId = profile.getProfileId();
+                            target.memory = OverlayConversationContext.append(memory, shownQuestion,
+                                    result.getRawAnswerText());
+                        }
+                        asking = false;
+                        refreshComposer();
+                        if (status != null) status.setText("उत्तर तैयार है");
+                        appendToChat(target, "\n\nStudy Saathi\n"
+                                + result.buildSourceBadgeText()
+                                + " • "
+                                + result.getConfidenceLevel().getDisplayLabel()
+                                + " • " + adaptiveLevel.getDisplayLabel()
+                                + (misconception.shouldReview()
+                                ? " • " + misconception.getDisplayLabel() : "")
+                                + "\n"
+                                + result.getRawAnswerText()
+                                + digitalPageSource(result.getRawAnswerText(), reference), null);
+                    }
+
+                    @Override public void onError(@NonNull Throwable error) {
+                        recycleBitmap(questionImage);
+                        finishError(target, error instanceof CloudflareStudyTutor.RequestException
+                                ? error.getMessage()
+                                : "अभी उत्तर नहीं मिल पाया। Internet जाँचकर दोबारा प्रयास करें।");
+                    }
+                };
+
+        if (audio != null) {
+            tutorClient.askAudioQuestionWithResult(request, audio, callback);
+        } else if (questionImage == null && document == null) {
+            tutorClient.askFloatingTextQuestionWithResult(request, callback);
+        } else if (questionImage == null) {
+            tutorClient.askTextQuestionWithResult(request, callback);
+        } else {
+            tutorClient.askQuestionWithResult(request, questionImage, callback);
+        }
+    }
+
+    private void refreshStudyScope() {
+        if (studyScope != null) studyScope.setText(currentChat().scope.label());
     }
 
     private void finishError(OverlayChat target, String message) {
@@ -1251,6 +1388,7 @@ public final class StudyOverlayBubbleService extends Service {
 
     private void removePanel() {
         if (attachmentPickerOpen) restoreAttachmentPanel();
+        if (scopeSheet != null) scopeSheet.close();
         clearVoiceNote();
         releaseNotePlayer();
         clearAttachment();
@@ -1263,6 +1401,7 @@ public final class StudyOverlayBubbleService extends Service {
             try { windowManager.removeView(dismissLayer); } catch (RuntimeException ignored) { }
         }
         dismissLayer = null;
+        scopeSheet = null; studyScope = null;
         panel = null; panelParams = null; transcript = null; conversation = null;
         status = null; question = null; composer = null; noteRow = null;
         attachments = null;
@@ -1343,6 +1482,7 @@ public final class StudyOverlayBubbleService extends Service {
         if (transcript == null) return;
         transcript.removeAllViews();
         OverlayChat chat = currentChat();
+        refreshStudyScope();
         String content = chat.content;
         int firstQuestion = content.indexOf("\n\nआप: ");
         String welcome = firstQuestion < 0 ? content : content.substring(0, firstQuestion);
@@ -1383,7 +1523,57 @@ public final class StudyOverlayBubbleService extends Service {
         } else {
             addMessageBubble(asked, true);
         }
-        addMessageBubble(cleanOverlayAnswer(answered), false);
+        int marker = answered.lastIndexOf(PAGE_SOURCE_MARKER);
+        if (marker < 0) {
+            addMessageBubble(cleanOverlayAnswer(answered), false);
+            return;
+        }
+        addMessageBubble(cleanOverlayAnswer(answered.substring(0, marker)), false);
+        try {
+            JSONObject page = new JSONObject(answered.substring(marker + PAGE_SOURCE_MARKER.length()));
+            TextView chip = text("डिजिटल पाठ · पेज " + page.getInt("page"), 12, 0xff214e80);
+            chip.setPadding(dp(8), dp(4), dp(8), dp(4));
+            chip.setBackground(rounded(0xffeef3fa, 0xffcbdcf1, 10));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
+            params.leftMargin = dp(10);
+            params.topMargin = dp(3);
+            transcript.addView(chip, params);
+            TextView excerpt = addMessageBubble(page.getString("excerpt"), false);
+            excerpt.setVisibility(View.GONE);
+            chip.setOnClickListener(view -> {
+                boolean reveal = excerpt.getVisibility() != View.VISIBLE;
+                excerpt.setVisibility(reveal ? View.VISIBLE : View.GONE);
+                if (reveal) conversation.post(() -> {
+                    if (conversation != null && excerpt.isShown()) {
+                        conversation.smoothScrollTo(0, excerpt.getBottom());
+                    }
+                });
+            });
+        } catch (JSONException error) {
+            android.util.Log.w("StudyOverlayChat", "Saved digital page source was unreadable", error);
+        }
+    }
+
+    private static String digitalPageSource(String answer, String reference) {
+        if (reference.isEmpty()) return "";
+        BookAnswerGroundingValidator.Result verification =
+                BookAnswerGroundingValidator.validate(answer, reference);
+        if (!verification.isGrounded()) return "";
+        java.util.regex.Matcher page = PAGE_BLOCK.matcher(reference);
+        while (page.find()) {
+            String number = page.group(1);
+            if (number == null || number.length() > 9
+                    || !verification.getCitedPages().contains(Integer.parseInt(number))) continue;
+            String excerpt = page.group(2);
+            if (excerpt == null || excerpt.isEmpty()) continue;
+            try {
+                return PAGE_SOURCE_MARKER + new JSONObject().put("page", Integer.parseInt(number))
+                        .put("excerpt", excerpt.substring(0, Math.min(excerpt.length(), 900)));
+            } catch (JSONException error) {
+                return "";
+            }
+        }
+        return "";
     }
 
     private TextView addMessageBubble(String message, boolean outgoing) {
@@ -1416,6 +1606,9 @@ public final class StudyOverlayBubbleService extends Service {
                     OverlayChat chat = new OverlayChat(item.optString("id"),
                             item.optString("title", "पुरानी चैट"),
                             item.optString("content", welcomeMessage()));
+                    chat.scope = OverlayStudyScope.Selection.fromJson(item.optJSONObject("scope"));
+                    chat.memory = item.optString("memory");
+                    chat.memoryProfileId = item.optLong("memoryProfileId");
                     JSONObject notes = item.optJSONObject("voiceNotes");
                     if (notes != null) {
                         java.util.Iterator<String> keys = notes.keys();
@@ -1447,6 +1640,9 @@ public final class StudyOverlayBubbleService extends Service {
                 item.put("id", chat.id);
                 item.put("title", chat.title);
                 item.put("content", chat.content);
+                item.put("scope", chat.scope.toJson());
+                item.put("memory", chat.memory);
+                item.put("memoryProfileId", chat.memoryProfileId);
                 item.put("voiceNotes", new JSONObject(chat.voiceNotes));
                 array.put(item);
             } catch (JSONException ignored) { }
@@ -1555,18 +1751,12 @@ public final class StudyOverlayBubbleService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent == null) return START_STICKY;
         String action = intent.getAction();
-        if (ACTION_TOGGLE.equals(action) && bubble != null && !attachmentPickerOpen) {
-            togglePanel();
-        } else if (ACTION_PHOTO_RESULT.equals(action) || ACTION_DOCUMENT_RESULT.equals(action)
-                || ACTION_ATTACHMENT_CLOSED.equals(action)) {
-            int token = intent.getIntExtra(EXTRA_ATTACHMENT_TOKEN, -1);
-            if (!attachmentPickerOpen || token != attachmentToken) return START_STICKY;
-            restoreAttachmentPanel();
-            android.util.Log.i("StudyPhotoFlow", "Floating AI picker returned: "
-                    + (intent.getData() == null ? "closed" : "attachment"));
-            if (intent.getData() != null && canAttach(token)) {
-                if (ACTION_PHOTO_RESULT.equals(action)) loadOverlayPhoto(intent.getData(), token);
-                else if (ACTION_DOCUMENT_RESULT.equals(action)) loadOverlayDocument(intent.getData(), token);
+        if (ACTION_TOGGLE.equals(action) && bubble != null) {
+            if (attachmentPickerOpen) {
+                restoreAttachmentPanel();
+                if (status != null) status.setText("फोटो या डॉक्यूमेंट दोबारा चुनें।");
+            } else {
+                togglePanel();
             }
         }
         return START_STICKY;
@@ -1608,6 +1798,9 @@ public final class StudyOverlayBubbleService extends Service {
         @NonNull private final String id;
         @NonNull private String title;
         @NonNull private String content;
+        private OverlayStudyScope.Selection scope = OverlayStudyScope.Selection.GENERAL;
+        private String memory = "";
+        private long memoryProfileId;
         private final java.util.Map<String, Long> voiceNotes = new java.util.HashMap<>();
 
         OverlayChat(@NonNull String id, @NonNull String title, @NonNull String content) {
