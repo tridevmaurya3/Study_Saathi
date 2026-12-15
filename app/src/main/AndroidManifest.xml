@@ -82,6 +82,7 @@
             android:name=".overlay.OverlayPhotoInputActivity"
             android:excludeFromRecents="true"
             android:exported="false"
+            android:taskAffinity="${applicationId}.overlayAttachment"
             android:theme="@style/Theme.StudySaathi.TransparentVoice" />
 
         <receiver

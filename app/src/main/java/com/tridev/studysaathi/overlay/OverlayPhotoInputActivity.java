@@ -11,7 +11,6 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
 import androidx.core.content.ContextCompat;
 
 
@@ -25,7 +24,8 @@ import androidx.core.content.ContextCompat;
 public final class OverlayPhotoInputActivity extends ComponentActivity {
 
     static final String EXTRA_DOCUMENT_MODE = "overlay_document_mode";
-    private boolean attachmentDelivered;
+    static final String EXTRA_CAMERA_MODE = "overlay_camera_mode";
+    private boolean resultSent;
     private final ActivityResultLauncher<Boolean> photoLauncher =
             registerForActivityResult(new StudyPhotoContract(), this::handleGalleryResult);
 
@@ -40,44 +40,19 @@ public final class OverlayPhotoInputActivity extends ComponentActivity {
         super.onCreate(savedInstanceState);
 
         if (savedInstanceState != null) return;
-        if (getIntent().getBooleanExtra(EXTRA_DOCUMENT_MODE, false)) {
-            try {
+        try {
+            if (getIntent().getBooleanExtra(EXTRA_DOCUMENT_MODE, false)) {
                 documentLauncher.launch(new String[]{"text/plain", "application/pdf",
                         "application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
-            } catch (RuntimeException error) {
-                finish();
+            } else {
+                photoLauncher.launch(getIntent().getBooleanExtra(EXTRA_CAMERA_MODE, false));
             }
-        } else {
-            showSourceChooser();
+        } catch (RuntimeException error) {
+            android.util.Log.w("StudyPhotoFlow", "Floating AI input could not start", error);
+            android.widget.Toast.makeText(this, "अटैचमेंट चुनने का विकल्प अभी उपलब्ध नहीं है।",
+                    android.widget.Toast.LENGTH_LONG).show();
+            finish();
         }
-    }
-
-    private void showSourceChooser() {
-        new AlertDialog.Builder(this)
-                .setTitle("Question photo")
-                .setItems(
-                        new CharSequence[]{
-                                "📷 Camera से photo लें",
-                                "🖼 Gallery से चुनें"
-                        },
-                        (dialog, which) -> {
-                            if (which == 0) {
-                                launchCamera();
-                            } else {
-                                launchGallery();
-                            }
-                        }
-                )
-                .setOnCancelListener(dialog -> finish())
-                .show();
-    }
-
-    private void launchGallery() {
-        photoLauncher.launch(StudyPhotoContract.GALLERY);
-    }
-
-    private void launchCamera() {
-        photoLauncher.launch(StudyPhotoContract.CAMERA);
     }
 
     private void handleGalleryResult(@Nullable Uri imageUri) {
@@ -104,15 +79,16 @@ public final class OverlayPhotoInputActivity extends ComponentActivity {
 
         try {
             ContextCompat.startForegroundService(this, serviceIntent);
-            attachmentDelivered = true;
+            resultSent = true;
         } catch (RuntimeException ignored) {
             // The overlay service may have been stopped while the picker was open.
         }
 
         finish();
     }
-    @Override protected void onDestroy() {
-        if (isFinishing() && !attachmentDelivered) {
+    @Override public void finish() {
+        if (!resultSent) {
+            resultSent = true;
             Intent cancel = new Intent(this, StudyOverlayBubbleService.class)
                     .setAction(StudyOverlayBubbleService.ACTION_ATTACHMENT_CLOSED)
                     .putExtra(StudyOverlayBubbleService.EXTRA_ATTACHMENT_TOKEN,
@@ -123,7 +99,7 @@ public final class OverlayPhotoInputActivity extends ComponentActivity {
                 // The overlay may have been closed while the picker was open.
             }
         }
-        super.onDestroy();
+        super.finish();
     }
 
 }

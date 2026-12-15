@@ -323,6 +323,8 @@ public class AskStudySaathiActivity
     private void registerQuestionImageLaunchers() {
         questionGalleryLauncher = registerForActivityResult(
                 new StudyPhotoContract(), uri -> {
+                    android.util.Log.i("StudyPhotoFlow", "Main AI picker returned: "
+                            + (uri == null ? "closed" : "photo"));
                     if (uri != null) handleSelectedGalleryQuestionImage(uri);
                 });
     }
@@ -735,6 +737,8 @@ public class AskStudySaathiActivity
                 openQuestionGallery()
         );
 
+        binding.buttonUseQuestionImageText.setOnClickListener(view -> reviewQuestionImageText());
+
         binding.buttonRemoveQuestionImage.setOnClickListener(view ->
                 removeSelectedQuestionImage()
         );
@@ -801,34 +805,23 @@ public class AskStudySaathiActivity
     }
 
     private void openQuestionCamera() {
-        if (!isQuestionImageInputAvailable()) return;
-        hideKeyboard();
-        questionGalleryLauncher.launch(StudyPhotoContract.CAMERA);
+        launchQuestionPhoto(StudyPhotoContract.CAMERA);
     }
 
     private void openQuestionGallery() {
-        if (!isQuestionImageInputAvailable()) {
-            return;
-        }
+        launchQuestionPhoto(StudyPhotoContract.GALLERY);
+    }
 
+    private void launchQuestionPhoto(boolean camera) {
+        if (!isQuestionImageInputAvailable()) return;
         hideKeyboard();
-
         try {
-            questionGalleryLauncher.launch(StudyPhotoContract.GALLERY);
-
-        } catch (ActivityNotFoundException exception) {
-            Snackbar.make(
-                    binding.getRoot(),
-                    "Gallery या file picker उपलब्ध नहीं है।",
-                    Snackbar.LENGTH_LONG
-            ).show();
-
-        } catch (RuntimeException exception) {
-            Snackbar.make(
-                    binding.getRoot(),
-                    "Gallery नहीं खुल सकी।",
-                    Snackbar.LENGTH_LONG
-            ).show();
+            android.util.Log.i("StudyPhotoFlow", "Main AI picker: " + (camera ? "camera" : "gallery"));
+            questionGalleryLauncher.launch(camera);
+        } catch (RuntimeException error) {
+            android.util.Log.w("StudyPhotoFlow", "Main AI input could not start", error);
+            Snackbar.make(binding.getRoot(), "फोटो चुनने का विकल्प अभी उपलब्ध नहीं है।",
+                    Snackbar.LENGTH_LONG).show();
         }
     }
 
@@ -915,6 +908,8 @@ public class AskStudySaathiActivity
 
         selectedQuestionImagePrivatePath =
                 null;
+        lastQuestionImageOcrText = "";
+        binding.buttonUseQuestionImageText.setVisibility(View.GONE);
 
         displaySelectedQuestionImage();
 
@@ -1300,12 +1295,8 @@ public class AskStudySaathiActivity
             return;
         }
 
-        /*
-         * Full-page OCR is retained only as private image context. It must
-         * never replace or append to the child's targeted typed question.
-         */
-        lastQuestionImageOcrText =
-                safeText(selection.getSelectedText());
+        lastQuestionImageOcrText = safeText(selection.getSelectedText());
+        updateQuestionImageButtonsEnabledState();
 
         binding.textQuestionImageStatus.setText(
                 selection.createStatusMessage()
@@ -1316,7 +1307,7 @@ public class AskStudySaathiActivity
         );
 
         binding.inputQuestion.setHelperText(
-                "अब केवल लक्ष्य लिखें, जैसे: सवाल नं. 3 हल करो। पूरा page text यहाँ नहीं जोड़ा जाएगा।"
+                "अपना सवाल लिखें या फोटो से पढ़ा टेक्स्ट जाँचकर इस्तेमाल करें।"
         );
 
         Snackbar.make(
@@ -1410,7 +1401,28 @@ public class AskStudySaathiActivity
         }
     }
 
+    private void reviewQuestionImageText() {
+        if (lastQuestionImageOcrText.isEmpty() || aiAnswerRequestInProgress || questionImageOcrInProgress) return;
+        android.widget.EditText recognizedText = new android.widget.EditText(this);
+        recognizedText.setText(lastQuestionImageOcrText);
+        recognizedText.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+        recognizedText.setMaxLines(6);
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle("फोटो से पढ़ा सवाल")
+                .setView(recognizedText)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton("सवाल में रखें", (dialog, which) -> {
+                    String editedText = safeText(recognizedText.getText().toString());
+                    if (!editedText.isEmpty()) setQuestionText(editedText);
+                })
+                .show();
+    }
+
     private void updateQuestionImageButtonsEnabledState() {
+        boolean hasRecognizedText = selectedQuestionImageUri != null
+                && !lastQuestionImageOcrText.isEmpty() && !questionImageOcrInProgress;
+        binding.buttonUseQuestionImageText.setVisibility(hasRecognizedText ? View.VISIBLE : View.GONE);
+        binding.buttonUseQuestionImageText.setEnabled(hasRecognizedText && !aiAnswerRequestInProgress);
         boolean controlsAvailable =
                 activeStudentProfile != null
                         && selectedSchoolSubject != null

@@ -122,6 +122,8 @@ public final class StudyOverlayBubbleService extends Service {
     private ObjectAnimator pulse;
     private FirebaseStudyTutorClient tutorClient;
     private QuestionImageBitmapLoader questionImageBitmapLoader;
+    private StudyChatControls.PhotoPreview photoPreview;
+    private boolean attachmentPickerOpen;
     @Nullable private Bitmap pendingQuestionImage;
     @Nullable private OverlayDocumentText pendingDocument;
     private final java.util.concurrent.ExecutorService documentExecutor =
@@ -289,12 +291,13 @@ public final class StudyOverlayBubbleService extends Service {
 
         question = new OverlayQuestionEditText(this);
         composer = new OverlayComposerView(this, question);
-        attachments = new StudyChatControls.Attachments(composer.attach, this::launchPhotoInput,
-                this::launchDocumentInput, this::startVoiceNote, () -> {
-                    clearAttachment();
-                    status.setText("अटैचमेंट हटा दिया गया।");
-                    refreshComposer();
-                });
+        attachments = new StudyChatControls.Attachments(composer.attach,
+                () -> launchAttachmentPicker(false, true),
+                () -> launchAttachmentPicker(false, false),
+                () -> launchAttachmentPicker(true, false), this::startVoiceNote,
+                this::removeComposerAttachment);
+        photoPreview = new StudyChatControls.PhotoPreview(this, this::removeComposerAttachment);
+        body.addView(photoPreview, matchWrap());
         body.addView(attachments, matchWrap());
         attachments.setVisibilityListener(visible -> tools.setVisibility(visible ? View.GONE : View.VISIBLE));
         body.addView(composer, matchWrap());
@@ -430,6 +433,7 @@ public final class StudyOverlayBubbleService extends Service {
         if (composer == null || question == null) return;
         boolean hasMessage = !question.getText().toString().trim().isEmpty()
                 || pendingQuestionImage != null || pendingDocument != null;
+        photoPreview.show(pendingQuestionImage, asking || dictating);
         composer.render(dictating, hasMessage, asking);
     }
 
@@ -904,34 +908,43 @@ public final class StudyOverlayBubbleService extends Service {
         refreshComposer();
     }
 
-    private void launchPhotoInput() {
-        launchAttachmentPicker(false);
+    private void removeComposerAttachment() {
+        clearAttachment();
+        status.setText("अटैचमेंट हटा दिया गया।");
+        refreshComposer();
     }
 
-    private void launchDocumentInput() {
-        launchAttachmentPicker(true);
-    }
-
-    private void launchAttachmentPicker(boolean document) {
-        if (asking || dictating || panel == null) return;
+    private void launchAttachmentPicker(boolean document, boolean camera) {
+        if (asking || dictating || panel == null || attachmentPickerOpen) return;
         hideKeyboard();
         int token = ++attachmentToken;
-        panel.setVisibility(View.INVISIBLE);
-        if (bubble != null) bubble.setVisibility(View.INVISIBLE);
+        attachmentPickerOpen = true;
+        android.util.Log.i("StudyPhotoFlow", "Floating AI picker: "
+                + (document ? "document" : camera ? "camera" : "gallery"));
         try {
             startActivity(new Intent(this, OverlayPhotoInputActivity.class)
                     .putExtra(OverlayPhotoInputActivity.EXTRA_DOCUMENT_MODE, document)
+                    .putExtra(OverlayPhotoInputActivity.EXTRA_CAMERA_MODE, camera)
                     .putExtra(EXTRA_ATTACHMENT_TOKEN, token)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            setAttachmentWindowsVisible(false);
         } catch (RuntimeException error) {
+            android.util.Log.w("StudyPhotoFlow", "Floating AI picker could not start", error);
             restoreAttachmentPanel();
             status.setText("अटैचमेंट चुनने का विकल्प अभी उपलब्ध नहीं है।");
         }
     }
 
     private void restoreAttachmentPanel() {
-        if (panel != null) panel.setVisibility(View.VISIBLE);
-        if (bubble != null) bubble.setVisibility(View.VISIBLE);
+        attachmentPickerOpen = false;
+        setAttachmentWindowsVisible(true);
+    }
+
+    private void setAttachmentWindowsVisible(boolean visible) {
+        int visibility = visible ? View.VISIBLE : View.INVISIBLE;
+        if (dismissLayer != null) dismissLayer.setVisibility(visibility);
+        if (panel != null) panel.setVisibility(visibility);
+        if (bubble != null) bubble.setVisibility(visibility);
     }
 
     private boolean canAttach(int token) {
@@ -1237,6 +1250,7 @@ public final class StudyOverlayBubbleService extends Service {
     }
 
     private void removePanel() {
+        if (attachmentPickerOpen) restoreAttachmentPanel();
         clearVoiceNote();
         releaseNotePlayer();
         clearAttachment();
@@ -1252,6 +1266,7 @@ public final class StudyOverlayBubbleService extends Service {
         panel = null; panelParams = null; transcript = null; conversation = null;
         status = null; question = null; composer = null; noteRow = null;
         attachments = null;
+        photoPreview = null;
     }
 
     private void setBubbleAlpha(float alpha) {
@@ -1538,14 +1553,20 @@ public final class StudyOverlayBubbleService extends Service {
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent != null && ACTION_TOGGLE.equals(intent.getAction()) && bubble != null) {
+        if (intent == null) return START_STICKY;
+        String action = intent.getAction();
+        if (ACTION_TOGGLE.equals(action) && bubble != null && !attachmentPickerOpen) {
             togglePanel();
-        } else if (intent != null) {
+        } else if (ACTION_PHOTO_RESULT.equals(action) || ACTION_DOCUMENT_RESULT.equals(action)
+                || ACTION_ATTACHMENT_CLOSED.equals(action)) {
             int token = intent.getIntExtra(EXTRA_ATTACHMENT_TOKEN, -1);
-            if (token == attachmentToken) restoreAttachmentPanel();
+            if (!attachmentPickerOpen || token != attachmentToken) return START_STICKY;
+            restoreAttachmentPanel();
+            android.util.Log.i("StudyPhotoFlow", "Floating AI picker returned: "
+                    + (intent.getData() == null ? "closed" : "attachment"));
             if (intent.getData() != null && canAttach(token)) {
-                if (ACTION_PHOTO_RESULT.equals(intent.getAction())) loadOverlayPhoto(intent.getData(), token);
-                else if (ACTION_DOCUMENT_RESULT.equals(intent.getAction())) loadOverlayDocument(intent.getData(), token);
+                if (ACTION_PHOTO_RESULT.equals(action)) loadOverlayPhoto(intent.getData(), token);
+                else if (ACTION_DOCUMENT_RESULT.equals(action)) loadOverlayDocument(intent.getData(), token);
             }
         }
         return START_STICKY;

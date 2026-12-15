@@ -98,6 +98,8 @@ public final class SmartAiCompanionInputFragment extends Fragment {
         );
 
         galleryLauncher = registerForActivityResult(new StudyPhotoContract(), uri -> {
+            android.util.Log.i("StudyPhotoFlow", "In-app AI picker returned: "
+                    + (uri == null ? "closed" : "photo"));
             if (uri != null && getActivity() != null) {
                 SmartAiCompanionController.deliverQuestionPhoto(requireActivity(), uri);
             }

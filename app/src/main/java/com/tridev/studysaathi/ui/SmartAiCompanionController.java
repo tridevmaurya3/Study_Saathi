@@ -3,7 +3,6 @@ package com.tridev.studysaathi.ui;
 import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
 import android.app.Activity;
-import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.net.Uri;
@@ -266,6 +265,7 @@ public final class SmartAiCompanionController {
         private final OverlayComposerView composer;
         private final CompanionVoiceNote voiceNote;
         private final StudyChatControls.Attachments attachments;
+        private final StudyChatControls.PhotoPreview photoPreview;
         private InlineDictation dictation;
         private String voiceDraft = "";
         @NonNull
@@ -369,9 +369,12 @@ public final class SmartAiCompanionController {
             LinearLayout composerHost = companion.findViewById(R.id.smartAiComposerHost);
             voiceNote = new CompanionVoiceNote(activity, composer, this::submitVoiceNote, this::showComposerError);
             attachments = new StudyChatControls.Attachments(composer.attach,
-                    this::choosePhotoSource, this::chooseDocument, () -> {
+                    () -> launchQuestionPhoto(true), () -> launchQuestionPhoto(false),
+                    this::chooseDocument, () -> {
                         if (!requestInProgress && profile != null) voiceNote.start();
                     }, this::clearComposerAttachment);
+            photoPreview = new StudyChatControls.PhotoPreview(activity, this::clearComposerAttachment);
+            composerHost.addView(photoPreview);
             composerHost.addView(attachments);
             composerHost.addView(composer);
             composerHost.addView(voiceNote.view());
@@ -1170,6 +1173,7 @@ public final class SmartAiCompanionController {
         }
 
         private void refreshComposer() {
+            photoPreview.show(pendingQuestionImage, requestInProgress || dictation != null);
             composer.render(dictation != null, questionInput.length() > 0 || pendingQuestionImage != null
                     || pendingDocument != null, requestInProgress);
         }
@@ -1287,28 +1291,18 @@ public final class SmartAiCompanionController {
             refreshComposer();
         }
 
-        private void choosePhotoSource() {
-            SmartAiCompanionInputFragment fragment =
-                    SmartAiCompanionInputFragment.find(activity);
-            if (fragment == null) {
-                return;
+        private void launchQuestionPhoto(boolean camera) {
+            SmartAiCompanionInputFragment fragment = SmartAiCompanionInputFragment.find(activity);
+            if (fragment == null || requestInProgress || dictation != null) return;
+            hideComposerKeyboard();
+            try {
+                android.util.Log.i("StudyPhotoFlow", "In-app AI picker: " + (camera ? "camera" : "gallery"));
+                if (camera) fragment.launchCamera();
+                else fragment.launchGallery();
+            } catch (RuntimeException error) {
+                android.util.Log.w("StudyPhotoFlow", "In-app AI input could not start", error);
+                showComposerError("फोटो चुनने का विकल्प अभी उपलब्ध नहीं है।");
             }
-            new AlertDialog.Builder(activity)
-                    .setTitle("सवाल की फोटो")
-                    .setItems(
-                            new String[]{
-                                    "Camera से फोटो लें",
-                                    "Gallery से चुनें"
-                            },
-                            (DialogInterface dialog, int which) -> {
-                                if (which == 0) {
-                                    fragment.launchCamera();
-                                } else {
-                                    fragment.launchGallery();
-                                }
-                            }
-                    )
-                    .show();
         }
 
         private void submitPhoto(@NonNull Uri imageUri) {
@@ -1322,16 +1316,7 @@ public final class SmartAiCompanionController {
                                 recycle(bitmap);
                                 return;
                             }
-                            hideStatus();
-                            recycle(pendingQuestionImage);
-                            pendingQuestionImage = bitmap;
-                            questionInput.requestFocus();
-                            questionInput.setHint(
-                                    "जैसे: सवाल नं. 3 का जवाब बताओ"
-                            );
-                            showTemporaryStatus(
-                                    R.string.smart_companion_photo_ready
-                            );
+                            attachCameraBitmap(bitmap);
                         }
 
                         @Override

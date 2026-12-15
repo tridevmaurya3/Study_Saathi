@@ -1,6 +1,7 @@
 package com.tridev.studysaathi.ui;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
@@ -56,9 +57,16 @@ public final class StudyChatControls {
         private final TextView anchor;
         private final Runnable clearAttachment;
         private final View remove;
+        private final TextView title;
+        private final View photoOption;
+        private final View cameraOption;
+        private final View galleryOption;
+        private final View cancelOption;
+        private final View documentOption;
+        private final View voiceOption;
         private java.util.function.Consumer<Boolean> visibilityListener;
 
-        public Attachments(TextView anchor, Runnable photo, Runnable document,
+        public Attachments(TextView anchor, Runnable camera, Runnable gallery, Runnable document,
                            Runnable voiceNote, Runnable clearAttachment) {
             super(anchor.getContext());
             this.anchor = anchor;
@@ -66,13 +74,19 @@ public final class StudyChatControls {
             setOrientation(VERTICAL);
             setPadding(dp(getContext(), 8), dp(getContext(), 7), dp(getContext(), 8), dp(getContext(), 5));
             setBackground(shape(getContext(), 0xfff7fbff, 0xffcbdcf1, 19));
-            TextView title = label(getContext(), "सवाल के साथ जोड़ें", 14);
+            title = label(getContext(), "सवाल के साथ जोड़ें", 14);
             title.setPadding(dp(getContext(), 7), 0, 0, 0);
             addView(title);
-            addOption("फोटो", "कैमरा या गैलरी से", R.drawable.ic_study_attachment_photo, 0xffe6effd, photo);
-            if (document != null) addOption("डॉक्यूमेंट", "फ़ाइल चुनें", R.drawable.ic_study_attachment_document, 0xffeee8f9, document);
-            if (voiceNote != null) addOption("वॉइस नोट", "रिकॉर्ड करके जोड़ें", R.drawable.ic_overlay_mic_outline, 0xffdff2e9, voiceNote);
-            remove = addOption("अटैचमेंट हटाएँ", "", 0, 0xffeef3fa, clearAttachment);
+            photoOption = addOption("फोटो", "कैमरा या गैलरी से",
+                    R.drawable.ic_study_attachment_photo, 0xffe6effd, this::showPhotoSources, false);
+            cameraOption = addOption("कैमरा से फोटो लें", "", 0, 0xffe6effd, camera, true);
+            galleryOption = addOption("गैलरी से चुनें", "", 0, 0xffe6effd, gallery, true);
+            cancelOption = addOption("कैंसल", "", 0, 0xffe6effd, this::close, false);
+            documentOption = addOption("डॉक्यूमेंट", "फ़ाइल चुनें",
+                    R.drawable.ic_study_attachment_document, 0xffeee8f9, document, true);
+            voiceOption = addOption("वॉइस नोट", "रिकॉर्ड करके जोड़ें",
+                    R.drawable.ic_overlay_mic_outline, 0xffdff2e9, voiceNote, true);
+            remove = addOption("अटैचमेंट हटाएँ", "", 0, 0xffeef3fa, clearAttachment, true);
             close();
         }
 
@@ -84,6 +98,13 @@ public final class StudyChatControls {
             if (getVisibility() == VISIBLE) {
                 close();
             } else {
+                title.setText("सवाल के साथ जोड़ें");
+                for (View option : new View[]{photoOption, documentOption, voiceOption}) {
+                    option.setVisibility(VISIBLE);
+                }
+                for (View option : new View[]{cameraOption, galleryOption, cancelOption}) {
+                    option.setVisibility(GONE);
+                }
                 remove.setVisibility(hasAttachment && clearAttachment != null ? VISIBLE : GONE);
                 setVisibility(VISIBLE);
                 if (visibilityListener != null) visibilityListener.accept(true);
@@ -99,7 +120,18 @@ public final class StudyChatControls {
             anchor.setContentDescription(getContext().getString(com.tridev.studysaathi.R.string.overlay_attach));
         }
 
-        private View addOption(String title, String subtitle, int iconRes, int tint, Runnable action) {
+        private void showPhotoSources() {
+            title.setText("सवाल की फोटो");
+            for (View option : new View[]{photoOption, documentOption, voiceOption, remove}) {
+                option.setVisibility(GONE);
+            }
+            for (View option : new View[]{cameraOption, galleryOption, cancelOption}) {
+                option.setVisibility(VISIBLE);
+            }
+        }
+
+        private View addOption(String title, String subtitle, int iconRes, int tint,
+                               Runnable action, boolean closeOnClick) {
             Context context = getContext();
             LinearLayout row = new LinearLayout(context);
             row.setGravity(Gravity.CENTER_VERTICAL);
@@ -126,10 +158,45 @@ public final class StudyChatControls {
             row.setContentDescription(subtitle.isEmpty() ? title : title + ", " + subtitle);
             row.setFocusable(true);
             row.setOnClickListener(view -> {
-                close();
-                if (action != null) action.run();
+                if (closeOnClick) close();
+                action.run();
             });
             return row;
+        }
+    }
+
+    public static final class PhotoPreview extends LinearLayout {
+        private final android.widget.ImageView thumbnail;
+        private final TextView remove;
+
+        public PhotoPreview(Context context, Runnable onRemove) {
+            super(context);
+            setGravity(Gravity.CENTER_VERTICAL);
+            int padding = dp(context, 6);
+            setPadding(padding, padding, padding, padding);
+            setBackground(shape(context, 0xfff1f6ff, 0xffcbdcf1, 12));
+
+            thumbnail = new android.widget.ImageView(context);
+            thumbnail.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            addView(thumbnail, new LayoutParams(dp(context, 44), dp(context, 44)));
+
+            TextView description = label(context, "सवाल की फोटो\nभेजने के लिए तैयार", 13);
+            LayoutParams descriptionParams = new LayoutParams(0, -2, 1);
+            descriptionParams.setMarginStart(dp(context, 8));
+            addView(description, descriptionParams);
+
+            remove = label(context, "×", 22);
+            remove.setGravity(Gravity.CENTER);
+            remove.setContentDescription("सवाल की फोटो हटाएँ");
+            addView(remove, new LayoutParams(dp(context, 44), dp(context, 44)));
+            remove.setOnClickListener(view -> onRemove.run());
+            setVisibility(GONE);
+        }
+
+        public void show(Bitmap bitmap, boolean busy) {
+            thumbnail.setImageBitmap(bitmap);
+            remove.setEnabled(!busy);
+            setVisibility(bitmap == null ? GONE : VISIBLE);
         }
     }
 
