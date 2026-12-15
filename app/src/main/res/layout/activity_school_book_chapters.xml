@@ -76,6 +76,20 @@
             android:paddingEnd="12dp">
 
             <TextView
+                android:id="@+id/chapterUpdatedTextView"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:accessibilityLiveRegion="polite"
+                android:background="#E4F3E7"
+                android:padding="12dp"
+                android:text="✓  Chapter updated"
+                android:textColor="#215E38"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
                 android:id="@+id/chapterSummaryTextView"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

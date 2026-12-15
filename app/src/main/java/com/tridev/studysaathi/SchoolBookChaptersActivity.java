@@ -1302,6 +1302,9 @@ public final class SchoolBookChaptersActivity
                 );
 
         if (chapterChanged) {
+            boolean updated = data != null && data.getBooleanExtra(
+                    ManualSchoolBookChapterActivity.EXTRA_CHAPTER_UPDATED, false);
+            binding.chapterUpdatedTextView.setVisibility(updated ? View.VISIBLE : View.GONE);
             loadChapters();
         }
     }

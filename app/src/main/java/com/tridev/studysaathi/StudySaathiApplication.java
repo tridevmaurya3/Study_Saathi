@@ -177,6 +177,12 @@ public final class StudySaathiApplication
             return;
         }
 
+        // The chapter form keeps its actions outside the scroll area.
+        final int bottomInsetTypes = WindowInsetsCompat.Type.systemBars()
+                | WindowInsetsCompat.Type.displayCutout()
+                | (activity instanceof ManualSchoolBookChapterActivity
+                        ? WindowInsetsCompat.Type.ime() : 0);
+
         final int originalLeft = contentRoot.getPaddingLeft();
         final int originalTop = contentRoot.getPaddingTop();
         final int originalRight = contentRoot.getPaddingRight();
@@ -192,7 +198,7 @@ public final class StudySaathiApplication
                             originalLeft + safeInsets.left,
                             originalTop + safeInsets.top,
                             originalRight + safeInsets.right,
-                            originalBottom + safeInsets.bottom);
+                            originalBottom + windowInsets.getInsets(bottomInsetTypes).bottom);
                     return windowInsets;
                 });
         ViewCompat.requestApplyInsets(contentRoot);

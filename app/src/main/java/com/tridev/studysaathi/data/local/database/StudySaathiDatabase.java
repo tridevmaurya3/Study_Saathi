@@ -46,7 +46,7 @@ import java.util.concurrent.Executors;
                 SchoolBookChapterContentEntity.class,
                 SchoolBookChapterPageEntity.class
         },
-        version = 11,
+        version = 12,
         exportSchema = false
 )
 public abstract class StudySaathiDatabase extends RoomDatabase {
@@ -258,7 +258,7 @@ public abstract class StudySaathiDatabase extends RoomDatabase {
             new Migration(9, 10) {
                 @Override
                 public void migrate(@NonNull SupportSQLiteDatabase database) {
-                    createFamilySyncMetadata(database);
+                    createFamilySyncMetadata(database, false);
                 }
             };
 
@@ -281,15 +281,22 @@ public abstract class StudySaathiDatabase extends RoomDatabase {
                 }
             };
 
+    public static final Migration MIGRATION_11_12 = new Migration(11, 12) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase database) {
+            createFamilySyncMetadata(database, true);
+        }
+    };
+
     private static final Callback FAMILY_SYNC_CALLBACK = new Callback() {
         @Override
         public void onOpen(@NonNull SupportSQLiteDatabase database) {
             super.onOpen(database);
-            createFamilySyncMetadata(database);
+            createFamilySyncMetadata(database, false);
         }
     };
 
-    private static void createFamilySyncMetadata(@NonNull SupportSQLiteDatabase database) {
+    private static void createFamilySyncMetadata(@NonNull SupportSQLiteDatabase database, boolean rebuildTriggers) {
                     database.execSQL("CREATE TABLE IF NOT EXISTS `family_sync_record_map` ("
                             + "`table_name` TEXT NOT NULL, `local_id` TEXT NOT NULL, "
                             + "`sync_id` TEXT NOT NULL, PRIMARY KEY(`table_name`,`local_id`))");
@@ -306,55 +313,68 @@ public abstract class StudySaathiDatabase extends RoomDatabase {
                     database.execSQL("INSERT OR IGNORE INTO `family_sync_runtime` "
                             + "(`singleton_id`,`suppress_triggers`) VALUES (1,0)");
 
-                    addFamilySyncTriggers(database, "student_profiles", "profile_id");
-                    addFamilySyncTriggers(database, "school_curriculum_profiles", "profile_id");
-                    addFamilySyncTriggers(database, "school_subjects", "subject_row_id");
-                    addFamilySyncTriggers(database, "school_books", "book_row_id");
-                    addFamilySyncTriggers(database, "school_book_chapters", "chapter_row_id");
-                    addFamilySyncTriggers(database, "school_book_chapter_contents", "content_row_id");
-                    addFamilySyncTriggers(database, "school_book_chapter_pages", "chapter_page_row_id");
-                    addFamilySyncTriggers(database, "lesson_progress", "progress_key");
-                    addFamilySyncTriggers(database, "quiz_attempts", "attempt_id");
-                    addFamilySyncTriggers(database, "doubt_history", "history_id");
+                    addFamilySyncTriggers(database, "student_profiles", "profile_id", rebuildTriggers);
+                    addFamilySyncTriggers(database, "school_curriculum_profiles", "profile_id", rebuildTriggers);
+                    addFamilySyncTriggers(database, "school_subjects", "subject_row_id", rebuildTriggers);
+                    addFamilySyncTriggers(database, "school_books", "book_row_id", rebuildTriggers);
+                    addFamilySyncTriggers(database, "school_book_chapters", "chapter_row_id", rebuildTriggers);
+                    addFamilySyncTriggers(database, "school_book_chapter_contents", "content_row_id", rebuildTriggers);
+                    addFamilySyncTriggers(database, "school_book_chapter_pages", "chapter_page_row_id", rebuildTriggers);
+                    addFamilySyncTriggers(database, "lesson_progress", "progress_key", rebuildTriggers);
+                    addFamilySyncTriggers(database, "quiz_attempts", "attempt_id", rebuildTriggers);
+                    addFamilySyncTriggers(database, "doubt_history", "history_id", rebuildTriggers);
     }
 
     private static void addFamilySyncTriggers(@NonNull SupportSQLiteDatabase database,
                                                @NonNull String table,
-                                               @NonNull String primaryKey) {
+                                               @NonNull String primaryKey,
+                                               boolean rebuildTriggers) {
         String prefix = "family_sync_" + table;
         String newId = "CAST(NEW.`" + primaryKey + "` AS TEXT)";
         String oldId = "CAST(OLD.`" + primaryKey + "` AS TEXT)";
         String enabled = "(SELECT `suppress_triggers` FROM `family_sync_runtime` "
                 + "WHERE `singleton_id`=1)=0";
+        if (rebuildTriggers) {
+            database.execSQL("DROP TRIGGER IF EXISTS `" + prefix + "_insert`");
+            database.execSQL("DROP TRIGGER IF EXISTS `" + prefix + "_update`");
+            database.execSQL("DROP TRIGGER IF EXISTS `" + prefix + "_delete`");
+        }
+
+        // SQLite uses the outer statement's conflict policy inside a trigger.
+        // Avoid conflicts in the first place so Room's UPDATE OR ABORT can succeed.
+        String ensureMapping = "INSERT INTO `family_sync_record_map` "
+                + "(`table_name`,`local_id`,`sync_id`) SELECT '" + table + "'," + newId
+                + ",lower(hex(randomblob(16))) WHERE NOT EXISTS ("
+                + "SELECT 1 FROM `family_sync_record_map` WHERE `table_name`='" + table
+                + "' AND `local_id`=" + newId + "); ";
+        String queueUpsert = queueFamilySyncOperation(table, newId, "UPSERT");
         database.execSQL("CREATE TRIGGER IF NOT EXISTS `" + prefix + "_insert` "
                 + "AFTER INSERT ON `" + table + "` WHEN " + enabled + " BEGIN "
-                + "INSERT OR IGNORE INTO `family_sync_record_map` "
-                + "(`table_name`,`local_id`,`sync_id`) VALUES ('" + table + "'," + newId
-                + ",lower(hex(randomblob(16)))); "
-                + "INSERT OR REPLACE INTO `family_sync_outbox` "
-                + "(`table_name`,`local_id`,`sync_id`,`operation`,`changed_at`) "
-                + "SELECT '" + table + "'," + newId + ",`sync_id`,'UPSERT',"
-                + "CAST(strftime('%s','now') AS INTEGER)*1000 FROM `family_sync_record_map` "
-                + "WHERE `table_name`='" + table + "' AND `local_id`=" + newId + "; END");
+                + ensureMapping + queueUpsert + "END");
         database.execSQL("CREATE TRIGGER IF NOT EXISTS `" + prefix + "_update` "
                 + "AFTER UPDATE ON `" + table + "` WHEN " + enabled + " BEGIN "
-                + "INSERT OR IGNORE INTO `family_sync_record_map` "
-                + "(`table_name`,`local_id`,`sync_id`) VALUES ('" + table + "'," + newId
-                + ",lower(hex(randomblob(16)))); "
-                + "INSERT OR REPLACE INTO `family_sync_outbox` "
-                + "(`table_name`,`local_id`,`sync_id`,`operation`,`changed_at`) "
-                + "SELECT '" + table + "'," + newId + ",`sync_id`,'UPSERT',"
-                + "CAST(strftime('%s','now') AS INTEGER)*1000 FROM `family_sync_record_map` "
-                + "WHERE `table_name`='" + table + "' AND `local_id`=" + newId + "; END");
+                + ensureMapping + queueUpsert + "END");
         database.execSQL("CREATE TRIGGER IF NOT EXISTS `" + prefix + "_delete` "
                 + "BEFORE DELETE ON `" + table + "` WHEN " + enabled + " BEGIN "
-                + "INSERT OR REPLACE INTO `family_sync_outbox` "
-                + "(`table_name`,`local_id`,`sync_id`,`operation`,`changed_at`) "
-                + "SELECT '" + table + "'," + oldId + ",`sync_id`,'DELETE',"
-                + "CAST(strftime('%s','now') AS INTEGER)*1000 FROM `family_sync_record_map` "
-                + "WHERE `table_name`='" + table + "' AND `local_id`=" + oldId + "; "
+                + queueFamilySyncOperation(table, oldId, "DELETE")
                 + "DELETE FROM `family_sync_record_map` WHERE `table_name`='" + table
                 + "' AND `local_id`=" + oldId + "; END");
+    }
+
+    private static String queueFamilySyncOperation(String table, String rowId, String operation) {
+        String mapping = "FROM `family_sync_record_map` WHERE `table_name`='" + table
+                + "' AND `local_id`=" + rowId;
+        String changedAt = "CAST(strftime('%s','now') AS INTEGER)*1000";
+        return "UPDATE `family_sync_outbox` SET `local_id`=" + rowId
+                + ",`operation`='" + operation + "',`changed_at`=" + changedAt
+                + " WHERE `table_name`='" + table + "' AND `sync_id`=(SELECT `sync_id` "
+                + mapping + "); "
+                + "INSERT INTO `family_sync_outbox` "
+                + "(`table_name`,`local_id`,`sync_id`,`operation`,`changed_at`) "
+                + "SELECT '" + table + "'," + rowId + ",`sync_id`,'" + operation + "',"
+                + changedAt + " " + mapping
+                + " AND `sync_id` NOT IN (SELECT `sync_id` FROM `family_sync_outbox` "
+                + "WHERE `table_name`='" + table + "'); ";
     }
 
     private static void createSchoolCurriculumProfilesTable(
@@ -891,7 +911,8 @@ public abstract class StudySaathiDatabase extends RoomDatabase {
                                             MIGRATION_7_8,
                                             MIGRATION_8_9,
                                             MIGRATION_9_10,
-                                            MIGRATION_10_11
+                                            MIGRATION_10_11,
+                                            MIGRATION_11_12
                                     )
                                     .addCallback(FAMILY_SYNC_CALLBACK)
                                     .build();

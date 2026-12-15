@@ -1,6 +1,7 @@
 package com.tridev.studysaathi;
 
 import android.content.Intent;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.ArrayAdapter;
@@ -39,6 +40,8 @@ public final class ManualSchoolBookChapterActivity
 
     public static final String EXTRA_CHAPTER_CHANGED =
             "extra_chapter_changed";
+
+    public static final String EXTRA_CHAPTER_UPDATED = "extra_chapter_updated";
 
     private static final long INVALID_ROW_ID =
             0L;
@@ -112,6 +115,7 @@ public final class ManualSchoolBookChapterActivity
         readIntentValues();
         configureChapterTypeSpinner();
         configureButtons();
+        keepLearningFieldVisible();
 
         if (!hasValidBook()) {
             showFatalError(
@@ -127,6 +131,30 @@ public final class ManualSchoolBookChapterActivity
         } else {
             configureAddMode();
         }
+    }
+
+    private void keepLearningFieldVisible() {
+        View.OnFocusChangeListener revealOnFocus = (field, focused) -> {
+            if (focused) field.post(() -> revealLearningField(field));
+        };
+        binding.learningObjectivesEditText.setOnFocusChangeListener(revealOnFocus);
+        binding.importantTopicsEditText.setOnFocusChangeListener(revealOnFocus);
+        binding.chapterFormScrollView.addOnLayoutChangeListener(
+                (view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                    if (bottom - top < oldBottom - oldTop) {
+                        View focused = getCurrentFocus();
+                        if (focused != null) view.post(() -> revealLearningField(focused));
+                    }
+                });
+    }
+
+    private void revealLearningField(View field) {
+        if (!field.hasFocus() || (field != binding.learningObjectivesEditText
+                && field != binding.importantTopicsEditText)) {
+            return;
+        }
+        field.requestRectangleOnScreen(new Rect(0, field.getScrollY(), field.getWidth(),
+                field.getScrollY() + field.getHeight()), true);
     }
 
     private void readIntentValues() {
@@ -635,12 +663,6 @@ public final class ManualSchoolBookChapterActivity
                                     false
                             );
 
-                            Toast.makeText(
-                                    ManualSchoolBookChapterActivity.this,
-                                    "Chapter updated.",
-                                    Toast.LENGTH_SHORT
-                            ).show();
-
                             finishWithSuccess(
                                     updatedChapter
                                             .getChapterRowId()
@@ -1046,6 +1068,8 @@ public final class ManualSchoolBookChapterActivity
                 EXTRA_CHAPTER_CHANGED,
                 true
         );
+
+        resultIntent.putExtra(EXTRA_CHAPTER_UPDATED, isEditMode());
 
         setResult(
                 RESULT_OK,
