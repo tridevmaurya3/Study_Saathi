@@ -41,6 +41,7 @@ public final class StudyPhotoEditorActivity extends AppCompatActivity {
     private static final int MAX_IMAGE_EDGE = 3200;
     private final ExecutorService images = Executors.newSingleThreadExecutor();
     private Uri source;
+    private Uri cameraOutput;
     private Bitmap original;
     private Bitmap display;
     private boolean camera;
@@ -56,6 +57,8 @@ public final class StudyPhotoEditorActivity extends AppCompatActivity {
 
     private final ActivityResultLauncher<String[]> gallery = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(), this::showImage);
+    private final ActivityResultLauncher<Uri> systemCamera = registerForActivityResult(
+            new ActivityResultContracts.TakePicture(), captured -> showImage(captured ? cameraOutput : null));
     private final ActivityResultLauncher<IntentSenderRequest> scanner = registerForActivityResult(
             new ActivityResultContracts.StartIntentSenderForResult(), result -> {
                 List<Uri> pages = result.getResultCode() == RESULT_OK
@@ -75,6 +78,8 @@ public final class StudyPhotoEditorActivity extends AppCompatActivity {
         if (state != null) {
             String savedSource = state.getString("source");
             source = savedSource == null ? null : Uri.parse(savedSource);
+            String savedCameraOutput = state.getString("cameraOutput");
+            cameraOutput = savedCameraOutput == null ? null : Uri.parse(savedCameraOutput);
             scannerRequested = state.getBoolean("scannerLaunched");
             angle = state.getFloat("angle");
             filter = state.getInt("filter");
@@ -97,6 +102,10 @@ public final class StudyPhotoEditorActivity extends AppCompatActivity {
 
     private boolean scannerRequested;
     private void launchScanner() {
+        if (SmartDocumentScanner.useSystemCamera()) {
+            launchSystemCamera();
+            return;
+        }
         SmartDocumentScanner.open(this, scanner, 1, () -> scannerRequested = true, () ->
                 new MaterialAlertDialogBuilder(this)
                         .setMessage(R.string.study_scan_unavailable)
@@ -112,15 +121,38 @@ public final class StudyPhotoEditorActivity extends AppCompatActivity {
                         .setOnCancelListener(dialog -> finish()).show());
     }
 
+    private void launchSystemCamera() {
+        try {
+            File directory = new File(getCacheDir(), "study_photo_editor");
+            if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("Missing image folder");
+            File output = File.createTempFile("capture_", ".jpg", directory);
+            cameraOutput = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", output);
+            systemCamera.launch(cameraOutput);
+            scannerRequested = true;
+        } catch (IOException | RuntimeException error) {
+            fail(getString(R.string.study_camera_unavailable));
+        }
+    }
+
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         if (source != null) state.putString("source", source.toString());
+        if (cameraOutput != null) state.putString("cameraOutput", cameraOutput.toString());
         state.putBoolean("scannerLaunched", scannerRequested);
         state.putBoolean(CAMERA, camera);
         state.putBoolean("perspective", perspective);
         state.putFloat("angle", angle);
         state.putInt("filter", filter);
         state.putFloatArray("crop", crop == null ? savedCrop : crop.selection());
+    }
+
+    @Override protected void onDestroy() {
+        if (isFinishing() && cameraOutput != null) {
+            Uri output = cameraOutput;
+            images.execute(() -> getContentResolver().delete(output, null, null));
+        }
+        images.shutdown();
+        super.onDestroy();
     }
 
     private void showImage(Uri uri) {
@@ -173,7 +205,14 @@ public final class StudyPhotoEditorActivity extends AppCompatActivity {
         addButton(tools, "Filters", this::chooseFilter);
         LinearLayout actions = row();
         addButton(actions, "Cancel", this::finish);
-        MaterialButton useButton = addButton(actions, "Use Photo", this::save);
+        String storage = getIntent().getStringExtra(STORAGE);
+        int useLabel = R.string.study_use_photo;
+        if (StudyPhotoContract.Storage.BOOK_COVER.name().equals(storage)) {
+            useLabel = R.string.study_use_cover_photo;
+        } else if (StudyPhotoContract.Storage.CONTENTS.name().equals(storage)) {
+            useLabel = R.string.study_use_contents_photo;
+        }
+        MaterialButton useButton = addButton(actions, getString(useLabel), this::save);
         useButton.setBackgroundTintList(ColorStateList.valueOf(0xff2454b9));
         useButton.setTextColor(0xffffffff);
     }
@@ -422,10 +461,5 @@ public final class StudyPhotoEditorActivity extends AppCompatActivity {
         if (isDestroyed() || isFinishing()) return;
         Toast.makeText(this, message, Toast.LENGTH_LONG).show();
         finish();
-    }
-
-    @Override protected void onDestroy() {
-        images.shutdown();
-        super.onDestroy();
     }
 }

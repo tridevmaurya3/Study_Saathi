@@ -3,6 +3,7 @@ package com.tridev.studysaathi.photo;
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.IntentSenderRequest;
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions;
@@ -13,6 +14,11 @@ import java.util.List;
 
 public final class SmartDocumentScanner {
     private SmartDocumentScanner() {}
+
+    public static boolean useSystemCamera() {
+        // Android 16 devices can get stuck in the Play services scanner review UI.
+        return Build.VERSION.SDK_INT >= 36;
+    }
 
     public static void open(Activity activity, ActivityResultLauncher<IntentSenderRequest> launcher,
                             int pageLimit, Runnable onLaunched, Runnable onUnavailable) {

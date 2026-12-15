@@ -47,4 +47,10 @@
     <string name="study_scan_limit">600 pages saved. Process the draft before starting another scan.</string>
     <string name="study_scan_view_original">View Original</string>
     <string name="study_scan_original_missing">The source photo is no longer available.</string>
+    <string name="study_scan_capture_page">Capture Page</string>
+    <string name="study_camera_unavailable">No camera app could open. Choose an image from the gallery.</string>
+    <string name="study_use_photo">Use Photo</string>
+    <string name="study_use_cover_photo">Use Cover</string>
+    <string name="study_use_contents_photo">Use Contents Photo</string>
+    <string name="study_contents_photo_ready">Photo ready. Tap Read Chapters from Image to continue.</string>
 </resources>

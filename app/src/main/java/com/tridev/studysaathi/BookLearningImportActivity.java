@@ -132,25 +132,40 @@ public final class BookLearningImportActivity
                 }
             });
 
+    private final ActivityResultLauncher<Boolean> cameraPageLauncher =
+            registerForActivityResult(new StudyPhotoContract(), page -> {
+                openingScanner = false;
+                if (!canUpdateScreen()) return;
+                if (page == null) {
+                    setSelectionControlsEnabled(!savingScan);
+                    return;
+                }
+                appendCapturedPages(java.util.Collections.singletonList(page));
+            });
+
     private final ActivityResultLauncher<IntentSenderRequest> documentScannerLauncher =
             registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(), result -> {
                 openingScanner = false;
                 if (!canUpdateScreen()) return;
-                setSelectionControlsEnabled(true);
+                setSelectionControlsEnabled(!savingScan);
                 if (result.getResultCode() != Activity.RESULT_OK) return;
                 List<Uri> pageUris = SmartDocumentScanner.pages(result.getData());
                 if (pageUris.isEmpty()) {
                     showMessage(getString(R.string.study_scan_empty));
                     return;
                 }
-                updateScanDraft(() -> {
-                    List<ScanDraftStore.PageSource> sources = new ArrayList<>();
-                    for (Uri page : pageUris) {
-                        sources.add(() -> getContentResolver().openInputStream(page));
-                    }
-                    return scanDraftStore.append(sources);
-                }, true);
+                appendCapturedPages(pageUris);
             });
+
+    private void appendCapturedPages(List<Uri> pageUris) {
+        updateScanDraft(() -> {
+            List<ScanDraftStore.PageSource> sources = new ArrayList<>();
+            for (Uri page : pageUris) {
+                sources.add(() -> getContentResolver().openInputStream(page));
+            }
+            return scanDraftStore.append(sources);
+        }, true);
+    }
 
     private void openDocumentScanner() {
         if (openingScanner || extractingPages || savingScan) return;
@@ -161,6 +176,10 @@ public final class BookLearningImportActivity
         }
         openingScanner = true;
         setSelectionControlsEnabled(false);
+        if (SmartDocumentScanner.useSystemCamera()) {
+            cameraPageLauncher.launch(StudyPhotoContract.CAMERA);
+            return;
+        }
         SmartDocumentScanner.open(this, documentScannerLauncher,
                 Math.min(ScanDraftStore.BATCH_SIZE, remaining), () -> {}, () -> {
                     openingScanner = false;
@@ -195,7 +214,7 @@ public final class BookLearningImportActivity
         if (selectDraft) useSavedScan();
         updateScanDraftControls();
         showDraftThumbnails(files);
-        setSelectionControlsEnabled(true);
+        setSelectionControlsEnabled(!openingScanner);
         if (error != null) showMessage(readableMessage(error, "Scan draft could not be saved."));
     }
 
@@ -219,8 +238,9 @@ public final class BookLearningImportActivity
 
     private void updateScanDraftControls() {
         int count = savedScanFiles.size();
-        binding.scanBookLearningSourceButton.setText(count == 0
-                ? R.string.study_smart_camera : R.string.study_scan_continue);
+        binding.scanBookLearningSourceButton.setText(SmartDocumentScanner.useSystemCamera()
+                ? R.string.study_scan_capture_page
+                : count == 0 ? R.string.study_smart_camera : R.string.study_scan_continue);
         binding.bookScanDraftStatus.setVisibility(count == 0 ? View.GONE : View.VISIBLE);
         if (count > 0) {
             binding.bookScanDraftStatus.setText(count == ScanDraftStore.MAX_PAGES
@@ -432,7 +452,14 @@ public final class BookLearningImportActivity
             binding.bookLearningSafetyCard.setVisibility(View.GONE);
             binding.bookLearningSourceStep.setVisibility(View.GONE);
         }
+        openingScanner = savedInstanceState != null && savedInstanceState.getBoolean("cameraPageOpen");
         updateScanDraft(scanDraftStore::pages, importRequest == null);
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean("cameraPageOpen", SmartDocumentScanner.useSystemCamera() && openingScanner);
     }
 
     @Override

@@ -302,6 +302,11 @@ public final class BookContentsScanActivity
         refreshImageState();
         refreshScanResultState();
         hideError();
+        binding.startContentsOcrButton.post(() -> {
+            android.graphics.Rect bounds = new android.graphics.Rect();
+            binding.startContentsOcrButton.getDrawingRect(bounds);
+            binding.startContentsOcrButton.requestRectangleOnScreen(bounds, true);
+        });
     }
 
     private void openCamera() {
@@ -364,7 +369,8 @@ public final class BookContentsScanActivity
 
         boolean hasImage =
                 imageUri != null;
-        binding.selectedContentsImageTextView.setVisibility(View.GONE);
+        binding.selectedContentsImageTextView.setVisibility(hasImage ? View.VISIBLE : View.GONE);
+        binding.selectedContentsImageTextView.setText(R.string.study_contents_photo_ready);
 
         binding.noContentsImageContainer
                 .setVisibility(

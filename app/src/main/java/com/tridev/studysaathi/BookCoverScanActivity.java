@@ -147,12 +147,11 @@ public final class BookCoverScanActivity extends AppCompatActivity {
 
     private void registerActivityResultLaunchers() {
         openBookCoverLauncher = registerForActivityResult(
-                new StudyPhotoContract(StudyPhotoContract.Storage.BOOK_COVER), this::handleSelectedGalleryImage);
-        takeBookCoverPictureLauncher = registerForActivityResult(new StudyPhotoContract(StudyPhotoContract.Storage.BOOK_COVER), uri -> {
-            if (uri == null) return;
-            handleSelectedGalleryImage(uri);
-            selectedScanSource = BookCoverScanResult.ScanSource.CAMERA;
-        });
+                new StudyPhotoContract(StudyPhotoContract.Storage.BOOK_COVER),
+                uri -> handleSelectedImage(uri, BookCoverScanResult.ScanSource.GALLERY));
+        takeBookCoverPictureLauncher = registerForActivityResult(
+                new StudyPhotoContract(StudyPhotoContract.Storage.BOOK_COVER),
+                uri -> handleSelectedImage(uri, BookCoverScanResult.ScanSource.CAMERA));
 
         bookSetupResultLauncher =
                 registerForActivityResult(
@@ -245,8 +244,9 @@ public final class BookCoverScanActivity extends AppCompatActivity {
         openBookCoverLauncher.launch(StudyPhotoContract.GALLERY);
     }
 
-    private void handleSelectedGalleryImage(
-            @Nullable Uri selectedUri
+    private void handleSelectedImage(
+            @Nullable Uri selectedUri,
+            BookCoverScanResult.ScanSource source
     ) {
         if (selectedUri == null) {
             return;
@@ -256,9 +256,15 @@ public final class BookCoverScanActivity extends AppCompatActivity {
         selectedBookCoverUri = selectedUri;
         selectedPrivateImagePath = new File(new File(getFilesDir(), "book_covers"),
                 selectedUri.getLastPathSegment()).getAbsolutePath();
-        selectedScanSource = BookCoverScanResult.ScanSource.GALLERY;
+        selectedScanSource = source;
         updateSelectedImageState();
-        showMessage("Book cover selected है। अब Scan करके Book खोजें।");
+        binding.buttonScanAndFindBook.post(() -> {
+            if (binding.buttonScanAndFindBook.isEnabled()) {
+                android.graphics.Rect bounds = new android.graphics.Rect();
+                binding.buttonScanAndFindBook.getDrawingRect(bounds);
+                binding.buttonScanAndFindBook.requestRectangleOnScreen(bounds, true);
+            }
+        });
     }
 
     private void removeSelectedBookCover() {
