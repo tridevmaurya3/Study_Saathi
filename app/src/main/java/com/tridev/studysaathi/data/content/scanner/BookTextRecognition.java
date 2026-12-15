@@ -24,6 +24,15 @@ final class BookTextRecognition implements AutoCloseable {
             new DevanagariTextRecognizerOptions.Builder().build());
 
     Result read(InputImage image, boolean contents) throws IOException, InterruptedException {
+        return read(image, contents, false);
+    }
+
+    Result readSanskritContents(InputImage image) throws IOException, InterruptedException {
+        return read(image, true, true);
+    }
+
+    private Result read(InputImage image, boolean contents, boolean sanskrit)
+            throws IOException, InterruptedException {
         Bitmap enlarged = contents ? ContentsImagePreparation.enlarge(image) : null;
         InputImage input = enlarged == null ? image : InputImage.fromBitmap(enlarged, image.getRotationDegrees());
         Task<Text> devTask = devanagari.process(input);
@@ -40,6 +49,9 @@ final class BookTextRecognition implements AutoCloseable {
             if (dev == null && lat == null) throw new IOException("Neither OCR engine could read this image.");
             List<OcrReadingOrder.Span> latinLines = spans(lat);
             List<OcrReadingOrder.Span> devanagariLines = spans(dev);
+            if (sanskrit) {
+                devanagariLines = refineSanskritTitles(input, enlarged != null, latinLines, devanagariLines);
+            }
             String combined = OcrReadingOrder.combine(latinLines, devanagariLines, contents);
             if (contents && input.getRotationDegrees() == 0
                     && BookContentsTextParser.hasCandidateWithoutPage(combined)) {
@@ -54,6 +66,29 @@ final class BookTextRecognition implements AutoCloseable {
         } finally {
             if (enlarged != null) enlarged.recycle();
         }
+    }
+
+    private List<OcrReadingOrder.Span> refineSanskritTitles(InputImage input, boolean smallPhoto,
+            List<OcrReadingOrder.Span> latinLines, List<OcrReadingOrder.Span> devanagariLines)
+            throws InterruptedException {
+        List<OcrReadingOrder.Span> contrastLatin = java.util.Collections.emptyList();
+        List<OcrReadingOrder.Span> contrastDevanagari = java.util.Collections.emptyList();
+        Bitmap source = input.getBitmapInternal();
+        Bitmap contrast = smallPhoto && source != null ? SanskritContentsImage.normalize(source) : null;
+        if (contrast != null) {
+            InputImage enhanced = InputImage.fromBitmap(contrast, input.getRotationDegrees());
+            Task<Text> nativePass = devanagari.process(enhanced);
+            Task<Text> glossPass = latin.process(enhanced);
+            try {
+                Tasks.await(Tasks.whenAllComplete(nativePass, glossPass));
+                if (nativePass.isSuccessful()) contrastDevanagari = spans(nativePass.getResult());
+                if (glossPass.isSuccessful()) contrastLatin = spans(glossPass.getResult());
+                contrast.recycle();
+            } catch (java.util.concurrent.ExecutionException ignored) {
+                // The original OCR passes still have usable data to review.
+            }
+        }
+        return SanskritContentsTitles.refine(devanagariLines, latinLines, contrastDevanagari, contrastLatin);
     }
 
     private List<OcrReadingOrder.Span> readPageNumberColumn(

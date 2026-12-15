@@ -9,6 +9,9 @@ import androidx.annotation.Nullable;
 import com.google.mlkit.vision.common.InputImage;
 import com.tridev.studysaathi.data.content.model.BookContentsScanResult;
 import com.tridev.studysaathi.data.content.parser.BookContentsTextParser;
+import com.tridev.studysaathi.data.local.database.StudySaathiDatabase;
+import com.tridev.studysaathi.data.local.entity.SchoolBookEntity;
+import com.tridev.studysaathi.data.local.entity.SchoolSubjectEntity;
 import java.io.IOException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -24,7 +27,8 @@ public final class BookContentsOcrScanner implements AutoCloseable {
             BookContentsScanResult result;
             try (BookTextRecognition recognition = new BookTextRecognition()) {
                 InputImage image = InputImage.fromFilePath(app, imageUri);
-                BookTextRecognition.Result text = recognition.read(image, true);
+                BookTextRecognition.Result text = isSanskritBook(app, bookRowId)
+                        ? recognition.readSanskritContents(image) : recognition.read(image, true);
                 result = BookContentsTextParser.parse(bookRowId, sourceImagePath, text.combined);
             } catch (IOException | RuntimeException error) {
                 result = BookContentsScanResult.failure(bookRowId, sourceImagePath,
@@ -36,6 +40,17 @@ public final class BookContentsOcrScanner implements AutoCloseable {
             BookContentsScanResult delivered = result;
             main.post(() -> callback.onScanCompleted(delivered));
         });
+    }
+
+    private static boolean isSanskritBook(Context context, long bookRowId) {
+        StudySaathiDatabase database = StudySaathiDatabase.getInstance(context);
+        SchoolBookEntity book = database.schoolBookDao().getBookByRowId(bookRowId);
+        if (book == null) return false;
+        SchoolSubjectEntity subject = database.schoolSubjectDao().getSubjectByRowId(book.getSubjectRowId());
+        return subject != null && (SanskritContentsTitles.isSanskrit(subject.getSubjectNameEnglish())
+                || SanskritContentsTitles.isSanskrit(subject.getSubjectNameHindi())
+                || SanskritContentsTitles.isSanskrit(subject.getSubjectCode())
+                || SanskritContentsTitles.isSanskrit(subject.getSubjectId()));
     }
 
     @Override public void close() {
