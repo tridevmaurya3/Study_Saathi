@@ -214,8 +214,8 @@ public final class StudySaathiApplication
 
     @Override
     public void onActivityResumed(@NonNull Activity activity) {
-        SmartAiCompanionController.attach(activity);
         if (activity instanceof androidx.appcompat.app.AppCompatActivity) {
+            SmartAiCompanionController.attach(activity);
             com.tridev.studysaathi.ui.StudyPageChrome.apply(
                     (androidx.appcompat.app.AppCompatActivity) activity);
         }
