@@ -16,7 +16,7 @@ public final class BookAnswerGroundingValidator {
     private static final Pattern APPROVED_PAGE = Pattern.compile(
             "\\[\\[VERIFIED_BOOK_PAGE\\s+page=(\\d+)(?:\\s|\\])");
     private static final Pattern ANSWER_CITATION = Pattern.compile(
-            "(?:📖\\s*)?(?:पुस्तक\\s*पृष्ठ|book\\s*page|page)\\s*(?:number\\s*)?[:#-]?\\s*(\\d+)",
+            "(?:📖\\s*)?(?:(?:पुस्तक\\s*)?पृष्ठ|पेज|book\\s*page|page)\\s*(?:number\\s*)?[:#-]?\\s*(\\p{Nd}+)",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     private BookAnswerGroundingValidator() { }
