@@ -17,6 +17,7 @@ import com.tridev.studysaathi.data.content.model.BookContentsScanResult;
 import com.tridev.studysaathi.data.content.model.BookContentsScanResult.ChapterCandidate;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
@@ -58,10 +59,11 @@ final class GeminiContentsRecognition {
         if (!transform.isIdentity()) {
             bitmap = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), transform, true);
         }
-        Schema row = Schema.obj(Map.of(
-                "number", Schema.str("Printed chapter number", true),
-                "title", Schema.str("Exact printed title and gloss"),
-                "page", Schema.numInt("Printed start page", true)));
+        Map<String, Schema> fields = new LinkedHashMap<>();
+        fields.put("number", Schema.str("Printed chapter number", true));
+        fields.put("title", Schema.str("Exact printed title and gloss"));
+        fields.put("page", Schema.numInt("Printed start page", true));
+        Schema row = Schema.obj(fields);
         GenerationConfig config = GenerationConfig.builder()
                 .setResponseMimeType("application/json")
                 .setResponseSchema(Schema.array(row))
