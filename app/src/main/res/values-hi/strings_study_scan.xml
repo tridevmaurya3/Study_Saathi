@@ -47,8 +47,6 @@
     <string name="study_scan_limit">600 पेज सेव हैं। अगला स्कैन शुरू करने से पहले इस ड्राफ़्ट को पढ़ें।</string>
     <string name="study_scan_view_original">मूल फ़ोटो देखें</string>
     <string name="study_scan_original_missing">मूल फ़ोटो अब उपलब्ध नहीं है।</string>
-    <string name="study_scan_capture_page">पेज की फ़ोटो लें</string>
-    <string name="study_camera_unavailable">कैमरा ऐप नहीं खुल सका। गैलरी से फ़ोटो चुनें।</string>
     <string name="study_use_photo">फ़ोटो इस्तेमाल करें</string>
     <string name="study_use_cover_photo">कवर चुनें</string>
     <string name="study_use_contents_photo">विषय-सूची चुनें</string>
