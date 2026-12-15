@@ -1,5 +1,7 @@
 package com.tridev.studysaathi.data.content.scanner;
 
+import android.graphics.Bitmap;
+import android.graphics.Point;
 import android.graphics.Rect;
 import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.Tasks;
@@ -9,18 +11,23 @@ import com.google.mlkit.vision.text.TextRecognition;
 import com.google.mlkit.vision.text.TextRecognizer;
 import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
+import com.tridev.studysaathi.data.content.parser.BookContentsTextParser;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 final class BookTextRecognition implements AutoCloseable {
+    private static final Pattern PAGE_DIGITS = Pattern.compile("\\p{Nd}{1,4}");
     private final TextRecognizer latin = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
     private final TextRecognizer devanagari = TextRecognition.getClient(
             new DevanagariTextRecognizerOptions.Builder().build());
 
     Result read(InputImage image, boolean contents) throws IOException, InterruptedException {
-        Task<Text> devTask = devanagari.process(image);
-        Task<Text> latinTask = latin.process(image);
+        Bitmap enlarged = contents ? ContentsImagePreparation.enlarge(image) : null;
+        InputImage input = enlarged == null ? image : InputImage.fromBitmap(enlarged, image.getRotationDegrees());
+        Task<Text> devTask = devanagari.process(input);
+        Task<Text> latinTask = latin.process(input);
         try {
             // Wait for both engines so an error in one script cannot discard the other result.
             Tasks.await(Tasks.whenAllComplete(devTask, latinTask));
@@ -29,9 +36,80 @@ final class BookTextRecognition implements AutoCloseable {
         }
         Text dev = devTask.isSuccessful() ? devTask.getResult() : null;
         Text lat = latinTask.isSuccessful() ? latinTask.getResult() : null;
-        if (dev == null && lat == null) throw new IOException("Neither OCR engine could read this image.");
-        String combined = OcrReadingOrder.combine(spans(lat), spans(dev), contents);
-        return new Result(lat == null ? "" : lat.getText(), dev == null ? "" : dev.getText(), combined);
+        try {
+            if (dev == null && lat == null) throw new IOException("Neither OCR engine could read this image.");
+            List<OcrReadingOrder.Span> latinLines = spans(lat);
+            List<OcrReadingOrder.Span> devanagariLines = spans(dev);
+            String combined = OcrReadingOrder.combine(latinLines, devanagariLines, contents);
+            if (contents && input.getRotationDegrees() == 0
+                    && BookContentsTextParser.hasCandidateWithoutPage(combined)) {
+                List<OcrReadingOrder.Span> recovered = readPageNumberColumn(
+                        input.getBitmapInternal(), latinLines, devanagariLines);
+                if (!recovered.isEmpty()) {
+                    latinLines.addAll(recovered);
+                    combined = OcrReadingOrder.combine(latinLines, devanagariLines, true);
+                }
+            }
+            return new Result(lat == null ? "" : lat.getText(), dev == null ? "" : dev.getText(), combined);
+        } finally {
+            if (enlarged != null) enlarged.recycle();
+        }
+    }
+
+    private List<OcrReadingOrder.Span> readPageNumberColumn(
+            Bitmap bitmap, List<OcrReadingOrder.Span> latinLines, List<OcrReadingOrder.Span> devanagariLines)
+            throws InterruptedException {
+        List<OcrReadingOrder.Span> recovered = new ArrayList<>();
+        if (bitmap == null) return recovered;
+        List<OcrReadingOrder.Span> digits = new ArrayList<>();
+        for (List<OcrReadingOrder.Span> lines : java.util.Arrays.asList(latinLines, devanagariLines)) {
+            for (OcrReadingOrder.Span line : lines) {
+                if (line.left >= bitmap.getWidth() * .65 && PAGE_DIGITS.matcher(line.text).matches()) {
+                    digits.add(line);
+                }
+            }
+        }
+        if (digits.size() < 2) return recovered;
+        digits.sort(java.util.Comparator.comparingInt(line -> line.right));
+        int column = digits.get(digits.size() / 2).right;
+        int margin = Math.max(20, Math.round(bitmap.getWidth() * .07f));
+        long aligned = digits.stream().filter(line -> Math.abs(column - line.right) <= margin).count();
+        if (aligned < 2) return recovered;
+        int left = Math.max(0, column - 2 * margin);
+        int right = Math.min(bitmap.getWidth(), column + margin);
+        Bitmap strip = Bitmap.createBitmap(bitmap, left, 0, right - left, bitmap.getHeight());
+        Bitmap magnified = strip;
+        float scale = Math.min(1.7f, 2800f / strip.getHeight());
+        if (scale > 1f) {
+            magnified = Bitmap.createScaledBitmap(strip, Math.round(strip.getWidth() * scale),
+                    Math.round(strip.getHeight() * scale), true);
+        }
+        boolean finished = false;
+        try {
+            Text result = Tasks.await(latin.process(InputImage.fromBitmap(magnified, 0)));
+            finished = true;
+            float ratioX = (float) strip.getWidth() / magnified.getWidth();
+            float ratioY = (float) strip.getHeight() / magnified.getHeight();
+            for (OcrReadingOrder.Span line : spans(result)) {
+                int restoredRight = left + Math.round(line.right * ratioX);
+                if (!PAGE_DIGITS.matcher(line.text).matches() || Math.abs(restoredRight - column) > margin) {
+                    continue;
+                }
+                OcrReadingOrder.Span restored = new OcrReadingOrder.Span(line.text,
+                        left + Math.round(line.left * ratioX), Math.round(line.top * ratioY),
+                        restoredRight, Math.round(line.bottom * ratioY), line.slope);
+                boolean alreadyRead = digits.stream().anyMatch(existing ->
+                        Math.abs(existing.centerY() - restored.centerY())
+                                <= Math.max(existing.height(), restored.height()) * .65);
+                if (!alreadyRead) recovered.add(restored);
+            }
+        } catch (java.util.concurrent.ExecutionException | RuntimeException ignored) {
+            finished = true;
+        } finally {
+            if (finished && magnified != strip) magnified.recycle();
+            if ((finished || magnified != strip) && strip != bitmap) strip.recycle();
+        }
+        return recovered;
     }
 
     private static List<OcrReadingOrder.Span> spans(Text text) {
@@ -42,7 +120,11 @@ final class BookTextRecognition implements AutoCloseable {
                 Rect rect = line.getBoundingBox();
                 String value = line.getText().trim();
                 if (rect != null && rect.width() > 0 && rect.height() > 0 && !value.isEmpty()) {
-                    result.add(new OcrReadingOrder.Span(value, rect.left, rect.top, rect.right, rect.bottom));
+                    Point[] corners = line.getCornerPoints();
+                    double slope = corners == null || corners.length < 2
+                            || corners[1].x <= corners[0].x ? 0
+                            : (double) (corners[1].y - corners[0].y) / (corners[1].x - corners[0].x);
+                    result.add(new OcrReadingOrder.Span(value, rect.left, rect.top, rect.right, rect.bottom, slope));
                 }
             }
         }

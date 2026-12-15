@@ -61,6 +61,10 @@ public final class BookContentsTextParser {
                             | Pattern.UNICODE_CASE
             );
 
+    private static final Pattern STANDALONE_CHAPTER_LABEL = Pattern.compile(
+            "^(?:chapter|unit|lesson|अध्याय|इकाई|पाठः?)\\s*\\p{Nd}+(?:\\.\\p{Nd}+)*[.:।]?\\s*$",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
     /*
      * Keyword मौजूद हो लेकिन chapter number न हो।
      *
@@ -122,6 +126,17 @@ public final class BookContentsTextParser {
             );
         }
 
+        return BookContentsScanResult.success(
+                bookRowId, sourceImagePath, normalizedText, parseCandidates(normalizedText));
+    }
+
+    public static boolean hasCandidateWithoutPage(@NonNull String detectedText) {
+        return parseCandidates(normalizeMultilineText(detectedText)).stream()
+                .anyMatch(candidate -> candidate.getStartPageNumber() == 0);
+    }
+
+    @NonNull
+    private static List<BookContentsScanResult.ChapterCandidate> parseCandidates(@NonNull String normalizedText) {
         String[] detectedLines =
                 normalizedText.split(
                         "\\n"
@@ -133,6 +148,7 @@ public final class BookContentsTextParser {
         Set<String> uniqueCandidateKeys =
                 new HashSet<>();
 
+        String pendingChapterLabel = null;
         for (int lineIndex = 0;
              lineIndex < detectedLines.length;
              lineIndex++) {
@@ -142,10 +158,22 @@ public final class BookContentsTextParser {
                             detectedLines[lineIndex]
                     );
 
-            if (shouldIgnoreLine(
-                    originalLine
-            )) {
+            if (shouldIgnoreLine(originalLine)) {
+                if (!originalLine.isEmpty()) pendingChapterLabel = null;
                 continue;
+            }
+
+            if (STANDALONE_CHAPTER_LABEL.matcher(originalLine).matches()) {
+                pendingChapterLabel = originalLine;
+                continue;
+            }
+
+            if (pendingChapterLabel != null) {
+                PageExtraction next = extractTrailingPageNumber(originalLine);
+                if (!NUMBERED_CHAPTER_PATTERN.matcher(next.textWithoutPage).matches()) {
+                    originalLine = pendingChapterLabel + " " + originalLine;
+                }
+                pendingChapterLabel = null;
             }
 
             ParsedLine parsedLine =
@@ -185,12 +213,7 @@ public final class BookContentsTextParser {
             );
         }
 
-        return BookContentsScanResult.success(
-                bookRowId,
-                sourceImagePath,
-                normalizedText,
-                candidates
-        );
+        return candidates;
     }
 
     @Nullable
