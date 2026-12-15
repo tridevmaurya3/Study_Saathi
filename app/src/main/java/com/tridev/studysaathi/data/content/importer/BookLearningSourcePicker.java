@@ -89,12 +89,26 @@ public final class BookLearningSourcePicker {
                 sourceUri
         );
 
-        SourceMetadata metadata =
-                readSourceMetadata(
-                        resolver,
-                        sourceUri
-                );
+        return createRequest(resolver, schoolBookRowId, sourceUri);
+    }
 
+    public static boolean isPdf(Context context, Uri uri) throws IOException {
+        return MIME_TYPE_PDF.equals(readSourceMetadata(context.getContentResolver(), uri).mimeType);
+    }
+
+    @NonNull
+    public static BookLearningImportRequest createEditedImageRequest(Context context, long bookRowId, Uri imageUri)
+            throws IOException {
+        if (!"content".equals(imageUri.getScheme())
+                || !(context.getPackageName() + ".fileprovider").equals(imageUri.getAuthority())) {
+            throw new IOException("The edited image is unavailable.");
+        }
+        return createRequest(context.getContentResolver(), bookRowId, imageUri);
+    }
+
+    private static BookLearningImportRequest createRequest(ContentResolver resolver, long schoolBookRowId,
+                                                            Uri sourceUri) throws IOException {
+        SourceMetadata metadata = readSourceMetadata(resolver, sourceUri);
         return BookLearningImportRequest.create(
                 schoolBookRowId,
                 sourceUri.toString(),

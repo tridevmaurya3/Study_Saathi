@@ -3,11 +3,17 @@ package com.tridev.studysaathi;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.view.Gravity;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.net.Uri;
 import androidx.activity.result.IntentSenderRequest;
-import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions;
-import com.google.mlkit.vision.documentscanner.GmsDocumentScanning;
-import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult;
+import com.tridev.studysaathi.data.content.storage.ScanDraftStore;
+import com.tridev.studysaathi.photo.SmartDocumentScanner;
+import com.tridev.studysaathi.photo.StudyPhotoContract;
 import android.os.Bundle;
 import android.view.View;
 
@@ -42,7 +48,10 @@ import com.tridev.studysaathi.data.repository
 import com.tridev.studysaathi.databinding
         .ActivityBookLearningImportBinding;
 
+import java.io.File;
 import java.io.IOException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
@@ -107,7 +116,21 @@ public final class BookLearningImportActivity
 
     private boolean extractingPages;
     private boolean openingScanner;
+    private boolean savingScan;
+    private long targetChapterId;
+    private String targetChapterTitle;
+    private ScanDraftStore scanDraftStore;
+    private static final ExecutorService SCAN_STORAGE = Executors.newSingleThreadExecutor();
+    private List<File> savedScanFiles = java.util.Collections.emptyList();
     private final ArrayList<Uri> scannedPages = new ArrayList<>();
+
+    private final ActivityResultLauncher<Intent> imageEditor =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                Intent data = result.getData();
+                if (result.getResultCode() == Activity.RESULT_OK && data != null && data.getData() != null) {
+                    handleSelectedSource(data.getData(), true);
+                }
+            });
 
     private final ActivityResultLauncher<IntentSenderRequest> documentScannerLauncher =
             registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(), result -> {
@@ -115,54 +138,149 @@ public final class BookLearningImportActivity
                 if (!canUpdateScreen()) return;
                 setSelectionControlsEnabled(true);
                 if (result.getResultCode() != Activity.RESULT_OK) return;
-                GmsDocumentScanningResult scan = result.getData() == null ? null
-                        : GmsDocumentScanningResult.fromActivityResultIntent(result.getData());
-                if (scan == null || scan.getPages() == null || scan.getPages().isEmpty()) {
+                List<Uri> pageUris = SmartDocumentScanner.pages(result.getData());
+                if (pageUris.isEmpty()) {
                     showMessage(getString(R.string.study_scan_empty));
                     return;
                 }
-                ArrayList<Uri> pageUris = new ArrayList<>();
-                for (GmsDocumentScanningResult.Page page : scan.getPages()) {
-                    pageUris.add(page.getImageUri());
-                }
-                resetImportPreview();
-                scannedPages.clear();
-                scannedPages.addAll(pageUris);
-                importRequest = BookLearningImportRequest.create(
-                        bookRowId, scannedPages.get(0).toString(),
-                        getString(R.string.study_scan_document) + ".jpg", "image/jpeg", 0L);
-                showSelectedSource(importRequest);
-                binding.selectedBookLearningSourceDetailsTextView.setText(
-                        getString(R.string.study_scan_page_count, scannedPages.size()));
-                prepareChapterDetection();
+                updateScanDraft(() -> {
+                    List<ScanDraftStore.PageSource> sources = new ArrayList<>();
+                    for (Uri page : pageUris) {
+                        sources.add(() -> getContentResolver().openInputStream(page));
+                    }
+                    return scanDraftStore.append(sources);
+                }, true);
             });
 
     private void openDocumentScanner() {
-        if (openingScanner || extractingPages) return;
+        if (openingScanner || extractingPages || savingScan) return;
+        int remaining = ScanDraftStore.MAX_PAGES - savedScanFiles.size();
+        if (remaining <= 0) {
+            showMessage(getString(R.string.study_scan_limit));
+            return;
+        }
         openingScanner = true;
         setSelectionControlsEnabled(false);
-        GmsDocumentScannerOptions options = new GmsDocumentScannerOptions.Builder()
-                .setGalleryImportAllowed(true)
-                .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
-                .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
-                .build();
-        GmsDocumentScanning.getClient(options).getStartScanIntent(this)
-                .addOnSuccessListener(sender -> {
-                    if (!canUpdateScreen()) return;
-                    try {
-                        documentScannerLauncher.launch(new IntentSenderRequest.Builder(sender).build());
-                    } catch (RuntimeException error) {
-                        openingScanner = false;
-                        setSelectionControlsEnabled(true);
-                        showMessage(getString(R.string.study_scan_unavailable));
-                    }
-                })
-                .addOnFailureListener(error -> {
+        SmartDocumentScanner.open(this, documentScannerLauncher,
+                Math.min(ScanDraftStore.BATCH_SIZE, remaining), () -> {}, () -> {
                     openingScanner = false;
                     if (!canUpdateScreen()) return;
                     setSelectionControlsEnabled(true);
                     showMessage(getString(R.string.study_scan_unavailable));
                 });
+    }
+
+    private interface ScanDraftOperation {
+        List<File> run() throws IOException;
+    }
+
+    private void updateScanDraft(ScanDraftOperation operation, boolean selectDraft) {
+        savingScan = true;
+        setSelectionControlsEnabled(false);
+        SCAN_STORAGE.execute(() -> {
+            try {
+                List<File> files = operation.run();
+                runOnUiThread(() -> finishScanDraftUpdate(files, selectDraft, null));
+            } catch (IOException | RuntimeException error) {
+                List<File> files = scanDraftStore.pages();
+                runOnUiThread(() -> finishScanDraftUpdate(files, selectDraft, error));
+            }
+        });
+    }
+
+    private void finishScanDraftUpdate(List<File> files, boolean selectDraft, Exception error) {
+        if (!canUpdateScreen()) return;
+        savingScan = false;
+        savedScanFiles = files;
+        if (selectDraft) useSavedScan();
+        updateScanDraftControls();
+        showDraftThumbnails(files);
+        setSelectionControlsEnabled(true);
+        if (error != null) showMessage(readableMessage(error, "Scan draft could not be saved."));
+    }
+
+    private void useSavedScan() {
+        resetImportPreview();
+        scannedPages.clear();
+        for (File page : savedScanFiles) scannedPages.add(Uri.fromFile(page));
+        if (scannedPages.isEmpty()) {
+            importRequest = null;
+            showEmptySelection();
+            return;
+        }
+        importRequest = BookLearningImportRequest.create(bookRowId, scannedPages.get(0).toString(),
+                getString(R.string.study_scan_document) + ".jpg", "image/jpeg", 0L);
+        showSelectedSource(importRequest);
+        binding.selectedBookLearningSourceDetailsTextView.setText(
+                getString(R.string.study_scan_page_count, scannedPages.size()));
+        binding.startBookLearningImportButton.setText(targetChapterId > 0 ? getString(R.string.study_scan_read_review)
+                        : getString(R.string.study_scan_process, scannedPages.size()));
+    }
+
+    private void updateScanDraftControls() {
+        int count = savedScanFiles.size();
+        binding.scanBookLearningSourceButton.setText(count == 0
+                ? R.string.study_smart_camera : R.string.study_scan_continue);
+        binding.bookScanDraftStatus.setVisibility(count == 0 ? View.GONE : View.VISIBLE);
+        if (count > 0) {
+            binding.bookScanDraftStatus.setText(count == ScanDraftStore.MAX_PAGES
+                    ? getString(R.string.study_scan_limit)
+                    : getString(R.string.study_scan_resume, count, count + 1));
+        }
+        binding.discardBookScanDraft.setVisibility(count == 0 ? View.GONE : View.VISIBLE);
+        binding.useBookScanDraft.setVisibility(count > 0 && scannedPages.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    private void showDraftThumbnails(List<File> files) {
+        LinearLayout thumbnails = binding.bookScanDraftThumbnails;
+        thumbnails.removeAllViews();
+        thumbnails.setVisibility(files.isEmpty() ? View.GONE : View.VISIBLE);
+        if (files.isEmpty()) return;
+
+        List<ImageView> images = new ArrayList<>();
+        int start = Math.max(0, files.size() - 4);
+        int height = Math.round(getResources().getDisplayMetrics().density * 62);
+        for (int i = start; i < files.size(); i++) {
+            LinearLayout tile = new LinearLayout(this);
+            tile.setOrientation(LinearLayout.VERTICAL);
+            tile.setGravity(Gravity.CENTER);
+            ImageView page = new ImageView(this);
+            page.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            tile.addView(page, new LinearLayout.LayoutParams(-1, height));
+            TextView label = new TextView(this);
+            label.setText(String.valueOf(i + 1));
+            label.setGravity(Gravity.CENTER);
+            tile.addView(label, new LinearLayout.LayoutParams(-1, -2));
+            thumbnails.addView(tile, new LinearLayout.LayoutParams(0, -2, 1f));
+            images.add(page);
+        }
+        SCAN_STORAGE.execute(() -> {
+            List<Bitmap> bitmaps = new ArrayList<>();
+            for (int i = start; i < files.size(); i++) {
+                BitmapFactory.Options options = new BitmapFactory.Options();
+                options.inJustDecodeBounds = true;
+                BitmapFactory.decodeFile(files.get(i).getPath(), options);
+                options.inSampleSize = 1;
+                while (Math.max(options.outWidth, options.outHeight) / options.inSampleSize > height * 2) {
+                    options.inSampleSize *= 2;
+                }
+                options.inJustDecodeBounds = false;
+                bitmaps.add(BitmapFactory.decodeFile(files.get(i).getPath(), options));
+            }
+            runOnUiThread(() -> {
+                if (!canUpdateScreen() || savedScanFiles != files) return;
+                for (int i = 0; i < images.size(); i++) images.get(i).setImageBitmap(bitmaps.get(i));
+            });
+        });
+    }
+
+    private void discardScanDraft() {
+        List<File> snapshot = savedScanFiles;
+        new MaterialAlertDialogBuilder(this).setMessage(R.string.study_scan_discard_prompt)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.study_scan_discard, (dialog, which) ->
+                        updateScanDraft(() -> scanDraftStore.clearIfUnchanged(snapshot), !scannedPages.isEmpty()))
+                .show();
     }
 
     private boolean draftsReadyForReview;
@@ -195,9 +313,15 @@ public final class BookLearningImportActivity
                             return;
                         }
 
-                        handleSelectedSource(
-                                sourceUri
-                        );
+                        try {
+                            if (BookLearningSourcePicker.isPdf(this, sourceUri)) {
+                                handleSelectedSource(sourceUri, false);
+                            } else {
+                                imageEditor.launch(StudyPhotoContract.edit(this, sourceUri));
+                            }
+                        } catch (IOException | RuntimeException error) {
+                            showMessage(readableMessage(error, "The selected file could not be opened."));
+                        }
                     }
             );
 
@@ -239,6 +363,13 @@ public final class BookLearningImportActivity
         return intent;
     }
 
+    public static Intent createChapterIntent(Context context, long bookRowId,
+                                             SchoolBookChapterEntity chapter) {
+        return createIntent(context, bookRowId, chapter.getDisplayTitle())
+                .putExtra("target_chapter_id", chapter.getChapterRowId())
+                .putExtra("target_chapter_title", chapter.getDisplayTitle());
+    }
+
     @Override
     protected void onCreate(
             @Nullable Bundle savedInstanceState
@@ -260,9 +391,7 @@ public final class BookLearningImportActivity
                 );
 
         pageOcrScanner =
-                new BookPageOcrScanner(
-                        this
-                );
+                new BookPageOcrScanner();
 
         extractedContentSaveCoordinator =
                 new BookExtractedContentSaveCoordinator(
@@ -289,10 +418,21 @@ public final class BookLearningImportActivity
             return;
         }
 
+        targetChapterId = Math.max(0L, getIntent().getLongExtra("target_chapter_id", 0L));
+        targetChapterTitle = safeText(getIntent().getStringExtra("target_chapter_title"));
+        scanDraftStore = new ScanDraftStore(getNoBackupFilesDir(), bookRowId, targetChapterId);
         setupToolbar();
         setupClickListeners();
         showEmptySelection();
         showBookTitle();
+        if (targetChapterId > 0) {
+            binding.bookLearningImportToolbar.setTitle(R.string.study_scan_chapter);
+            binding.bookLearningImportTitleTextView.setText(targetChapterTitle);
+            binding.bookLearningImportSubtitleTextView.setText(R.string.study_scan_chapter_subtitle);
+            binding.bookLearningSafetyCard.setVisibility(View.GONE);
+            binding.bookLearningSourceStep.setVisibility(View.GONE);
+        }
+        updateScanDraft(scanDraftStore::pages, importRequest == null);
     }
 
     @Override
@@ -336,6 +476,11 @@ public final class BookLearningImportActivity
 
     private void setupClickListeners() {
         binding.scanBookLearningSourceButton.setOnClickListener(view -> openDocumentScanner());
+        binding.discardBookScanDraft.setOnClickListener(view -> discardScanDraft());
+        binding.useBookScanDraft.setOnClickListener(view -> {
+            useSavedScan();
+            updateScanDraftControls();
+        });
         binding.assignBookScanToChapter.setOnClickListener(view -> assignCurrentScanToChapter());
         binding.chooseBookLearningSourceButton
                 .setOnClickListener(
@@ -389,19 +534,16 @@ public final class BookLearningImportActivity
         extractedChapterContents.clear();
     }
 
-    private void handleSelectedSource(@NonNull Uri sourceUri) {
+    private void handleSelectedSource(@NonNull Uri sourceUri, boolean editedImage) {
         scannedPages.clear();
+        updateScanDraftControls();
         resetImportPreview();
         setSelectionControlsEnabled(false);
 
         try {
-            importRequest =
-                    BookLearningSourcePicker
-                            .createImportRequest(
-                                    this,
-                                    bookRowId,
-                                    sourceUri
-                            );
+            importRequest = editedImage
+                    ? BookLearningSourcePicker.createEditedImageRequest(this, bookRowId, sourceUri)
+                    : BookLearningSourcePicker.createImportRequest(this, bookRowId, sourceUri);
 
             showSelectedSource(
                     importRequest
@@ -446,7 +588,8 @@ public final class BookLearningImportActivity
 
         binding.startBookLearningImportButton
                 .setText(
-                        "Continue to Chapter Review"
+                        targetChapterId > 0 ? getString(R.string.study_scan_read_review)
+                                : "Continue to Chapter Review"
                 );
 
         binding.startBookLearningImportButton
@@ -471,8 +614,7 @@ public final class BookLearningImportActivity
         BookLearningImportRequest request =
                 importRequest;
 
-        if (request == null
-                || extractingPages) {
+        if (request == null || extractingPages || savingScan || openingScanner) {
             showMessage(
                     "पहले PDF या image book file चुनें।"
             );
@@ -690,6 +832,14 @@ public final class BookLearningImportActivity
                         }
 
                         latestOcrResult = result;
+                        if (targetChapterId > 0 && !result.getPages().isEmpty()) {
+                            int first = result.getPages().get(0).getPageNumber();
+                            int last = result.getPages().get(result.getPages().size() - 1).getPageNumber();
+                            savePageDrafts(result, java.util.Collections.singletonList(
+                                    new BookChapterPageImportCoordinator.BoundaryInput(
+                                            targetChapterId, 1, targetChapterTitle, first, last)));
+                            return;
+                        }
                         binding.assignBookScanToChapter.setVisibility(View.VISIBLE);
                         detectChapterBoundaries(
                                 result
@@ -1274,6 +1424,25 @@ public final class BookLearningImportActivity
                                 > 0) {
                             request.markPendingParentReview();
                             pageExtractor.discardPreparedPages(request.getRequestId());
+                            if (!scannedPages.isEmpty() && result.getImportedPageCount() == scannedPages.size()) {
+                                List<File> completed = new ArrayList<>(savedScanFiles);
+                                SCAN_STORAGE.execute(() -> {
+                                    try {
+                                        List<File> remaining = scanDraftStore.clearIfUnchanged(completed);
+                                        runOnUiThread(() -> {
+                                            if (!canUpdateScreen()) return;
+                                            savedScanFiles = remaining;
+                                            scannedPages.clear();
+                                            updateScanDraftControls();
+                                            showDraftThumbnails(remaining);
+                                        });
+                                    } catch (IOException error) {
+                                        runOnUiThread(() -> {
+                                            if (canUpdateScreen()) showMessage("Pages imported. The scan draft is still on this phone.");
+                                        });
+                                    }
+                                });
+                            }
                         }
 
                         binding.bookLearningImportProgressIndicator
@@ -1299,7 +1468,11 @@ public final class BookLearningImportActivity
                                         "Step 3 • Review Saved Chapters"
                                 );
 
-                        draftsReadyForReview = true;
+                        draftsReadyForReview = targetChapterId == 0 || result.getImportedPageCount() > 0;
+                        if (!draftsReadyForReview) {
+                            binding.startBookLearningImportButton.setText(R.string.study_scan_read_review);
+                            showMessage("This chapter already has material or could not be matched. The source is preserved.");
+                        }
 
                         binding.bookLearningImportProgressTitleTextView
                                 .setText(
@@ -1595,8 +1768,9 @@ public final class BookLearningImportActivity
     }
 
     private void openSavedChaptersForReview() {
-        Intent reviewIntent =
-                SchoolBookChaptersActivity.createContentReviewIntent(
+        Intent reviewIntent = targetChapterId > 0
+                ? SchoolBookChapterPageReviewActivity.createIntent(this, targetChapterId, targetChapterTitle)
+                : SchoolBookChaptersActivity.createContentReviewIntent(
                         this,
                         bookRowId,
                         bookTitle
@@ -1625,7 +1799,10 @@ public final class BookLearningImportActivity
     private void setSelectionControlsEnabled(
             boolean enabled
     ) {
+        enabled = enabled && !savingScan && !openingScanner;
         binding.chooseBookLearningSourceButton.setEnabled(enabled);
+        binding.discardBookScanDraft.setEnabled(enabled);
+        binding.useBookScanDraft.setEnabled(enabled);
         binding.scanBookLearningSourceButton.setEnabled(enabled && !openingScanner);
         binding.assignBookScanToChapter.setEnabled(enabled && !openingScanner && !draftsReadyForReview);
 

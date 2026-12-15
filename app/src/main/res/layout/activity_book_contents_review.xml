@@ -212,12 +212,29 @@
         android:paddingTop="8dp"
         android:paddingEnd="12dp">
 
-        <Button
-            android:id="@+id/toggleRawOcrTextButton"
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:text="Show Raw OCR Text"
-            android:textAllCaps="false" />
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/viewContentsOriginalButton"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:text="@string/study_scan_view_original"
+                android:textAllCaps="false" />
+
+            <Button
+                android:id="@+id/toggleRawOcrTextButton"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="Show Raw OCR Text"
+                android:textAllCaps="false" />
+
+        </LinearLayout>
 
         <ScrollView
             android:id="@+id/rawOcrTextScrollView"

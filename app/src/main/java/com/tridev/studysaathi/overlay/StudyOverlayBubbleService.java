@@ -80,6 +80,7 @@ import java.util.UUID;
 public final class StudyOverlayBubbleService extends Service {
     private static final String CHANNEL = "study_ai_overlay";
     static final String ACTION_TOGGLE = "com.tridev.studysaathi.overlay.TOGGLE";
+    static final String ACTION_ATTACHMENT_CLOSED = "com.tridev.studysaathi.overlay.ATTACHMENT_CLOSED";
     static final String ACTION_PHOTO_RESULT = "com.tridev.studysaathi.overlay.PHOTO_RESULT";
     static final String ACTION_DOCUMENT_RESULT = "com.tridev.studysaathi.overlay.DOCUMENT_RESULT";
     static final String EXTRA_ATTACHMENT_TOKEN = "overlay_attachment_token";
@@ -915,14 +916,22 @@ public final class StudyOverlayBubbleService extends Service {
         if (asking || dictating || panel == null) return;
         hideKeyboard();
         int token = ++attachmentToken;
+        panel.setVisibility(View.INVISIBLE);
+        if (bubble != null) bubble.setVisibility(View.INVISIBLE);
         try {
             startActivity(new Intent(this, OverlayPhotoInputActivity.class)
                     .putExtra(OverlayPhotoInputActivity.EXTRA_DOCUMENT_MODE, document)
                     .putExtra(EXTRA_ATTACHMENT_TOKEN, token)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (RuntimeException error) {
+            restoreAttachmentPanel();
             status.setText("अटैचमेंट चुनने का विकल्प अभी उपलब्ध नहीं है।");
         }
+    }
+
+    private void restoreAttachmentPanel() {
+        if (panel != null) panel.setVisibility(View.VISIBLE);
+        if (bubble != null) bubble.setVisibility(View.VISIBLE);
     }
 
     private boolean canAttach(int token) {
@@ -1531,9 +1540,10 @@ public final class StudyOverlayBubbleService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && ACTION_TOGGLE.equals(intent.getAction()) && bubble != null) {
             togglePanel();
-        } else if (intent != null && intent.getData() != null) {
+        } else if (intent != null) {
             int token = intent.getIntExtra(EXTRA_ATTACHMENT_TOKEN, -1);
-            if (canAttach(token)) {
+            if (token == attachmentToken) restoreAttachmentPanel();
+            if (intent.getData() != null && canAttach(token)) {
                 if (ACTION_PHOTO_RESULT.equals(intent.getAction())) loadOverlayPhoto(intent.getData(), token);
                 else if (ACTION_DOCUMENT_RESULT.equals(intent.getAction())) loadOverlayDocument(intent.getData(), token);
             }

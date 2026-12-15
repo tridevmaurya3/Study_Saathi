@@ -1,12 +1,12 @@
 package com.tridev.studysaathi;
 
+import com.tridev.studysaathi.photo.StudyPhotoContract;
+
 import android.app.Activity;
-import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
-import android.provider.MediaStore;
 import android.view.View;
 import android.widget.Toast;
 
@@ -15,7 +15,6 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.FileProvider;
 
 import com.tridev.studysaathi.data.content.model
         .BookContentsScanResult;
@@ -24,8 +23,6 @@ import com.tridev.studysaathi.data.content.scanner
 import com.tridev.studysaathi.databinding
         .ActivityBookContentsScanBinding;
 
-import java.io.File;
-import java.io.IOException;
 import java.io.Serializable;
 
 public final class BookContentsScanActivity
@@ -55,15 +52,6 @@ public final class BookContentsScanActivity
     private static final String STATE_SCAN_RESULT =
             "state_scan_result";
 
-    private static final String CONTENTS_DIRECTORY_NAME =
-            "book_contents";
-
-    private static final String CONTENTS_IMAGE_PREFIX =
-            "contents_page_";
-
-    private static final String CONTENTS_IMAGE_SUFFIX =
-            ".jpg";
-
     private static final long INVALID_ROW_ID =
             0L;
 
@@ -90,34 +78,8 @@ public final class BookContentsScanActivity
 
     private boolean processing;
 
-    @NonNull
-    private final ActivityResultLauncher<String> galleryLauncher =
-            registerForActivityResult(
-                    new ActivityResultContracts.GetContent(),
-                    this::handleGalleryImage
-            );
-
-    @NonNull
-    private final ActivityResultLauncher<Intent> cameraLauncher =
-            registerForActivityResult(
-                    new ActivityResultContracts.StartActivityForResult(),
-                    activityResult -> {
-                        if (activityResult.getResultCode()
-                                == Activity.RESULT_OK) {
-
-                            handleCameraImageCaptured();
-
-                        } else {
-                            /*
-                             * Cancel होने पर temporary camera file रह सकती है।
-                             * उसे अगली capture में replace किया जा सकता है।
-                             */
-                            setProcessing(
-                                    false
-                            );
-                        }
-                    }
-            );
+    private final ActivityResultLauncher<Boolean> photoLauncher =
+            registerForActivityResult(new StudyPhotoContract(StudyPhotoContract.Storage.CONTENTS), this::handleGalleryImage);
 
     @NonNull
     private final ActivityResultLauncher<Intent> reviewLauncher =
@@ -304,9 +266,7 @@ public final class BookContentsScanActivity
         hideError();
 
         try {
-            galleryLauncher.launch(
-                    "image/*"
-            );
+            photoLauncher.launch(StudyPhotoContract.GALLERY);
 
         } catch (RuntimeException exception) {
             showError(
@@ -325,11 +285,8 @@ public final class BookContentsScanActivity
             return;
         }
 
-        selectedImageUri =
-                imageUri;
-
-        selectedImagePath =
-                imageUri.toString();
+        selectedImageUri = imageUri;
+        selectedImagePath = imageUri.toString();
 
         latestScanResult =
                 null;
@@ -340,146 +297,9 @@ public final class BookContentsScanActivity
     }
 
     private void openCamera() {
-        if (processing
-                || !hasValidBook()) {
-
-            return;
+        if (!processing && hasValidBook()) {
+            photoLauncher.launch(StudyPhotoContract.CAMERA);
         }
-
-        hideError();
-
-        try {
-            File imageFile =
-                    createContentsImageFile();
-
-            selectedImagePath =
-                    imageFile.getAbsolutePath();
-
-            selectedImageUri =
-                    FileProvider.getUriForFile(
-                            this,
-                            getPackageName()
-                                    + ".fileprovider",
-                            imageFile
-                    );
-
-            Intent cameraIntent =
-                    new Intent(
-                            MediaStore.ACTION_IMAGE_CAPTURE
-                    );
-
-            cameraIntent.putExtra(
-                    MediaStore.EXTRA_OUTPUT,
-                    selectedImageUri
-            );
-
-            cameraIntent.addFlags(
-                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                            | Intent.FLAG_GRANT_READ_URI_PERMISSION
-            );
-
-            cameraIntent.setClipData(
-                    ClipData.newRawUri(
-                            "Study Saathi contents page",
-                            selectedImageUri
-                    )
-            );
-
-            cameraLauncher.launch(
-                    cameraIntent
-            );
-
-        } catch (IOException
-                 | RuntimeException exception) {
-
-            selectedImageUri =
-                    null;
-
-            selectedImagePath =
-                    "";
-
-            showError(
-                    getErrorMessage(
-                            exception,
-                            "Camera image could not be prepared."
-                    )
-            );
-
-            refreshImageState();
-        }
-    }
-
-    @NonNull
-    private File createContentsImageFile()
-            throws IOException {
-
-        File contentsDirectory =
-                new File(
-                        getFilesDir(),
-                        CONTENTS_DIRECTORY_NAME
-                );
-
-        if (!contentsDirectory.exists()
-                && !contentsDirectory.mkdirs()) {
-
-            throw new IOException(
-                    "The private contents-image folder "
-                            + "could not be created."
-            );
-        }
-
-        return File.createTempFile(
-                CONTENTS_IMAGE_PREFIX
-                        + System.currentTimeMillis()
-                        + "_",
-                CONTENTS_IMAGE_SUFFIX,
-                contentsDirectory
-        );
-    }
-
-    private void handleCameraImageCaptured() {
-        Uri imageUri =
-                selectedImageUri;
-
-        if (imageUri == null
-                || selectedImagePath.isEmpty()) {
-
-            showError(
-                    "The captured contents image is unavailable."
-            );
-
-            refreshImageState();
-            return;
-        }
-
-        File imageFile =
-                new File(
-                        selectedImagePath
-                );
-
-        if (!imageFile.exists()
-                || imageFile.length() <= 0L) {
-
-            showError(
-                    "The camera did not save a valid image."
-            );
-
-            selectedImageUri =
-                    null;
-
-            selectedImagePath =
-                    "";
-
-            refreshImageState();
-            return;
-        }
-
-        latestScanResult =
-                null;
-
-        refreshImageState();
-        refreshScanResultState();
-        hideError();
     }
 
     private void startOcrScan() {
@@ -538,6 +358,7 @@ public final class BookContentsScanActivity
 
         boolean hasImage =
                 imageUri != null;
+        binding.selectedContentsImageTextView.setVisibility(View.GONE);
 
         binding.noContentsImageContainer
                 .setVisibility(
@@ -553,12 +374,6 @@ public final class BookContentsScanActivity
                                 : View.GONE
                 );
 
-        binding.selectedContentsImageTextView
-                .setVisibility(
-                        hasImage
-                                ? View.VISIBLE
-                                : View.GONE
-                );
 
         binding.startContentsOcrButton
                 .setEnabled(
@@ -573,10 +388,6 @@ public final class BookContentsScanActivity
                             null
                     );
 
-            binding.selectedContentsImageTextView
-                    .setText(
-                            ""
-                    );
 
             return;
         }
@@ -586,10 +397,6 @@ public final class BookContentsScanActivity
                         imageUri
                 );
 
-        binding.selectedContentsImageTextView
-                .setText(
-                        selectedImagePath
-                );
     }
 
     private void refreshScanResultState() {
@@ -831,6 +638,12 @@ public final class BookContentsScanActivity
         );
 
         finish();
+    }
+
+    @Override
+    protected void onDestroy() {
+        ocrScanner.close();
+        super.onDestroy();
     }
 
     private boolean hasValidBook() {

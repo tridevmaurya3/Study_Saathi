@@ -33,4 +33,18 @@
     <string name="study_scan_assign_chapter">स्कैन एक चैप्टर में जोड़ें</string>
     <string name="study_scan_needs_chapter">इस किताब में पहले एक चैप्टर जोड़ें, फिर स्कैन उसमें रखें।</string>
     <string name="study_scan_section_title">सेक्शन की हेडिंग</string>
+    <string name="study_smart_camera">स्मार्ट कैमरा</string>
+    <string name="study_scan_chapter">चैप्टर स्कैन करें</string>
+    <string name="study_scan_chapter_subtitle">Parent की समीक्षा के लिए इस चैप्टर के पेज जोड़ें।</string>
+    <string name="study_scan_read_review">टेक्स्ट पढ़ें और जाँचें</string>
+    <string name="study_scan_continue">स्कैन जारी रखें</string>
+    <string name="study_scan_resume">इस फ़ोन पर %1$d पेज सेव हैं। पेज %2$d से स्कैन जारी रखें।</string>
+    <string name="study_scan_process">%1$d पेज पढ़ें</string>
+    <string name="study_scan_discard">स्कैन ड्राफ़्ट हटाएँ</string>
+    <string name="study_scan_discard_prompt">इस ड्राफ़्ट के सेव किए गए पेज हटाएँ?</string>
+    <string name="study_scan_use_draft">सेव किया स्कैन खोलें</string>
+    <string name="study_scan_choose_file">PDF / फ़ोटो चुनें</string>
+    <string name="study_scan_limit">600 पेज सेव हैं। अगला स्कैन शुरू करने से पहले इस ड्राफ़्ट को पढ़ें।</string>
+    <string name="study_scan_view_original">मूल फ़ोटो देखें</string>
+    <string name="study_scan_original_missing">मूल फ़ोटो अब उपलब्ध नहीं है।</string>
 </resources>

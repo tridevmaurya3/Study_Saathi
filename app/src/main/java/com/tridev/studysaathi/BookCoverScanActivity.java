@@ -1,5 +1,7 @@
 package com.tridev.studysaathi;
 
+import com.tridev.studysaathi.photo.StudyPhotoContract;
+
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -10,7 +12,6 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.FileProvider;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
@@ -43,22 +44,14 @@ public final class BookCoverScanActivity extends AppCompatActivity {
     private static final String STATE_SELECTED_PRIVATE_IMAGE_PATH =
             "selected_private_book_cover_path";
 
-    private static final String STATE_PENDING_CAMERA_URI =
-            "pending_camera_book_cover_uri";
-
-    private static final String STATE_PENDING_CAMERA_FILE_PATH =
-            "pending_camera_book_cover_path";
-
     private static final String BOOK_COVER_DIRECTORY_NAME =
             "book_covers";
 
     private ActivityBookCoverScanBinding binding;
 
-    private ActivityResultLauncher<String[]>
-            openBookCoverLauncher;
+    private ActivityResultLauncher<Boolean> openBookCoverLauncher;
 
-    private ActivityResultLauncher<Uri>
-            takeBookCoverPictureLauncher;
+    private ActivityResultLauncher<Boolean> takeBookCoverPictureLauncher;
 
     private ActivityResultLauncher<Intent>
             bookSetupResultLauncher;
@@ -71,12 +64,6 @@ public final class BookCoverScanActivity extends AppCompatActivity {
 
     @Nullable
     private String selectedPrivateImagePath;
-
-    @Nullable
-    private Uri pendingCameraImageUri;
-
-    @Nullable
-    private String pendingCameraImagePath;
 
     @NonNull
     private BookCoverScanResult.ScanSource selectedScanSource =
@@ -159,17 +146,13 @@ public final class BookCoverScanActivity extends AppCompatActivity {
     }
 
     private void registerActivityResultLaunchers() {
-        openBookCoverLauncher =
-                registerForActivityResult(
-                        new ActivityResultContracts.OpenDocument(),
-                        this::handleSelectedGalleryImage
-                );
-
-        takeBookCoverPictureLauncher =
-                registerForActivityResult(
-                        new ActivityResultContracts.TakePicture(),
-                        this::handleCameraCaptureResult
-                );
+        openBookCoverLauncher = registerForActivityResult(
+                new StudyPhotoContract(StudyPhotoContract.Storage.BOOK_COVER), this::handleSelectedGalleryImage);
+        takeBookCoverPictureLauncher = registerForActivityResult(new StudyPhotoContract(StudyPhotoContract.Storage.BOOK_COVER), uri -> {
+            if (uri == null) return;
+            handleSelectedGalleryImage(uri);
+            selectedScanSource = BookCoverScanResult.ScanSource.CAMERA;
+        });
 
         bookSetupResultLauncher =
                 registerForActivityResult(
@@ -251,162 +234,7 @@ public final class BookCoverScanActivity extends AppCompatActivity {
     }
 
     private void captureBookCoverWithCamera() {
-        if (operationInProgress) {
-            return;
-        }
-
-        try {
-            CameraFileTarget target =
-                    createCameraFileTarget();
-
-            pendingCameraImageUri =
-                    target.contentUri;
-
-            pendingCameraImagePath =
-                    target.absoluteFilePath;
-
-            takeBookCoverPictureLauncher.launch(
-                    pendingCameraImageUri
-            );
-
-        } catch (IOException exception) {
-            clearPendingCameraTarget();
-
-            showMessage(
-                    "Camera photo के लिए सुरक्षित file नहीं बन सकी।"
-            );
-
-        } catch (RuntimeException exception) {
-            deletePrivateCameraFileSafely(
-                    pendingCameraImagePath
-            );
-
-            clearPendingCameraTarget();
-
-            showMessage(
-                    "Camera app नहीं खोली जा सकी।"
-            );
-        }
-    }
-
-    @NonNull
-    private CameraFileTarget createCameraFileTarget()
-            throws IOException {
-
-        File directory =
-                new File(
-                        getFilesDir(),
-                        BOOK_COVER_DIRECTORY_NAME
-                );
-
-        if (!directory.exists()
-                && !directory.mkdirs()) {
-
-            throw new IOException(
-                    "Book-cover directory could not be created."
-            );
-        }
-
-        if (!directory.isDirectory()) {
-            throw new IOException(
-                    "Book-cover path is not a directory."
-            );
-        }
-
-        File imageFile =
-                File.createTempFile(
-                        "book_cover_"
-                                + System.currentTimeMillis()
-                                + "_",
-                        ".jpg",
-                        directory
-                );
-
-        Uri contentUri =
-                FileProvider.getUriForFile(
-                        this,
-                        getPackageName()
-                                + ".fileprovider",
-                        imageFile
-                );
-
-        return new CameraFileTarget(
-                contentUri,
-                imageFile.getAbsolutePath()
-        );
-    }
-
-    private void handleCameraCaptureResult(
-            @Nullable Boolean pictureSaved
-    ) {
-        Uri completedUri =
-                pendingCameraImageUri;
-
-        String completedPath =
-                safeNullableText(
-                        pendingCameraImagePath
-                );
-
-        if (!Boolean.TRUE.equals(
-                pictureSaved
-        )) {
-            deletePrivateCameraFileSafely(
-                    completedPath
-            );
-
-            clearPendingCameraTarget();
-
-            showMessage(
-                    "Camera photo capture cancel कर दिया गया।"
-            );
-
-            return;
-        }
-
-        if (completedUri == null
-                || completedPath == null) {
-
-            deletePrivateCameraFileSafely(
-                    completedPath
-            );
-
-            clearPendingCameraTarget();
-
-            showMessage(
-                    "Camera photo सुरक्षित नहीं हो सकी।"
-            );
-
-            return;
-        }
-
-        deletePreviousSelectedCameraFile();
-
-        selectedBookCoverUri =
-                completedUri;
-
-        selectedPrivateImagePath =
-                completedPath;
-
-        selectedScanSource =
-                BookCoverScanResult
-                        .ScanSource
-                        .CAMERA;
-
-        clearPendingCameraTarget();
-
-        updateSelectedImageState();
-
-        showMessage(
-                "Book cover photo तैयार है। अब Scan करके Book खोजें।"
-        );
-    }
-
-    private void clearPendingCameraTarget() {
-        pendingCameraImageUri =
-                null;
-
-        pendingCameraImagePath =
-                null;
+        if (!operationInProgress) takeBookCoverPictureLauncher.launch(StudyPhotoContract.CAMERA);
     }
 
     private void openBookCoverGallery() {
@@ -414,11 +242,7 @@ public final class BookCoverScanActivity extends AppCompatActivity {
             return;
         }
 
-        openBookCoverLauncher.launch(
-                new String[]{
-                        "image/*"
-                }
-        );
+        openBookCoverLauncher.launch(StudyPhotoContract.GALLERY);
     }
 
     private void handleSelectedGalleryImage(
@@ -428,46 +252,13 @@ public final class BookCoverScanActivity extends AppCompatActivity {
             return;
         }
 
-        tryTakePersistableReadPermission(
-                selectedUri
-        );
-
         deletePreviousSelectedCameraFile();
-
-        selectedBookCoverUri =
-                selectedUri;
-
-        selectedPrivateImagePath =
-                null;
-
-        selectedScanSource =
-                BookCoverScanResult
-                        .ScanSource
-                        .GALLERY;
-
+        selectedBookCoverUri = selectedUri;
+        selectedPrivateImagePath = new File(new File(getFilesDir(), "book_covers"),
+                selectedUri.getLastPathSegment()).getAbsolutePath();
+        selectedScanSource = BookCoverScanResult.ScanSource.GALLERY;
         updateSelectedImageState();
-
-        showMessage(
-                "Book cover selected है। अब Scan करके Book खोजें।"
-        );
-    }
-
-    private void tryTakePersistableReadPermission(
-            @NonNull Uri selectedUri
-    ) {
-        try {
-            getContentResolver()
-                    .takePersistableUriPermission(
-                            selectedUri,
-                            Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    );
-
-        } catch (SecurityException ignored) {
-            /*
-             * कुछ Gallery/Document providers
-             * permanent permission support नहीं करते।
-             */
-        }
+        showMessage("Book cover selected है। अब Scan करके Book खोजें।");
     }
 
     private void removeSelectedBookCover() {
@@ -497,23 +288,8 @@ public final class BookCoverScanActivity extends AppCompatActivity {
     }
 
     private void deletePreviousSelectedCameraFile() {
-        if (selectedScanSource
-                != BookCoverScanResult
-                .ScanSource
-                .CAMERA) {
-
-            selectedPrivateImagePath =
-                    null;
-
-            return;
-        }
-
-        deletePrivateCameraFileSafely(
-                selectedPrivateImagePath
-        );
-
-        selectedPrivateImagePath =
-                null;
+        deletePrivateCameraFileSafely(selectedPrivateImagePath);
+        selectedPrivateImagePath = null;
     }
 
     private void deletePrivateCameraFileSafely(
@@ -1064,24 +840,10 @@ public final class BookCoverScanActivity extends AppCompatActivity {
                         )
                 );
 
-        pendingCameraImageUri =
-                parseUriSafely(
-                        savedInstanceState.getString(
-                                STATE_PENDING_CAMERA_URI
-                        )
-                );
-
         selectedPrivateImagePath =
                 safeNullableText(
                         savedInstanceState.getString(
                                 STATE_SELECTED_PRIVATE_IMAGE_PATH
-                        )
-                );
-
-        pendingCameraImagePath =
-                safeNullableText(
-                        savedInstanceState.getString(
-                                STATE_PENDING_CAMERA_FILE_PATH
                         )
                 );
 
@@ -1155,20 +917,6 @@ public final class BookCoverScanActivity extends AppCompatActivity {
             );
         }
 
-        if (pendingCameraImageUri != null) {
-            outState.putString(
-                    STATE_PENDING_CAMERA_URI,
-                    pendingCameraImageUri.toString()
-            );
-        }
-
-        if (pendingCameraImagePath != null) {
-            outState.putString(
-                    STATE_PENDING_CAMERA_FILE_PATH,
-                    pendingCameraImagePath
-            );
-        }
-
         outState.putString(
                 STATE_SELECTED_SCAN_SOURCE,
                 selectedScanSource.name()
@@ -1220,23 +968,4 @@ public final class BookCoverScanActivity extends AppCompatActivity {
         super.onDestroy();
     }
 
-    private static final class CameraFileTarget {
-
-        @NonNull
-        private final Uri contentUri;
-
-        @NonNull
-        private final String absoluteFilePath;
-
-        private CameraFileTarget(
-                @NonNull Uri contentUri,
-                @NonNull String absoluteFilePath
-        ) {
-            this.contentUri =
-                    contentUri;
-
-            this.absoluteFilePath =
-                    absoluteFilePath;
-        }
-    }
 }

@@ -18,7 +18,6 @@ import com.tridev.studysaathi.databinding
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 
 public final class BookContentsCandidateAdapter
         extends RecyclerView.Adapter<
@@ -439,20 +438,8 @@ public final class BookContentsCandidateAdapter
         private void bindConfidence(
                 @NonNull EditableCandidate candidate
         ) {
-            int confidencePercent =
-                    Math.round(
-                            candidate.confidence
-                                    * 100F
-                    );
-
-            binding.candidateConfidenceTextView
-                    .setText(
-                            String.format(
-                                    Locale.getDefault(),
-                                    "%d%%",
-                                    confidencePercent
-                            )
-                    );
+            binding.candidateConfidenceTextView.setText(candidate.confidence < LOW_CONFIDENCE_THRESHOLD
+                    ? "Needs review" : "Check fields");
 
             if (candidate.confidence
                     < LOW_CONFIDENCE_THRESHOLD) {
@@ -649,7 +636,7 @@ public final class BookContentsCandidateAdapter
                     candidate.getRawDetectedLine(),
                     candidate.getConfidence(),
                     candidate.getSourceLineNumber(),
-                    candidate.isSelected()
+                    candidate.isSelected() && candidate.getConfidence() >= LOW_CONFIDENCE_THRESHOLD
             );
         }
 

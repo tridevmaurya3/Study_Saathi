@@ -464,6 +464,7 @@ public final class SchoolBookChapterAdapter
                             }
                     );
 
+            binding.scanChapterButton.setOnClickListener(view -> actionListener.onScanChapter(chapter));
             binding.editChapterButton
                     .setOnClickListener(view ->
                             actionListener.onEditChapter(
@@ -508,6 +509,7 @@ public final class SchoolBookChapterAdapter
     }
 
     public interface ChapterActionListener {
+        void onScanChapter(@NonNull SchoolBookChapterEntity chapter);
 
         /**
          * Chapter row पर tap होने पर।

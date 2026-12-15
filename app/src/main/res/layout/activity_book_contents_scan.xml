@@ -85,7 +85,7 @@
                 android:layout_width="0dp"
                 android:layout_height="54dp"
                 android:layout_weight="1"
-                android:text="Take Photo"
+                android:text="@string/study_smart_camera"
                 android:textAllCaps="false" />
 
             <Space

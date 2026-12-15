@@ -1,5 +1,7 @@
 package com.tridev.studysaathi.ui;
 
+import com.tridev.studysaathi.photo.StudyPhotoContract;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -29,8 +31,7 @@ public final class SmartAiCompanionInputFragment extends Fragment {
             "SmartAiCompanionInputFragment";
 
     private ActivityResultLauncher<Intent> voiceLauncher;
-    private ActivityResultLauncher<String> galleryLauncher;
-    private ActivityResultLauncher<Void> cameraLauncher;
+    private ActivityResultLauncher<Boolean> galleryLauncher;
     private ActivityResultLauncher<String[]> documentLauncher;
     private ActivityResultLauncher<String> microphonePermission;
 
@@ -96,29 +97,11 @@ public final class SmartAiCompanionInputFragment extends Fragment {
                 }
         );
 
-        galleryLauncher = registerForActivityResult(
-                new ActivityResultContracts.GetContent(),
-                uri -> {
-                    if (uri != null && getActivity() != null) {
-                        SmartAiCompanionController.deliverQuestionPhoto(
-                                requireActivity(),
-                                uri
-                        );
-                    }
-                }
-        );
-
-        cameraLauncher = registerForActivityResult(
-                new ActivityResultContracts.TakePicturePreview(),
-                bitmap -> {
-                    if (bitmap != null && getActivity() != null) {
-                        SmartAiCompanionController.deliverCameraBitmap(
-                                requireActivity(),
-                                bitmap
-                        );
-                    }
-                }
-        );
+        galleryLauncher = registerForActivityResult(new StudyPhotoContract(), uri -> {
+            if (uri != null && getActivity() != null) {
+                SmartAiCompanionController.deliverQuestionPhoto(requireActivity(), uri);
+            }
+        });
     }
 
     void requestInlineMicrophone() {
@@ -188,10 +171,10 @@ public final class SmartAiCompanionInputFragment extends Fragment {
     }
 
     public void launchGallery() {
-        galleryLauncher.launch("image/*");
+        galleryLauncher.launch(StudyPhotoContract.GALLERY);
     }
 
     public void launchCamera() {
-        cameraLauncher.launch(null);
+        galleryLauncher.launch(StudyPhotoContract.CAMERA);
     }
 }

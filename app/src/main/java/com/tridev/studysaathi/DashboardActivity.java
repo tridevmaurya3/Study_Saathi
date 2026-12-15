@@ -1,12 +1,13 @@
 package com.tridev.studysaathi;
 
+import com.tridev.studysaathi.photo.StudyPhotoContract;
+
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.GravityCompat;
@@ -49,8 +50,8 @@ public class DashboardActivity extends AppCompatActivity {
     private static final String PHOTO_PROFILE_CREATED_AT = "photo_profile_created_at";
     private long photoProfileId;
     private long photoProfileCreatedAt;
-    private final ActivityResultLauncher<String> photoPicker = registerForActivityResult(
-            new ActivityResultContracts.GetContent(), uri -> {
+    private final ActivityResultLauncher<Boolean> photoPicker = registerForActivityResult(
+            new StudyPhotoContract(), uri -> {
                 if (uri != null && photoProfileId > 0) {
                     StudyProfilePhoto.save(this, photoProfileId, photoProfileCreatedAt, uri);
                 }
@@ -67,7 +68,7 @@ public class DashboardActivity extends AppCompatActivity {
         }
         photoProfileId = activeStudentProfile.getProfileId();
         photoProfileCreatedAt = activeStudentProfile.getCreatedAt();
-        photoPicker.launch("image/*");
+        photoPicker.launch(StudyPhotoContract.GALLERY);
         return true;
     }
 

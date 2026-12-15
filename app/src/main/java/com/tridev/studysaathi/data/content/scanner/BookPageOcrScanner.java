@@ -1,472 +1,78 @@
 package com.tridev.studysaathi.data.content.scanner;
 
-import android.content.Context;
-import android.net.Uri;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
-
 import androidx.annotation.NonNull;
-
 import com.google.mlkit.vision.common.InputImage;
-import com.google.mlkit.vision.text.TextRecognition;
-import com.google.mlkit.vision.text.TextRecognizer;
-import com.google.mlkit.vision.text.devanagari
-        .DevanagariTextRecognizerOptions;
-import com.google.mlkit.vision.text.latin
-        .TextRecognizerOptions;
-import com.tridev.studysaathi.data.content.importer
-        .BookDocumentPageExtractor;
-
-import java.io.File;
+import com.tridev.studysaathi.data.content.importer.BookDocumentPageExtractor;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
-/**
- * Extracted book page images से क्रमवार English/Hindi OCR text निकालता है।
- */
 public final class BookPageOcrScanner {
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private Future<?> currentScan;
 
-    @NonNull
-    private final Context appContext;
-
-    @NonNull
-    private final Handler mainThreadHandler;
-
-    @NonNull
-    private final AtomicBoolean cancelled;
-
-    private TextRecognizer latinRecognizer;
-    private TextRecognizer devanagariRecognizer;
-
-    public BookPageOcrScanner(
-            @NonNull Context context
-    ) {
-        appContext =
-                context.getApplicationContext();
-
-        mainThreadHandler =
-                new Handler(Looper.getMainLooper());
-
-        cancelled =
-                new AtomicBoolean(false);
-    }
-
-    public void scanPages(
-            @NonNull BookDocumentPageExtractor
-                    .ExtractionResult extractionResult,
-            @NonNull ScanCallback callback
-    ) {
-        List<String> pagePaths =
-                extractionResult
-                        .getOrderedPageImagePaths();
-
-        if (pagePaths.isEmpty()) {
-            postError(
-                    callback,
-                    new IOException(
-                            "No prepared book pages were found."
-                    )
-            );
-            return;
-        }
-
+    public void scanPages(@NonNull BookDocumentPageExtractor.ExtractionResult extraction,
+                          @NonNull ScanCallback callback) {
         cancel();
-        cancelled.set(false);
-        closeRecognizers();
-
-        latinRecognizer =
-                TextRecognition.getClient(
-                        TextRecognizerOptions
-                                .DEFAULT_OPTIONS
-                );
-
-        devanagariRecognizer =
-                TextRecognition.getClient(
-                        new DevanagariTextRecognizerOptions
-                                .Builder()
-                                .build()
-                );
-
-        ArrayList<PageOcrText> pageResults =
-                new ArrayList<>();
-
-        scanNextPage(
-                extractionResult,
-                pagePaths,
-                0,
-                pageResults,
-                callback
-        );
+        currentScan = executor.submit(() -> recognizePages(extraction, callback));
     }
 
     public void cancel() {
-        cancelled.set(true);
+        if (currentScan != null) currentScan.cancel(true);
     }
 
     public void close() {
         cancel();
-        closeRecognizers();
+        executor.shutdownNow();
     }
 
-    private void scanNextPage(
-            @NonNull BookDocumentPageExtractor
-                    .ExtractionResult extractionResult,
-            @NonNull List<String> pagePaths,
-            int pageIndex,
-            @NonNull ArrayList<PageOcrText> pageResults,
-            @NonNull ScanCallback callback
-    ) {
-        if (cancelled.get()) {
-            closeRecognizers();
-            postCancelled(callback);
-            return;
-        }
-
-        if (pageIndex >= pagePaths.size()) {
-            closeRecognizers();
-
-            BookOcrResult result =
-                    new BookOcrResult(
-                            extractionResult.getRequestId(),
-                            extractionResult
-                                    .getSchoolBookRowId(),
-                            pageResults
-                    );
-
-            mainThreadHandler.post(
-                    () -> callback.onSuccess(result)
-            );
-            return;
-        }
-
-        String pagePath =
-                pagePaths.get(pageIndex);
-
-        InputImage inputImage;
-
-        try {
-            File pageFile =
-                    new File(pagePath);
-
-            if (!pageFile.isFile()
-                    || !pageFile.canRead()) {
-                throw new IOException(
-                        "Prepared book page "
-                                + (pageIndex + 1)
-                                + " is missing."
-                );
+    private void recognizePages(BookDocumentPageExtractor.ExtractionResult extraction,
+                                ScanCallback callback) {
+        List<String> paths = extraction.getOrderedPageImagePaths();
+        List<PageOcrText> pages = new ArrayList<>();
+        try (BookTextRecognition recognition = new BookTextRecognition()) {
+            if (paths.isEmpty()) throw new IOException("No book pages were found.");
+            for (int index = 0; index < paths.size(); index++) {
+                if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+                String path = paths.get(index);
+                Bitmap bitmap = decode(path);
+                if (bitmap == null) throw new IOException("Could not open scanned page " + (index + 1));
+                BookTextRecognition.Result text = recognition.read(InputImage.fromBitmap(bitmap, 0), false);
+                bitmap.recycle();
+                int pageNumber = index + 1;
+                pages.add(new PageOcrText(pageNumber, path, text.latin, text.devanagari, text.combined));
+                main.post(() -> callback.onProgress(pageNumber, paths.size()));
             }
-
-            inputImage =
-                    InputImage.fromFilePath(
-                            appContext,
-                            Uri.fromFile(pageFile)
-                    );
-        } catch (IOException
-                 | RuntimeException exception) {
-            failScan(
-                    callback,
-                    readableException(
-                            exception,
-                            "Book page "
-                                    + (pageIndex + 1)
-                                    + " could not be opened."
-                    )
-            );
-            return;
-        }
-
-        recognizeLatin(
-                inputImage,
-                extractionResult,
-                pagePaths,
-                pageIndex,
-                pageResults,
-                callback
-        );
-    }
-
-    private void recognizeLatin(
-            @NonNull InputImage inputImage,
-            @NonNull BookDocumentPageExtractor
-                    .ExtractionResult extractionResult,
-            @NonNull List<String> pagePaths,
-            int pageIndex,
-            @NonNull ArrayList<PageOcrText> pageResults,
-            @NonNull ScanCallback callback
-    ) {
-        TextRecognizer recognizer =
-                latinRecognizer;
-
-        if (recognizer == null) {
-            failScan(
-                    callback,
-                    "English OCR engine is unavailable."
-            );
-            return;
-        }
-
-        recognizer.process(inputImage)
-                .addOnSuccessListener(text ->
-                        recognizeDevanagari(
-                                inputImage,
-                                safeText(
-                                        text == null
-                                                ? null
-                                                : text.getText()
-                                ),
-                                null,
-                                extractionResult,
-                                pagePaths,
-                                pageIndex,
-                                pageResults,
-                                callback
-                        )
-                )
-                .addOnFailureListener(exception ->
-                        recognizeDevanagari(
-                                inputImage,
-                                "",
-                                exception,
-                                extractionResult,
-                                pagePaths,
-                                pageIndex,
-                                pageResults,
-                                callback
-                        )
-                );
-    }
-
-    private void recognizeDevanagari(
-            @NonNull InputImage inputImage,
-            @NonNull String latinText,
-            Exception latinFailure,
-            @NonNull BookDocumentPageExtractor
-                    .ExtractionResult extractionResult,
-            @NonNull List<String> pagePaths,
-            int pageIndex,
-            @NonNull ArrayList<PageOcrText> pageResults,
-            @NonNull ScanCallback callback
-    ) {
-        TextRecognizer recognizer =
-                devanagariRecognizer;
-
-        if (recognizer == null) {
-            failScan(
-                    callback,
-                    "Hindi OCR engine is unavailable."
-            );
-            return;
-        }
-
-        recognizer.process(inputImage)
-                .addOnSuccessListener(text -> {
-                    String devanagariText =
-                            safeText(
-                                    text == null
-                                            ? null
-                                            : text.getText()
-                            );
-
-                    completePage(
-                            latinText,
-                            devanagariText,
-                            extractionResult,
-                            pagePaths,
-                            pageIndex,
-                            pageResults,
-                            callback
-                    );
-                })
-                .addOnFailureListener(exception -> {
-                    if (latinFailure != null) {
-                        failScan(
-                                callback,
-                                "OCR failed on book page "
-                                        + (pageIndex + 1)
-                                        + "."
-                        );
-                        return;
-                    }
-
-                    completePage(
-                            latinText,
-                            "",
-                            extractionResult,
-                            pagePaths,
-                            pageIndex,
-                            pageResults,
-                            callback
-                    );
-                });
-    }
-
-    private void completePage(
-            @NonNull String latinText,
-            @NonNull String devanagariText,
-            @NonNull BookDocumentPageExtractor
-                    .ExtractionResult extractionResult,
-            @NonNull List<String> pagePaths,
-            int pageIndex,
-            @NonNull ArrayList<PageOcrText> pageResults,
-            @NonNull ScanCallback callback
-    ) {
-        if (cancelled.get()) {
-            closeRecognizers();
-            postCancelled(callback);
-            return;
-        }
-
-        String combinedText =
-                mergeRecognizedText(
-                        latinText,
-                        devanagariText
-                );
-
-        pageResults.add(
-                new PageOcrText(
-                        pageIndex + 1,
-                        pagePaths.get(pageIndex),
-                        latinText,
-                        devanagariText,
-                        combinedText
-                )
-        );
-
-        int completedPages =
-                pageIndex + 1;
-
-        mainThreadHandler.post(
-                () -> callback.onProgress(
-                        completedPages,
-                        pagePaths.size()
-                )
-        );
-
-        scanNextPage(
-                extractionResult,
-                pagePaths,
-                pageIndex + 1,
-                pageResults,
-                callback
-        );
-    }
-
-    @NonNull
-    private static String mergeRecognizedText(
-            @NonNull String latinText,
-            @NonNull String devanagariText
-    ) {
-        Set<String> orderedLines =
-                new LinkedHashSet<>();
-
-        addLines(
-                orderedLines,
-                latinText
-        );
-
-        addLines(
-                orderedLines,
-                devanagariText
-        );
-
-        StringBuilder builder =
-                new StringBuilder();
-
-        for (String line : orderedLines) {
-            if (builder.length() > 0) {
-                builder.append('\n');
-            }
-
-            builder.append(line);
-        }
-
-        return builder.toString();
-    }
-
-    private static void addLines(
-            @NonNull Set<String> target,
-            @NonNull String text
-    ) {
-        String[] lines =
-                text.split("\\R");
-
-        for (String line : lines) {
-            String normalized =
-                    safeText(line);
-
-            if (!normalized.isEmpty()) {
-                target.add(normalized);
-            }
+            BookOcrResult result = new BookOcrResult(extraction.getRequestId(),
+                    extraction.getSchoolBookRowId(), pages);
+            main.post(() -> callback.onSuccess(result));
+        } catch (InterruptedException cancelled) {
+            Thread.currentThread().interrupt();
+            main.post(callback::onCancelled);
+        } catch (IOException | RuntimeException error) {
+            main.post(() -> callback.onError(error));
         }
     }
 
-    private void failScan(
-            @NonNull ScanCallback callback,
-            @NonNull String message
-    ) {
-        closeRecognizers();
-
-        postError(
-                callback,
-                new IOException(message)
-        );
-    }
-
-    private void closeRecognizers() {
-        if (latinRecognizer != null) {
-            latinRecognizer.close();
-            latinRecognizer = null;
+    private static Bitmap decode(String path) {
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(path, options);
+        options.inSampleSize = 1;
+        while (Math.max(options.outWidth, options.outHeight) / options.inSampleSize > 3200) {
+            options.inSampleSize *= 2;
         }
-
-        if (devanagariRecognizer != null) {
-            devanagariRecognizer.close();
-            devanagariRecognizer = null;
-        }
-    }
-
-    private void postCancelled(
-            @NonNull ScanCallback callback
-    ) {
-        mainThreadHandler.post(
-                callback::onCancelled
-        );
-    }
-
-    private void postError(
-            @NonNull ScanCallback callback,
-            @NonNull Exception exception
-    ) {
-        mainThreadHandler.post(
-                () -> callback.onError(exception)
-        );
-    }
-
-    @NonNull
-    private static String readableException(
-            @NonNull Exception exception,
-            @NonNull String fallback
-    ) {
-        String message =
-                safeText(exception.getMessage());
-
-        return message.isEmpty()
-                ? fallback
-                : message;
-    }
-
-    @NonNull
-    private static String safeText(
-            String value
-    ) {
-        return value == null
-                ? ""
-                : value.trim();
+        options.inJustDecodeBounds = false;
+        return BitmapFactory.decodeFile(path, options);
     }
 
     public interface ScanCallback {

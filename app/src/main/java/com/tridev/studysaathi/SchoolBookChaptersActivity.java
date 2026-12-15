@@ -546,7 +546,7 @@ public final class SchoolBookChaptersActivity
                         + (chapters.size() == 1
                         ? " chapter"
                         : " chapters")
-                        + " â€¢ "
+                        + " • "
                         + confirmedCount
                         + " confirmed";
 
@@ -978,6 +978,12 @@ public final class SchoolBookChaptersActivity
         return englishTitle
                 + " / "
                 + hindiTitle;
+    }
+
+    @Override
+    public void onScanChapter(@NonNull SchoolBookChapterEntity chapter) {
+        if (!hasValidBook() || changingChapterState || chapter.getChapterRowId() <= 0L) return;
+        startActivity(BookLearningImportActivity.createChapterIntent(this, bookRowId, chapter));
     }
 
     @Override

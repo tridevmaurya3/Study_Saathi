@@ -53,6 +53,7 @@
                 android:resource="@xml/book_cover_file_paths" />
 
         </provider>
+        <activity android:name=".photo.StudyPhotoEditorActivity" android:exported="false" />
 
         <service
             android:name=".overlay.StudyOverlayBubbleService"

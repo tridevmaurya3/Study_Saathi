@@ -33,4 +33,18 @@
     <string name="study_scan_assign_chapter">Assign scan to one chapter</string>
     <string name="study_scan_needs_chapter">Add a chapter to this book first, then assign the scan to it.</string>
     <string name="study_scan_section_title">Section heading</string>
+    <string name="study_smart_camera">Smart Camera</string>
+    <string name="study_scan_chapter">Scan Chapter</string>
+    <string name="study_scan_chapter_subtitle">Add pages to this chapter for Parent review.</string>
+    <string name="study_scan_read_review">Read Text &amp; Review</string>
+    <string name="study_scan_continue">Continue Smart Scan</string>
+    <string name="study_scan_resume">%1$d pages saved on this phone. Continue with page %2$d.</string>
+    <string name="study_scan_process">Process %1$d Pages</string>
+    <string name="study_scan_discard">Discard Scan Draft</string>
+    <string name="study_scan_discard_prompt">Delete the saved pages for this scan draft?</string>
+    <string name="study_scan_use_draft">Use Saved Scan</string>
+    <string name="study_scan_choose_file">Choose PDF / Image</string>
+    <string name="study_scan_limit">600 pages saved. Process the draft before starting another scan.</string>
+    <string name="study_scan_view_original">View Original</string>
+    <string name="study_scan_original_missing">The source photo is no longer available.</string>
 </resources>

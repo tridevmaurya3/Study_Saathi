@@ -246,7 +246,7 @@ public class ChaptersActivity
 
         binding.textCurriculumDetails.setText(
                 educationBoard
-                        + "  â€¢  "
+                        + "  •  "
                         + studentClass
         );
 

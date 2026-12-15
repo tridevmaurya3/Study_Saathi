@@ -1,5 +1,7 @@
 package com.tridev.studysaathi;
 
+import com.tridev.studysaathi.photo.StudyPhotoContract;
+
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
@@ -22,7 +24,6 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.FileProvider;
 
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.textfield.TextInputLayout;
@@ -98,17 +99,8 @@ public class AskStudySaathiActivity
     private static final String STATE_SELECTED_QUESTION_IMAGE_PATH =
             "state_selected_question_image_path";
 
-    private static final String STATE_PENDING_CAMERA_IMAGE_URI =
-            "state_pending_camera_image_uri";
-
-    private static final String STATE_PENDING_CAMERA_IMAGE_PATH =
-            "state_pending_camera_image_path";
-
     private static final String STATE_LAST_IMAGE_OCR_TEXT =
             "state_last_image_ocr_text";
-
-    private static final String QUESTION_IMAGE_DIRECTORY =
-            "book_cover_cache/question_images";
 
     private static final int MAXIMUM_PREVIEW_IMAGE_SIZE =
             1400;
@@ -131,11 +123,7 @@ public class AskStudySaathiActivity
     private ActivityResultLauncher<Intent>
             voiceQuestionLauncher;
 
-    private ActivityResultLauncher<String[]>
-            questionGalleryLauncher;
-
-    private ActivityResultLauncher<Uri>
-            questionCameraLauncher;
+    private ActivityResultLauncher<Boolean> questionGalleryLauncher;
 
     @Nullable
     private StudentProfileEntity activeStudentProfile;
@@ -151,12 +139,6 @@ public class AskStudySaathiActivity
 
     @Nullable
     private String selectedQuestionImagePrivatePath;
-
-    @Nullable
-    private Uri pendingCameraImageUri;
-
-    @Nullable
-    private String pendingCameraImagePath;
 
     @Nullable
     private TextRecognizer questionLatinRecognizer;
@@ -339,17 +321,10 @@ public class AskStudySaathiActivity
     }
 
     private void registerQuestionImageLaunchers() {
-        questionGalleryLauncher =
-                registerForActivityResult(
-                        new ActivityResultContracts.OpenDocument(),
-                        this::handleSelectedGalleryQuestionImage
-                );
-
-        questionCameraLauncher =
-                registerForActivityResult(
-                        new ActivityResultContracts.TakePicture(),
-                        this::handleCameraQuestionImageResult
-                );
+        questionGalleryLauncher = registerForActivityResult(
+                new StudyPhotoContract(), uri -> {
+                    if (uri != null) handleSelectedGalleryQuestionImage(uri);
+                });
     }
 
     private void setupVoiceQuestionInput() {
@@ -788,75 +763,9 @@ public class AskStudySaathiActivity
     }
 
     private void openQuestionCamera() {
-        if (!isQuestionImageInputAvailable()) {
-            return;
-        }
-
+        if (!isQuestionImageInputAvailable()) return;
         hideKeyboard();
-
-        try {
-            File imageFile =
-                    createQuestionCameraFile();
-
-            pendingCameraImagePath =
-                    imageFile.getAbsolutePath();
-
-            pendingCameraImageUri =
-                    FileProvider.getUriForFile(
-                            this,
-                            getPackageName()
-                                    + ".fileprovider",
-                            imageFile
-                    );
-
-            questionCameraLauncher.launch(
-                    pendingCameraImageUri
-            );
-
-        } catch (IOException exception) {
-            clearPendingCameraImage(
-                    true
-            );
-
-            Snackbar.make(
-                    binding.getRoot(),
-                    "Camera photo के लिए temporary file नहीं बन सकी।",
-                    Snackbar.LENGTH_LONG
-            ).show();
-
-        } catch (IllegalArgumentException exception) {
-            clearPendingCameraImage(
-                    true
-            );
-
-            Snackbar.make(
-                    binding.getRoot(),
-                    "Camera photo provider तैयार नहीं हो सका।",
-                    Snackbar.LENGTH_LONG
-            ).show();
-
-        } catch (ActivityNotFoundException exception) {
-            clearPendingCameraImage(
-                    true
-            );
-
-            Snackbar.make(
-                    binding.getRoot(),
-                    "इस device में Camera app उपलब्ध नहीं है।",
-                    Snackbar.LENGTH_LONG
-            ).show();
-
-        } catch (RuntimeException exception) {
-            clearPendingCameraImage(
-                    true
-            );
-
-            Snackbar.make(
-                    binding.getRoot(),
-                    "Camera शुरू नहीं हो सका।",
-                    Snackbar.LENGTH_LONG
-            ).show();
-        }
+        questionGalleryLauncher.launch(StudyPhotoContract.CAMERA);
     }
 
     private void openQuestionGallery() {
@@ -867,11 +776,7 @@ public class AskStudySaathiActivity
         hideKeyboard();
 
         try {
-            questionGalleryLauncher.launch(
-                    new String[]{
-                            "image/*"
-                    }
-            );
+            questionGalleryLauncher.launch(StudyPhotoContract.GALLERY);
 
         } catch (ActivityNotFoundException exception) {
             Snackbar.make(
@@ -933,79 +838,6 @@ public class AskStudySaathiActivity
         }
 
         return true;
-    }
-
-    @NonNull
-    private File createQuestionCameraFile()
-            throws IOException {
-
-        File imageDirectory =
-                new File(
-                        getCacheDir(),
-                        QUESTION_IMAGE_DIRECTORY
-                );
-
-        if (!imageDirectory.exists()
-                && !imageDirectory.mkdirs()) {
-
-            throw new IOException(
-                    "Question image directory could not be created."
-            );
-        }
-
-        return File.createTempFile(
-                "question_",
-                ".jpg",
-                imageDirectory
-        );
-    }
-
-    private void handleCameraQuestionImageResult(
-            boolean captured
-    ) {
-        if (!isActivityAvailable()) {
-            return;
-        }
-
-        if (!captured
-                || pendingCameraImageUri == null) {
-
-            clearPendingCameraImage(
-                    true
-            );
-
-            Snackbar.make(
-                    binding.getRoot(),
-                    "Camera photo नहीं ली गई।",
-                    Snackbar.LENGTH_SHORT
-            ).show();
-
-            return;
-        }
-
-        questionImageBitmapLoader.cancelCurrentLoad();
-
-        removeOldInternalQuestionImage();
-
-        selectedQuestionImageUri =
-                pendingCameraImageUri;
-
-        selectedQuestionImagePrivatePath =
-                safeText(
-                        pendingCameraImagePath
-                );
-
-        pendingCameraImageUri =
-                null;
-
-        pendingCameraImagePath =
-                null;
-
-        displaySelectedQuestionImage();
-
-        startQuestionImageOcr(
-                selectedQuestionImageUri
-        );
     }
 
     private void handleSelectedGalleryQuestionImage(
@@ -2406,35 +2238,6 @@ public class AskStudySaathiActivity
         }
     }
 
-    private void clearPendingCameraImage(
-            boolean deleteFile
-    ) {
-        if (deleteFile) {
-            String path =
-                    safeText(
-                            pendingCameraImagePath
-                    );
-
-            if (!path.isEmpty()) {
-                File imageFile =
-                        new File(
-                                path
-                        );
-
-                if (imageFile.isFile()) {
-                    //noinspection ResultOfMethodCallIgnored
-                    imageFile.delete();
-                }
-            }
-        }
-
-        pendingCameraImageUri =
-                null;
-
-        pendingCameraImagePath =
-                null;
-    }
-
     private void restoreQuestionImageState(
             @Nullable Bundle savedInstanceState
     ) {
@@ -2479,26 +2282,6 @@ public class AskStudySaathiActivity
                     true;
         }
 
-        String pendingUriText =
-                safeText(
-                        savedInstanceState.getString(
-                                STATE_PENDING_CAMERA_IMAGE_URI
-                        )
-                );
-
-        if (!pendingUriText.isEmpty()) {
-            pendingCameraImageUri =
-                    Uri.parse(
-                            pendingUriText
-                    );
-        }
-
-        pendingCameraImagePath =
-                safeText(
-                        savedInstanceState.getString(
-                                STATE_PENDING_CAMERA_IMAGE_PATH
-                        )
-                );
     }
 
     @Override
@@ -2523,19 +2306,7 @@ public class AskStudySaathiActivity
                 )
         );
 
-        if (pendingCameraImageUri != null) {
-            outState.putString(
-                    STATE_PENDING_CAMERA_IMAGE_URI,
-                    pendingCameraImageUri.toString()
-            );
-        }
 
-        outState.putString(
-                STATE_PENDING_CAMERA_IMAGE_PATH,
-                safeText(
-                        pendingCameraImagePath
-                )
-        );
 
         outState.putString(
                 STATE_LAST_IMAGE_OCR_TEXT,

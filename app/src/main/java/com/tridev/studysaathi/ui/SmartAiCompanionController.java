@@ -1515,6 +1515,7 @@ public final class SmartAiCompanionController {
                 && !(activity instanceof SchoolCurriculumSetupActivity)
                 && !(activity instanceof BookCoverScanActivity)
                 && !(activity instanceof BookContentsScanActivity)
+                && !(activity instanceof com.tridev.studysaathi.photo.StudyPhotoEditorActivity)
                 && !(activity instanceof BookContentsReviewActivity)
                 && !(activity instanceof BookLearningImportActivity)
                 && !(activity instanceof BookChapterBoundaryReviewActivity)

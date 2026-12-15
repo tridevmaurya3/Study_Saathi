@@ -32,8 +32,8 @@ public final class BookContentsTextParser {
     @NonNull
     private static final Pattern TRAILING_PAGE_PATTERN =
             Pattern.compile(
-                    "^(.*?)(?:\\.{2,}|\\s{2,}|\\s)"
-                            + "([0-9]{1,4})\\s*$"
+                    "^(.*?)(?:[.…·•]{2,}\\s*|\\s+|(?<=\\)))"
+                            + "(\\p{Nd}{1,4})\\s*$"
             );
 
     /*
@@ -50,12 +50,12 @@ public final class BookContentsTextParser {
                     "^(?:"
                             + "(chapter|unit|lesson|poem|story|"
                             + "activity|project|appendix|"
-                            + "अध्याय|इकाई|पाठ|कविता|कहानी|"
+                            + "अध्याय|इकाई|पाठः?|कविता|कहानी|"
                             + "गतिविधि|परियोजना|परिशिष्ट)"
                             + "\\s*"
                             + ")?"
-                            + "([0-9]+(?:\\.[0-9]+)*)"
-                            + "\\s*[.\\-:–—)]*\\s+"
+                            + "(\\p{Nd}+(?:\\.\\p{Nd}+)*)"
+                            + "(?:\\s*[.\\-:–—)·•।॥]+\\s*|\\s+)"
                             + "(.+)$",
                     Pattern.CASE_INSENSITIVE
                             | Pattern.UNICODE_CASE
@@ -73,7 +73,7 @@ public final class BookContentsTextParser {
             Pattern.compile(
                     "^(chapter|unit|lesson|poem|story|"
                             + "activity|project|appendix|"
-                            + "अध्याय|इकाई|पाठ|कविता|कहानी|"
+                            + "अध्याय|इकाई|पाठः?|कविता|कहानी|"
                             + "गतिविधि|परियोजना|परिशिष्ट)"
                             + "\\s*[:\\-–—]*\\s+"
                             + "(.+)$",
@@ -198,10 +198,7 @@ public final class BookContentsTextParser {
             @NonNull String originalLine,
             int sourceLineNumber
     ) {
-        String normalizedLine =
-                normalizeDigits(
-                        originalLine
-                );
+        String normalizedLine = originalLine;
 
         PageExtraction pageExtraction =
                 extractTrailingPageNumber(
@@ -224,12 +221,7 @@ public final class BookContentsTextParser {
                             )
                     );
 
-            String chapterNumber =
-                    safeSingleLineText(
-                            numberedMatcher.group(
-                                    2
-                            )
-                    );
+            String chapterNumber = normalizeDigits(safeSingleLineText(numberedMatcher.group(2)));
 
             String chapterTitle =
                     cleanChapterTitle(
@@ -377,9 +369,7 @@ public final class BookContentsTextParser {
 
         try {
             int pageNumber =
-                    Integer.parseInt(
-                            safePageText
-                    );
+                    Integer.parseInt(normalizeDigits(safePageText));
 
             if (pageNumber <= 0
                     || pageNumber
@@ -407,7 +397,7 @@ public final class BookContentsTextParser {
                                 Locale.ROOT
                         )
                         .replaceAll(
-                                "[^\\p{L}\\p{N}]+",
+                                "[^\\p{L}\\p{M}\\p{N}]+",
                                 " "
                         )
                         .trim();
@@ -422,7 +412,7 @@ public final class BookContentsTextParser {
          * केवल page-number वाली line chapter नहीं है।
          */
         if (normalizedHeading.matches(
-                "[0-9]+"
+                "\\p{Nd}+"
         )) {
             return true;
         }
@@ -521,92 +511,12 @@ public final class BookContentsTextParser {
     }
 
     @NonNull
-    private static String normalizeDigits(
-            @NonNull String value
-    ) {
-        StringBuilder normalized =
-                new StringBuilder(
-                        value.length()
-                );
-
-        for (int index = 0;
-             index < value.length();
-             index++) {
-
-            char character =
-                    value.charAt(
-                            index
-                    );
-
-            switch (character) {
-                case '०':
-                    normalized.append(
-                            '0'
-                    );
-                    break;
-
-                case '१':
-                    normalized.append(
-                            '1'
-                    );
-                    break;
-
-                case '२':
-                    normalized.append(
-                            '2'
-                    );
-                    break;
-
-                case '३':
-                    normalized.append(
-                            '3'
-                    );
-                    break;
-
-                case '४':
-                    normalized.append(
-                            '4'
-                    );
-                    break;
-
-                case '५':
-                    normalized.append(
-                            '5'
-                    );
-                    break;
-
-                case '६':
-                    normalized.append(
-                            '6'
-                    );
-                    break;
-
-                case '७':
-                    normalized.append(
-                            '7'
-                    );
-                    break;
-
-                case '८':
-                    normalized.append(
-                            '8'
-                    );
-                    break;
-
-                case '९':
-                    normalized.append(
-                            '9'
-                    );
-                    break;
-
-                default:
-                    normalized.append(
-                            character
-                    );
-                    break;
-            }
-        }
-
+    private static String normalizeDigits(@NonNull String value) {
+        StringBuilder normalized = new StringBuilder(value.length());
+        value.codePoints().forEach(character -> {
+            int digit = Character.digit(character, 10);
+            normalized.appendCodePoint(digit >= 0 ? '0' + digit : character);
+        });
         return normalized.toString();
     }
 
@@ -679,6 +589,8 @@ public final class BookContentsTextParser {
                 "पृष्ठ संख्या"
         );
 
+        ignoredHeadings.add("पाठ सूची");
+        ignoredHeadings.add("पाठसूची");
         return ignoredHeadings;
     }
 

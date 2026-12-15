@@ -198,8 +198,16 @@ public final class StudySaathiApplication
         ViewCompat.requestApplyInsets(contentRoot);
     }
 
+    private static boolean isOverlayAttachmentActivity(Activity activity) {
+        return activity instanceof com.tridev.studysaathi.overlay.OverlayPhotoInputActivity
+                || (activity instanceof com.tridev.studysaathi.photo.StudyPhotoEditorActivity
+                && activity.getIntent().getBooleanExtra(
+                        com.tridev.studysaathi.photo.StudyPhotoContract.EXTRA_OVERLAY, false));
+    }
+
     @Override
     public void onActivityStarted(@NonNull Activity activity) {
+        if (isOverlayAttachmentActivity(activity)) return;
         visibleActivityCount++;
         StudyOverlayBubbleService.stop(this);
     }
@@ -219,6 +227,7 @@ public final class StudySaathiApplication
 
     @Override
     public void onActivityStopped(@NonNull Activity activity) {
+        if (isOverlayAttachmentActivity(activity)) return;
         visibleActivityCount = Math.max(0, visibleActivityCount - 1);
         if (visibleActivityCount == 0 && Settings.canDrawOverlays(this)) {
             StudyOverlayBubbleService.start(this);

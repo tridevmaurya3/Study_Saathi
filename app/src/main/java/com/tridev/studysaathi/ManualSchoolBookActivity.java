@@ -1,5 +1,7 @@
 package com.tridev.studysaathi;
 
+import com.tridev.studysaathi.photo.StudyPhotoContract;
+
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -16,7 +18,6 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.FileProvider;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
@@ -82,11 +83,7 @@ public final class ManualSchoolBookActivity
     private SchoolBookRepository
             schoolBookRepository;
 
-    private ActivityResultLauncher<Uri>
-            cameraLauncher;
-
-    private ActivityResultLauncher<String[]>
-            galleryLauncher;
+    private ActivityResultLauncher<Boolean> galleryLauncher;
 
     private final Handler mainThreadHandler =
             new Handler(
@@ -102,12 +99,6 @@ public final class ManualSchoolBookActivity
     @Nullable
     private SchoolCurriculumProfileEntity
             curriculumProfile;
-
-    @Nullable
-    private File pendingCameraFile;
-
-    @Nullable
-    private Uri pendingCameraUri;
 
     @Nullable
     private File selectedCoverFile;
@@ -201,67 +192,10 @@ public final class ManualSchoolBookActivity
     }
 
     private void registerActivityResultLaunchers() {
-        cameraLauncher =
-                registerForActivityResult(
-                        new ActivityResultContracts
-                                .TakePicture(),
-                        pictureSaved -> {
-                            File cameraFile =
-                                    pendingCameraFile;
-
-                            pendingCameraFile =
-                                    null;
-
-                            pendingCameraUri =
-                                    null;
-
-                            if (!Boolean.TRUE.equals(
-                                    pictureSaved
-                            )
-                                    || cameraFile == null
-                                    || !cameraFile.exists()
-                                    || cameraFile.length() <= 0L) {
-
-                                deleteFileQuietly(
-                                        cameraFile
-                                );
-
-                                setCoverOperationState(
-                                        false
-                                );
-
-                                showMessage(
-                                        "Book cover capture नहीं हुआ।"
-                                );
-
-                                return;
-                            }
-
-                            replaceSelectedCover(
-                                    cameraFile,
-                                    "Camera"
-                            );
-
-                            setCoverOperationState(
-                                    false
-                            );
-                        }
-                );
-
-        galleryLauncher =
-                registerForActivityResult(
-                        new ActivityResultContracts
-                                .OpenDocument(),
-                        selectedUri -> {
-                            if (selectedUri == null) {
-                                return;
-                            }
-
-                            copyGalleryImageToPrivateStorage(
-                                    selectedUri
-                            );
-                        }
-                );
+        galleryLauncher = registerForActivityResult(
+                new StudyPhotoContract(), selectedUri -> {
+                    if (selectedUri != null) copyGalleryImageToPrivateStorage(selectedUri);
+                });
     }
 
     private void setupToolbar() {
@@ -658,59 +592,7 @@ public final class ManualSchoolBookActivity
     }
 
     private void captureBookCover() {
-        if (operationInProgress) {
-            return;
-        }
-
-        try {
-            File cameraFile =
-                    createPrivateCoverFile(
-                            "camera"
-                    );
-
-            Uri cameraUri =
-                    FileProvider.getUriForFile(
-                            this,
-                            getPackageName()
-                                    + ".fileprovider",
-                            cameraFile
-                    );
-
-            pendingCameraFile =
-                    cameraFile;
-
-            pendingCameraUri =
-                    cameraUri;
-
-            setCoverOperationState(
-                    true
-            );
-
-            cameraLauncher.launch(
-                    cameraUri
-            );
-
-        } catch (RuntimeException
-                 | IOException exception) {
-
-            deleteFileQuietly(
-                    pendingCameraFile
-            );
-
-            pendingCameraFile =
-                    null;
-
-            pendingCameraUri =
-                    null;
-
-            setCoverOperationState(
-                    false
-            );
-
-            showMessage(
-                    "Camera cover file तैयार नहीं हो सकी।"
-            );
-        }
+        if (!operationInProgress) galleryLauncher.launch(StudyPhotoContract.CAMERA);
     }
 
     private void chooseBookCoverFromGallery() {
@@ -718,11 +600,7 @@ public final class ManualSchoolBookActivity
             return;
         }
 
-        galleryLauncher.launch(
-                new String[]{
-                        "image/*"
-                }
-        );
+        galleryLauncher.launch(StudyPhotoContract.GALLERY);
     }
 
     private void copyGalleryImageToPrivateStorage(
@@ -1898,16 +1776,6 @@ public final class ManualSchoolBookActivity
 
     @Override
     protected void onDestroy() {
-        deleteFileQuietly(
-                pendingCameraFile
-        );
-
-        pendingCameraFile =
-                null;
-
-        pendingCameraUri =
-                null;
-
         fileExecutor.shutdown();
 
         binding =

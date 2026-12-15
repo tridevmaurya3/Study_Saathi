@@ -1,5 +1,7 @@
 package com.tridev.studysaathi.overlay;
 
+import com.tridev.studysaathi.photo.StudyPhotoContract;
+
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -11,10 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.content.ContextCompat;
-import androidx.core.content.FileProvider;
 
-import java.io.File;
-import java.io.IOException;
 
 /**
  * Transparent camera/gallery bridge for the floating Study Saathi overlay.
@@ -26,18 +25,9 @@ import java.io.IOException;
 public final class OverlayPhotoInputActivity extends ComponentActivity {
 
     static final String EXTRA_DOCUMENT_MODE = "overlay_document_mode";
-    private static final String CAMERA_URI = "overlay_camera_uri";
-    private static final String PHOTO_DIRECTORY =
-            "book_cover_cache/overlay_question_images";
-
-    @Nullable
-    private Uri pendingCameraUri;
-
-    private final ActivityResultLauncher<String[]> galleryLauncher =
-            registerForActivityResult(
-                    new ActivityResultContracts.OpenDocument(),
-                    this::handleGalleryResult
-            );
+    private boolean attachmentDelivered;
+    private final ActivityResultLauncher<Boolean> photoLauncher =
+            registerForActivityResult(new StudyPhotoContract(), this::handleGalleryResult);
 
     private final ActivityResultLauncher<String[]> documentLauncher =
             registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
@@ -45,27 +35,12 @@ public final class OverlayPhotoInputActivity extends ComponentActivity {
                 else finish();
             });
 
-    private final ActivityResultLauncher<Uri> cameraLauncher =
-            registerForActivityResult(
-                    new ActivityResultContracts.TakePicture(),
-                    success -> {
-                        if (Boolean.TRUE.equals(success)
-                                && pendingCameraUri != null) {
-                            deliverPhoto(pendingCameraUri);
-                        } else {
-                            finish();
-                        }
-                    }
-            );
-
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        if (savedInstanceState != null) {
-            pendingCameraUri = androidx.core.os.BundleCompat.getParcelable(
-                    savedInstanceState, CAMERA_URI, Uri.class);
-        } else if (getIntent().getBooleanExtra(EXTRA_DOCUMENT_MODE, false)) {
+        if (savedInstanceState != null) return;
+        if (getIntent().getBooleanExtra(EXTRA_DOCUMENT_MODE, false)) {
             try {
                 documentLauncher.launch(new String[]{"text/plain", "application/pdf",
                         "application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
@@ -75,11 +50,6 @@ public final class OverlayPhotoInputActivity extends ComponentActivity {
         } else {
             showSourceChooser();
         }
-    }
-
-    @Override protected void onSaveInstanceState(@NonNull Bundle state) {
-        super.onSaveInstanceState(state);
-        state.putParcelable(CAMERA_URI, pendingCameraUri);
     }
 
     private void showSourceChooser() {
@@ -103,37 +73,11 @@ public final class OverlayPhotoInputActivity extends ComponentActivity {
     }
 
     private void launchGallery() {
-        try {
-            galleryLauncher.launch(new String[]{"image/*"});
-        } catch (RuntimeException error) {
-            finish();
-        }
+        photoLauncher.launch(StudyPhotoContract.GALLERY);
     }
 
     private void launchCamera() {
-        try {
-            File directory = new File(getCacheDir(), PHOTO_DIRECTORY);
-            if (!directory.exists() && !directory.mkdirs()) {
-                finish();
-                return;
-            }
-
-            File imageFile = File.createTempFile(
-                    "overlay_question_",
-                    ".jpg",
-                    directory
-            );
-
-            pendingCameraUri = FileProvider.getUriForFile(
-                    this,
-                    getPackageName() + ".fileprovider",
-                    imageFile
-            );
-
-            cameraLauncher.launch(pendingCameraUri);
-        } catch (IOException | RuntimeException error) {
-            finish();
-        }
+        photoLauncher.launch(StudyPhotoContract.CAMERA);
     }
 
     private void handleGalleryResult(@Nullable Uri imageUri) {
@@ -160,10 +104,26 @@ public final class OverlayPhotoInputActivity extends ComponentActivity {
 
         try {
             ContextCompat.startForegroundService(this, serviceIntent);
+            attachmentDelivered = true;
         } catch (RuntimeException ignored) {
             // The overlay service may have been stopped while the picker was open.
         }
 
         finish();
     }
+    @Override protected void onDestroy() {
+        if (isFinishing() && !attachmentDelivered) {
+            Intent cancel = new Intent(this, StudyOverlayBubbleService.class)
+                    .setAction(StudyOverlayBubbleService.ACTION_ATTACHMENT_CLOSED)
+                    .putExtra(StudyOverlayBubbleService.EXTRA_ATTACHMENT_TOKEN,
+                            getIntent().getIntExtra(StudyOverlayBubbleService.EXTRA_ATTACHMENT_TOKEN, -1));
+            try {
+                ContextCompat.startForegroundService(this, cancel);
+            } catch (RuntimeException ignored) {
+                // The overlay may have been closed while the picker was open.
+            }
+        }
+        super.onDestroy();
+    }
+
 }
