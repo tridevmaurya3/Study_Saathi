@@ -729,7 +729,7 @@
                                 android:layout_marginStart="4dp"
                                 android:layout_weight="1"
                                 android:gravity="center"
-                                android:text="? Doubt Box"
+                                android:text="\? Doubt Box"
                                 android:textAllCaps="false"
                                 android:textSize="13sp"
                                 app:backgroundTint="@color/ss_purple_soft"
