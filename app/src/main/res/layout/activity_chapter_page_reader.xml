@@ -41,9 +41,9 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:paddingStart="12dp"
-                android:paddingTop="12dp"
+                android:paddingTop="7dp"
                 android:paddingEnd="12dp"
-                android:paddingBottom="12dp">
+                android:paddingBottom="7dp">
 
                 <TextView
                     android:id="@+id/chapterPageReaderChapterTitleTextView"
@@ -56,7 +56,7 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="4dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
@@ -132,7 +132,7 @@
                     android:id="@+id/chapterPageReaderMatterCard"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="7dp"
                     app:cardCornerRadius="20dp"
                     app:strokeWidth="1dp">
 
@@ -140,7 +140,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:padding="14dp">
+                        android:padding="8dp">
 
                         <TextView
                             android:id="@+id/chapterPageReaderPageTypeTextView"
@@ -160,7 +160,7 @@
                             android:id="@+id/chapterPageReaderPageTitleTextView"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="14dp"
+                            android:layout_marginTop="8dp"
                             android:text="Learning page title"
                             android:textAppearance="@style/TextAppearance.Material3.TitleLarge"
                             android:textStyle="bold" />
@@ -169,7 +169,7 @@
                             android:id="@+id/chapterPageReaderMatterTextView"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="14dp"
+                            android:layout_marginTop="8dp"
                             android:lineSpacingExtra="6dp"
                             android:text="Easy learning matter will appear here."
                             android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
@@ -193,7 +193,7 @@
                     android:id="@+id/chapterPageReaderImageCard"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="7dp"
                     android:visibility="gone"
                     app:cardCornerRadius="20dp"
                     app:strokeWidth="1dp">
@@ -205,7 +205,7 @@
                         android:adjustViewBounds="true"
                         android:background="?attr/colorSurfaceVariant"
                         android:contentDescription="Book learning page"
-                        android:padding="8dp"
+                        android:padding="5dp"
                         android:scaleType="fitCenter" />
 
                 </com.google.android.material.card.MaterialCardView>
@@ -214,7 +214,7 @@
                     android:id="@+id/chapterPageReaderExamplesCard"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="7dp"
                     android:visibility="gone"
                     app:cardBackgroundColor="?attr/colorPrimaryContainer"
                     app:cardCornerRadius="20dp">
@@ -223,7 +223,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:padding="14dp">
+                        android:padding="8dp">
 
                         <TextView
                             android:layout_width="match_parent"
@@ -237,7 +237,7 @@
                             android:id="@+id/chapterPageReaderExamplesTextView"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
+                            android:layout_marginTop="6dp"
                             android:lineSpacingExtra="5dp"
                             android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
                             android:textColor="?attr/colorOnPrimaryContainer"
@@ -251,7 +251,7 @@
                     android:id="@+id/chapterPageReaderExercisesCard"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="7dp"
                     android:visibility="gone"
                     app:cardBackgroundColor="?attr/colorTertiaryContainer"
                     app:cardCornerRadius="20dp">
@@ -260,7 +260,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:padding="14dp">
+                        android:padding="8dp">
 
                         <TextView
                             android:layout_width="match_parent"
@@ -274,7 +274,7 @@
                             android:id="@+id/chapterPageReaderExercisesTextView"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
+                            android:layout_marginTop="6dp"
                             android:lineSpacingExtra="5dp"
                             android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
                             android:textColor="?attr/colorOnTertiaryContainer"
@@ -290,7 +290,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="40dp"
                     android:gravity="center"
-                    android:padding="12dp"
+                    android:padding="7dp"
                     android:text="No Parent-approved pages are available yet."
                     android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
                     android:visibility="gone" />
@@ -305,7 +305,7 @@
             android:background="?attr/colorSurface"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:padding="12dp">
+            android:padding="7dp">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/chapterPageReaderPreviousButton"

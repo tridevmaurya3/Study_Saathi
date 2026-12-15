@@ -24,17 +24,17 @@
         android:layout_gravity="end|bottom"
         android:gravity="end"
         android:orientation="vertical"
-        android:padding="12dp">
+        android:padding="7dp">
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardSmartAiCompanion"
             android:layout_width="match_parent"
             android:layout_height="680dp"
-            android:layout_marginBottom="8dp"
+            android:layout_marginBottom="5dp"
             android:visibility="gone"
             app:cardBackgroundColor="@color/ss_surface"
-            app:cardCornerRadius="26dp"
-            app:cardElevation="14dp"
+            app:cardCornerRadius="19dp"
+            app:cardElevation="8dp"
             app:strokeColor="@color/ss_blue_border"
             app:strokeWidth="1dp">
 
@@ -43,7 +43,7 @@
                 android:layout_height="match_parent"
                 android:background="@drawable/bg_app_soft_mix"
                 android:orientation="vertical"
-                android:padding="14dp">
+                android:padding="8dp">
 
                 <LinearLayout
                     android:id="@+id/smartAiDragHeader"
@@ -137,7 +137,7 @@
                             android:layout_height="wrap_content"
                             android:background="@color/ss_blue_soft"
                             android:gravity="center"
-                            android:padding="14dp"
+                            android:padding="8dp"
                             android:text="@string/smart_companion_welcome"
                             android:textColor="@color/ss_text_secondary"
                             android:textSize="13sp" />

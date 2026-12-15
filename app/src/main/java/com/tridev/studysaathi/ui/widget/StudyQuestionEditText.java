@@ -28,8 +28,8 @@ import com.tridev.studysaathi.R;
  * यह custom EditText:
  *
  * 1. Question text के अनुसार अपने-आप बड़ा होता है।
- * 2. सामान्य अवस्था में अधिकतम 8 lines दिखाता है।
- * 3. Expanded अवस्था में अधिकतम 16 lines दिखाता है।
+ * 2. सामान्य अवस्था में अधिकतम 3 lines दिखाता है।
+ * 3. Expanded अवस्था में अधिकतम 6 lines दिखाता है।
  * 4. Question box के अंदर swipe करने पर उसी text को scroll करता है।
  * 5. Text के ऊपर या नीचे पहुँचने पर parent screen को scroll करने देता है।
  * 6. Clear और Expand/Collapse buttons को स्वयं manage करता है।
@@ -40,13 +40,13 @@ public final class StudyQuestionEditText
         extends TextInputEditText {
 
     private static final int DEFAULT_MINIMUM_LINES =
-            4;
+            1;
 
     private static final int DEFAULT_MAXIMUM_LINES =
-            8;
+            3;
 
     private static final int EXPANDED_MAXIMUM_LINES =
-            16;
+            6;
 
     private static final float MINIMUM_SCROLL_GESTURE_DISTANCE =
             2f;

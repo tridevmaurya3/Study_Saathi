@@ -4,13 +4,13 @@
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:background="@color/ss_surface" android:elevation="20dp" android:fillViewport="true">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:paddingBottom="12dp">
+        android:orientation="vertical" android:paddingBottom="7dp">
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="6dp"
             android:layout_marginEnd="12dp"
             android:text="Student Learning Center"
             android:textColor="@color/ss_text_primary"
@@ -31,7 +31,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="12dp"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="6dp"
             app:cardBackgroundColor="@color/ss_blue_soft"
             app:cardCornerRadius="18dp"
             app:cardElevation="0dp"
@@ -43,7 +43,7 @@
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:padding="8dp">
+                android:padding="5dp">
 
                 <ImageView
                     android:id="@+id/studyMenuAvatar"
@@ -52,7 +52,7 @@
                     android:background="@drawable/bg_persistent_back"
                     android:clipToOutline="true"
                     android:contentDescription="@null"
-                    android:padding="8dp"
+                    android:padding="5dp"
                     android:src="@drawable/ic_study_person"
                     app:tint="@color/ss_primary" />
 
@@ -86,7 +86,7 @@
 
         <TextView android:tag="study_drawer_section" style="@style/TextAppearance.StudySaathi.Body" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginStart="12dp"
-            android:layout_marginTop="12dp" android:text="LEARN"
+            android:layout_marginTop="7dp" android:text="LEARN"
             android:textColor="@color/ss_text_muted" android:textSize="11sp" android:textStyle="bold" />
         <com.google.android.material.button.MaterialButton android:id="@+id/buttonMenuDashboard"
             style="@style/Widget.StudySaathi.Button.Outlined" android:layout_width="match_parent"
@@ -123,7 +123,7 @@
 
         <TextView android:tag="study_drawer_section" style="@style/TextAppearance.StudySaathi.Body" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginStart="12dp"
-            android:layout_marginTop="12dp" android:text="PLAN &amp; REVISE"
+            android:layout_marginTop="7dp" android:text="PLAN &amp; REVISE"
             android:textColor="@color/ss_text_muted" android:textSize="11sp" android:textStyle="bold" />
         <com.google.android.material.button.MaterialButton android:id="@+id/buttonMenuSmartStudyPlan"
             style="@style/Widget.StudySaathi.Button.Outlined" android:layout_width="match_parent"
@@ -152,7 +152,7 @@
 
         <TextView android:tag="study_drawer_section" style="@style/TextAppearance.StudySaathi.Body" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginStart="12dp"
-            android:layout_marginTop="12dp" android:text="PROGRESS"
+            android:layout_marginTop="7dp" android:text="PROGRESS"
             android:textColor="@color/ss_text_muted" android:textSize="11sp" android:textStyle="bold" />
         <com.google.android.material.button.MaterialButton android:id="@+id/buttonMenuWeeklyStudy"
             style="@style/Widget.StudySaathi.Button.Outlined" android:layout_width="match_parent"
@@ -173,11 +173,11 @@
 
         <com.google.android.material.card.MaterialCardView android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginStart="12dp"
-            android:layout_marginTop="14dp" android:layout_marginEnd="12dp"
+            android:layout_marginTop="8dp" android:layout_marginEnd="12dp"
             app:cardBackgroundColor="@color/ss_blue_soft" app:cardCornerRadius="20dp"
             app:cardElevation="0dp" app:strokeColor="@color/ss_blue_border" app:strokeWidth="1dp">
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:gravity="center" android:orientation="vertical" android:padding="14dp">
+                android:gravity="center" android:orientation="vertical" android:padding="8dp">
                 <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:gravity="center" android:text="समझो • Practise • आगे बढ़ो"
                     android:textColor="@color/ss_primary" android:textSize="14sp" android:textStyle="bold" />

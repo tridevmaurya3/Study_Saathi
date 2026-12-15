@@ -4,7 +4,7 @@
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:background="@drawable/bg_app_soft_mix" android:fillViewport="true">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:padding="12dp">
+        android:orientation="vertical" android:padding="7dp">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:gravity="center_vertical" android:orientation="horizontal"
             android:tag="study_page_header">
@@ -22,20 +22,20 @@
         </LinearLayout>
 
         <com.google.android.material.card.MaterialCardView android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginTop="12dp"
+            android:layout_height="wrap_content" android:layout_marginTop="7dp"
             app:cardBackgroundColor="@color/ss_purple_soft" app:cardCornerRadius="24dp"
             app:cardElevation="0dp" app:strokeColor="@color/ss_purple_border" app:strokeWidth="1dp">
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:padding="14dp" android:text="आज का लक्ष्य चुनें—revise, practise, create या progress review करें।"
+                android:padding="8dp" android:text="आज का लक्ष्य चुनें—revise, practise, create या progress review करें।"
                 android:textColor="@color/ss_text_primary" android:textSize="15sp" android:textStyle="bold" />
         </com.google.android.material.card.MaterialCardView>
 
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="14dp" android:text="REVISION &amp; ASSESSMENT"
+            android:layout_marginTop="8dp" android:text="REVISION &amp; ASSESSMENT"
             android:textColor="@color/ss_text_muted" android:textSize="11sp" android:textStyle="bold" />
         <com.google.android.material.button.MaterialButton android:id="@+id/buttonLabRevision"
             style="@style/Widget.StudySaathi.Button.Outlined" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="6dp" android:text="↻  Unified Revision Center" android:textAllCaps="false"
+            android:layout_marginTop="4dp" android:text="↻  Unified Revision Center" android:textAllCaps="false"
             app:backgroundTint="@color/ss_yellow_soft" app:strokeColor="@color/ss_yellow_border" />
         <com.google.android.material.button.MaterialButton android:id="@+id/buttonLabMockExam"
             style="@style/Widget.StudySaathi.Button.Outlined" android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -51,11 +51,11 @@
             app:backgroundTint="@color/ss_red_soft" app:strokeColor="@color/ss_red_border" />
 
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="14dp" android:text="CREATE &amp; LEARN"
+            android:layout_marginTop="8dp" android:text="CREATE &amp; LEARN"
             android:textColor="@color/ss_text_muted" android:textSize="11sp" android:textStyle="bold" />
         <com.google.android.material.button.MaterialButton android:id="@+id/buttonLabWhiteboard"
             style="@style/Widget.StudySaathi.Button.Outlined" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="6dp" android:text="✎  Interactive Whiteboard" android:textAllCaps="false"
+            android:layout_marginTop="4dp" android:text="✎  Interactive Whiteboard" android:textAllCaps="false"
             app:backgroundTint="@color/ss_green_soft" app:strokeColor="@color/ss_green_border" />
         <com.google.android.material.button.MaterialButton android:id="@+id/buttonLabOffline"
             style="@style/Widget.StudySaathi.Button.Outlined" android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -67,11 +67,11 @@
             app:backgroundTint="@color/ss_purple_soft" app:strokeColor="@color/ss_purple_border" />
 
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="14dp" android:text="ROUTINE &amp; PROGRESS"
+            android:layout_marginTop="8dp" android:text="ROUTINE &amp; PROGRESS"
             android:textColor="@color/ss_text_muted" android:textSize="11sp" android:textStyle="bold" />
         <com.google.android.material.button.MaterialButton android:id="@+id/buttonLabReminders"
             style="@style/Widget.StudySaathi.Button.Outlined" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="6dp" android:text="◷  Smart Study Notifications" android:textAllCaps="false"
+            android:layout_marginTop="4dp" android:text="◷  Smart Study Notifications" android:textAllCaps="false"
             app:backgroundTint="@color/ss_yellow_soft" app:strokeColor="@color/ss_yellow_border" />
         <com.google.android.material.button.MaterialButton android:id="@+id/buttonLabAchievements"
             style="@style/Widget.StudySaathi.Button.Outlined" android:layout_width="match_parent" android:layout_height="wrap_content"

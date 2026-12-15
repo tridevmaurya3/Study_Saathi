@@ -679,7 +679,45 @@ public class AskStudySaathiActivity
         );
     }
 
+    private void showQuestionTools(View anchor) {
+        if (aiAnswerRequestInProgress || activeStudentProfile == null) return;
+        androidx.appcompat.widget.PopupMenu menu = new androidx.appcompat.widget.PopupMenu(this, anchor);
+        menu.getMenu().add("Camera").setOnMenuItemClickListener(item -> {
+            openQuestionCamera();
+            return true;
+        });
+        menu.getMenu().add("Gallery").setOnMenuItemClickListener(item -> {
+            openQuestionGallery();
+            return true;
+        });
+        menu.getMenu().add("Voice").setOnMenuItemClickListener(item -> {
+            startVoiceQuestionInput();
+            return true;
+        });
+        menu.getMenu().add("Resize question field").setOnMenuItemClickListener(item ->
+                binding.buttonToggleQuestionSize.performClick());
+        menu.getMenu().add("Clear question").setOnMenuItemClickListener(item ->
+                binding.buttonClearQuestion.performClick());
+        menu.show();
+    }
+
+    private void showFollowUpComposer(boolean followingUp) {
+        binding.layoutFollowUpQuestion.setVisibility(followingUp ? View.VISIBLE : View.GONE);
+        binding.askPrimaryComposer.setVisibility(followingUp ? View.GONE : View.VISIBLE);
+    }
+
     private void setupClickListeners() {
+        binding.buttonQuestionTools.setOnClickListener(this::showQuestionTools);
+        binding.editQuestion.setOnEditorActionListener((editor, action, event) -> {
+            if (action != EditorInfo.IME_ACTION_SEND || !binding.buttonAskSaathi.isEnabled()) return false;
+            submitQuestion(getCurrentQuestionText());
+            return true;
+        });
+        binding.buttonNewQuestion.setOnClickListener(view -> {
+            showFollowUpComposer(false);
+            binding.editQuestion.setText(null);
+            binding.editQuestion.requestFocus();
+        });
         binding.buttonBack.setOnClickListener(view ->
                 getOnBackPressedDispatcher()
                         .onBackPressed()
@@ -3523,17 +3561,13 @@ public class AskStudySaathiActivity
                 View.VISIBLE
         );
 
-        binding.layoutFollowUpQuestion.setVisibility(
-                View.GONE
-        );
+        showFollowUpComposer(false);
 
         binding.buttonOpenLesson.setVisibility(
                 View.GONE
         );
 
-        binding.buttonAskSaathi.setText(
-                "Smart answer तैयार हो रहा है..."
-        );
+        binding.buttonAskSaathi.setContentDescription("Preparing answer");
 
         disableControlsDuringAiRequest();
 
@@ -3607,9 +3641,7 @@ public class AskStudySaathiActivity
         aiAnswerRequestInProgress =
                 false;
 
-        binding.buttonAskSaathi.setText(
-                R.string.ask_study_saathi_button
-        );
+        binding.buttonAskSaathi.setContentDescription("Send question");
 
         if (activeStudentProfile != null
                 && selectedSchoolSubject != null) {
@@ -3670,9 +3702,7 @@ public class AskStudySaathiActivity
                 true
         );
 
-        binding.layoutFollowUpQuestion.setVisibility(
-                View.VISIBLE
-        );
+        showFollowUpComposer(true);
 
         binding.askSaathiScrollView.post(() ->
                 binding.askSaathiScrollView.smoothScrollTo(
@@ -4130,9 +4160,7 @@ public class AskStudySaathiActivity
                 null
         );
 
-        binding.layoutFollowUpQuestion.setVisibility(
-                View.GONE
-        );
+        showFollowUpComposer(false);
 
         binding.buttonOpenLesson.setVisibility(
                 View.GONE
@@ -4454,6 +4482,7 @@ public class AskStudySaathiActivity
                         : View.GONE
         );
 
+        binding.askComposer.setVisibility(loading ? View.INVISIBLE : View.VISIBLE);
         binding.contentAskSaathi.setVisibility(
                 loading
                         ? View.INVISIBLE

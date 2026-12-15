@@ -9,6 +9,10 @@ import android.os.Looper;
 import android.view.View;
 
 import androidx.annotation.NonNull;
+import androidx.activity.result.contract.ActivityResultContracts;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.tridev.studysaathi.view.StudyWhiteboardView;
+import java.io.OutputStream;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
 
@@ -23,7 +27,6 @@ import com.tridev.studysaathi.data.learning.WhiteboardMathEvaluator;
 
 import java.io.File;
 import java.io.FileOutputStream;
-import java.util.Locale;
 
 /** Smart handwriting whiteboard: dual OCR preview plus verified Study Saathi solving. */
 public final class WhiteboardActivity extends AppCompatActivity {
@@ -31,6 +34,29 @@ public final class WhiteboardActivity extends AppCompatActivity {
     private TextRecognizer latinRecognizer;
     private TextRecognizer devanagariRecognizer;
     private boolean recognitionRunning;
+    private boolean recognitionQueued;
+    private boolean autoRecognitionEnabled = true;
+    private final androidx.activity.result.ActivityResultLauncher<String> exportBoard =
+            registerForActivityResult(new ActivityResultContracts.CreateDocument("image/png"), uri -> {
+                if (uri == null) return;
+                Bitmap image = binding.studyWhiteboard.createBitmap(true);
+                new Thread(() -> {
+                    boolean saved = false;
+                    try (OutputStream output = getContentResolver().openOutputStream(uri)) {
+                        saved = output != null && image.compress(Bitmap.CompressFormat.PNG, 100, output);
+                    } catch (java.io.IOException | RuntimeException ignored) {
+                        // A provider may deny, close, or run out of storage while writing.
+                    } finally {
+                        image.recycle();
+                    }
+                    boolean success = saved;
+                    runOnUiThread(() -> {
+                        if (!isDestroyed()) Snackbar.make(binding.getRoot(),
+                                success ? "Whiteboard saved" : "Could not save the whiteboard",
+                                Snackbar.LENGTH_SHORT).show();
+                    });
+                }, "whiteboard-png").start();
+            });
     @NonNull private String lastDetectedText = "";
     private final Handler handwritingHandler = new Handler(Looper.getMainLooper());
     private final Runnable autoRecognize = () -> recognizeBoard(false);
@@ -44,58 +70,148 @@ public final class WhiteboardActivity extends AppCompatActivity {
                 new DevanagariTextRecognizerOptions.Builder().build());
 
         binding.buttonBack.setOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
-        binding.buttonPen.setOnClickListener(v -> {
-            binding.studyWhiteboard.setEraser(false);
-            binding.textWhiteboardMode.setText("Pen mode • लिखना शुरू करें");
-        });
-        binding.buttonEraser.setOnClickListener(v -> {
-            binding.studyWhiteboard.setEraser(true);
-            binding.textWhiteboardMode.setText("Eraser mode • हटाने के लिए draw करें");
-        });
+        binding.buttonPen.setOnClickListener(v -> selectTool(StudyWhiteboardView.Tool.PEN));
+        binding.buttonEraser.setOnClickListener(v -> selectTool(StudyWhiteboardView.Tool.ERASER));
         binding.buttonUndo.setOnClickListener(v -> binding.studyWhiteboard.undo());
-        binding.buttonClear.setOnClickListener(v -> {
-            handwritingHandler.removeCallbacks(autoRecognize);
-            binding.studyWhiteboard.clearBoard();
-            lastDetectedText = "";
-            binding.textWhiteboardCanvasAnswer.setVisibility(View.GONE);
-            binding.textRecognitionStatus.setText("Whiteboard पर लिखें • Auto recognition चालू है");
-        });
+        binding.buttonRedo.setOnClickListener(v -> binding.studyWhiteboard.redo());
+        binding.buttonClear.setOnClickListener(v -> new MaterialAlertDialogBuilder(this)
+                .setTitle("Clear whiteboard?")
+                .setMessage("You can undo this action.")
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton("Clear", (dialog, which) -> binding.studyWhiteboard.clearBoard())
+                .show());
+        binding.buttonBoardTools.setOnClickListener(this::showBoardTools);
         binding.buttonRecognize.setOnClickListener(v -> recognizeBoard(false));
         binding.buttonSolve.setOnClickListener(v -> solveWithStudySaathi());
-        binding.studyWhiteboard.setOnStrokeCompleteListener(() -> {
-            handwritingHandler.removeCallbacks(autoRecognize);
-            binding.textRecognitionStatus.setText("लिखना पूरा करें • Auto recognition तैयार है…");
-            handwritingHandler.postDelayed(autoRecognize, 950L);
+        binding.studyWhiteboard.setOnBoardChanged(this::onBoardChanged);
+        updateHistoryButtons();
+    }
+
+    private void selectTool(StudyWhiteboardView.Tool tool) {
+        binding.studyWhiteboard.setTool(tool);
+        String[] labels = {"Pen", "Eraser", "Straight line", "Rectangle", "Ellipse"};
+        binding.textWhiteboardMode.setText(labels[tool.ordinal()]);
+    }
+
+    private void showBoardTools(View anchor) {
+        androidx.appcompat.widget.PopupMenu menu = new androidx.appcompat.widget.PopupMenu(this, anchor);
+        for (StudyWhiteboardView.Tool tool : new StudyWhiteboardView.Tool[]{
+                StudyWhiteboardView.Tool.LINE, StudyWhiteboardView.Tool.RECTANGLE, StudyWhiteboardView.Tool.OVAL}) {
+            String name = tool == StudyWhiteboardView.Tool.LINE ? "Straight line"
+                    : tool == StudyWhiteboardView.Tool.RECTANGLE ? "Rectangle" : "Ellipse";
+            menu.getMenu().add(name).setOnMenuItemClickListener(item -> {
+                selectTool(tool);
+                return true;
+            });
+        }
+        menu.getMenu().add("Pen colour").setOnMenuItemClickListener(item -> {
+            String[] labels = {"Navy", "Black", "Blue", "Green", "Red"};
+            int[] colours = {0xff1f3660, 0xff161616, 0xff2455b8, 0xff237349, 0xffaa3037};
+            new MaterialAlertDialogBuilder(this).setTitle("Pen colour")
+                    .setItems(labels, (dialog, which) -> {
+                        binding.studyWhiteboard.setPenColor(colours[which]);
+                        if (binding.studyWhiteboard.getTool() == StudyWhiteboardView.Tool.ERASER) {
+                            selectTool(StudyWhiteboardView.Tool.PEN);
+                        }
+                    }).show();
+            return true;
         });
+        menu.getMenu().add("Stroke thickness").setOnMenuItemClickListener(item -> {
+            int[] widths = {2, 4, 7};
+            new MaterialAlertDialogBuilder(this).setTitle("Stroke thickness")
+                    .setItems(new String[]{"Thin", "Medium", "Thick"}, (dialog, which) ->
+                            binding.studyWhiteboard.setPenWidth(widths[which])).show();
+            return true;
+        });
+        menu.getMenu().add(binding.studyWhiteboard.usesGrid() ? "Hide grid" : "Show grid")
+                .setOnMenuItemClickListener(item -> {
+                    binding.studyWhiteboard.setGrid(!binding.studyWhiteboard.usesGrid());
+                    return true;
+                });
+        menu.getMenu().add(autoRecognitionEnabled ? "Turn off auto recognition" : "Turn on auto recognition")
+                .setOnMenuItemClickListener(item -> {
+                    autoRecognitionEnabled = !autoRecognitionEnabled;
+                    onBoardChanged();
+                    return true;
+                });
+        menu.getMenu().add("Save as PNG").setEnabled(!binding.studyWhiteboard.isBlank())
+                .setOnMenuItemClickListener(item -> {
+                    exportBoard.launch("study-saathi-whiteboard.png");
+                    return true;
+                });
+        menu.show();
+    }
+
+    private void updateHistoryButtons() {
+        binding.buttonUndo.setEnabled(binding.studyWhiteboard.canUndo());
+        binding.buttonRedo.setEnabled(binding.studyWhiteboard.canRedo());
+        binding.buttonClear.setEnabled(!binding.studyWhiteboard.isBlank());
+    }
+
+    private void onBoardChanged() {
+        handwritingHandler.removeCallbacks(autoRecognize);
+        recognitionQueued = false;
+        lastDetectedText = "";
+        binding.textWhiteboardCanvasAnswer.setVisibility(View.GONE);
+        boolean blank = binding.studyWhiteboard.isBlank();
+        binding.textRecognitionStatus.setText(blank ? "Write or draw on the whiteboard"
+                : autoRecognitionEnabled ? "Auto recognition ready" : "Tap Recognize to read handwriting");
+        updateHistoryButtons();
+        if (!blank && autoRecognitionEnabled) handwritingHandler.postDelayed(autoRecognize, 950L);
     }
 
     private void recognizeBoard(boolean solveAfter) {
-        if (recognitionRunning) return;
+        if (recognitionRunning) {
+            recognitionQueued = true;
+            return;
+        }
+        if (binding.studyWhiteboard.isDrawing()) return;
         if (binding.studyWhiteboard.isBlank()) {
             Snackbar.make(binding.getRoot(), "पहले whiteboard पर सवाल लिखें।", Snackbar.LENGTH_SHORT).show();
             return;
         }
         recognitionRunning = true;
         setBusy(true, "Latin + Devanagari handwriting पढ़ी जा रही है…");
+        int revision = binding.studyWhiteboard.getRevision();
         Bitmap bitmap = binding.studyWhiteboard.createBitmap();
         InputImage image = InputImage.fromBitmap(bitmap, 0);
         latinRecognizer.process(image)
                 .addOnSuccessListener(latin -> recognizeDevanagari(
-                        image, safe(latin.getText()), bitmap, solveAfter))
+                        image, safe(latin.getText()), bitmap, solveAfter, revision))
                 .addOnFailureListener(error -> recognizeDevanagari(
-                        image, "", bitmap, solveAfter));
+                        image, "", bitmap, solveAfter, revision))
+                .addOnCanceledListener(() -> finishRecognition("", bitmap, false, revision));
     }
 
     private void recognizeDevanagari(InputImage image, String latinText,
-                                     Bitmap bitmap, boolean solveAfter) {
+                                     Bitmap bitmap, boolean solveAfter, int revision) {
+        if (!isCurrentBoard(revision)) {
+            finishRecognition("", bitmap, false, revision);
+            return;
+        }
         devanagariRecognizer.process(image)
                 .addOnSuccessListener(devanagari -> finishRecognition(
-                        chooseBestText(latinText, devanagari.getText()), bitmap, solveAfter))
-                .addOnFailureListener(error -> finishRecognition(latinText, bitmap, solveAfter));
+                        chooseBestText(latinText, devanagari.getText()), bitmap, solveAfter, revision))
+                .addOnFailureListener(error -> finishRecognition(latinText, bitmap, solveAfter, revision))
+                .addOnCanceledListener(() -> finishRecognition("", bitmap, false, revision));
     }
 
-    private void finishRecognition(String detected, Bitmap bitmap, boolean solveAfter) {
+    private void finishRecognition(String detected, Bitmap bitmap, boolean solveAfter, int revision) {
         recognitionRunning = false;
+        if (!isCurrentBoard(revision)) {
+            bitmap.recycle();
+            if (!isDestroyed() && !isFinishing()) {
+                setBusy(false, binding.textRecognitionStatus.getText().toString());
+                if (recognitionQueued && autoRecognitionEnabled && !binding.studyWhiteboard.isBlank()) {
+                    handwritingHandler.removeCallbacks(autoRecognize);
+                    handwritingHandler.postDelayed(autoRecognize, 250L);
+                }
+            }
+            recognitionQueued = false;
+            return;
+        }
+        recognitionQueued = false;
+        lastDetectedText = detected;
         String quickAnswer = WhiteboardMathEvaluator.evaluate(detected);
         setBusy(false, detected.isEmpty()
                 ? "Handwriting साफ नहीं पढ़ी गई। थोड़ा बड़ा और स्पष्ट लिखकर फिर कोशिश करें।"
@@ -103,7 +219,6 @@ public final class WhiteboardActivity extends AppCompatActivity {
                 ? "OCR preview • Text जाँचें और जरूरत हो तो edit करें।"
                 : "Smart Calculator: " + detected + " = " + quickAnswer
                         + " • Step explanation के लिए Solve with AI दबाएँ।");
-        if (!detected.isEmpty()) lastDetectedText = detected;
         if (!quickAnswer.isEmpty()) {
             binding.textWhiteboardCanvasAnswer.setText(detected + "  =  " + quickAnswer);
             binding.textWhiteboardCanvasAnswer.setVisibility(View.VISIBLE);
@@ -116,7 +231,13 @@ public final class WhiteboardActivity extends AppCompatActivity {
         else bitmap.recycle();
     }
 
+    private boolean isCurrentBoard(int revision) {
+        return !isFinishing() && !isDestroyed() && !binding.studyWhiteboard.isDrawing()
+                && binding.studyWhiteboard.getRevision() == revision;
+    }
+
     private void solveWithStudySaathi() {
+        if (binding.studyWhiteboard.isDrawing()) return;
         if (binding.studyWhiteboard.isBlank()) {
             Snackbar.make(binding.getRoot(), "पहले whiteboard पर सवाल लिखें।", Snackbar.LENGTH_SHORT).show();
             return;
@@ -166,8 +287,8 @@ public final class WhiteboardActivity extends AppCompatActivity {
         String first = safe(latin), second = safe(devanagari);
         if (first.isEmpty()) return second;
         if (second.isEmpty()) return first;
-        boolean secondHasDevanagari = second.matches(".*[\\u0900-\\u097F].*");
-        boolean firstHasDevanagari = first.matches(".*[\\u0900-\\u097F].*");
+        boolean secondHasDevanagari = second.matches("(?s).*[\\u0900-\\u097F].*");
+        boolean firstHasDevanagari = first.matches("(?s).*[\\u0900-\\u097F].*");
         if (secondHasDevanagari && !firstHasDevanagari) return second;
         return second.length() > first.length() ? second : first;
     }

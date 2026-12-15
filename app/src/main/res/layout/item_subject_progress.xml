@@ -4,7 +4,7 @@
     android:id="@+id/cardSubjectProgress"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="13dp"
+    android:layout_marginBottom="8dp"
     app:cardBackgroundColor="@color/ss_surface"
     app:cardCornerRadius="20dp"
     app:cardElevation="0dp"
@@ -15,7 +15,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="14dp">
+        android:padding="8dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -107,7 +107,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="15dp"
+            android:layout_marginTop="8dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -149,7 +149,7 @@
             android:id="@+id/textSubjectQuiz"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="6dp"
             android:fontFamily="sans-serif"
             android:text="@string/analytics_subject_no_quiz"
             android:textColor="@color/ss_text_muted"

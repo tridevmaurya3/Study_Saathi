@@ -7,9 +7,9 @@
     android:background="@color/ss_surface"
     android:orientation="vertical"
     android:paddingStart="12dp"
-    android:paddingTop="12dp"
+    android:paddingTop="7dp"
     android:paddingEnd="12dp"
-    android:paddingBottom="12dp">
+    android:paddingBottom="7dp">
 
     <View
         android:layout_width="44dp"
@@ -20,7 +20,7 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="7dp"
         android:fontFamily="sans-serif-rounded"
         android:text="Study Tools"
         android:textColor="@color/ss_text_primary"
@@ -39,7 +39,7 @@
         android:id="@+id/cardToolRevisionPlanner"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="7dp"
         android:clickable="true"
         android:focusable="true"
         android:foreground="?attr/selectableItemBackground"
@@ -54,7 +54,7 @@
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:padding="14dp">
+            android:padding="8dp">
 
             <TextView
                 android:layout_width="48dp"
@@ -106,7 +106,7 @@
         android:id="@+id/cardToolStudyReminders"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="7dp"
         android:clickable="true"
         android:focusable="true"
         android:visibility="gone"
@@ -122,7 +122,7 @@
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:padding="14dp">
+            android:padding="8dp">
 
             <TextView
                 android:layout_width="48dp"
@@ -172,7 +172,7 @@
         android:id="@+id/cardToolChapterNotes"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="7dp"
         android:clickable="true"
         android:focusable="true"
         android:foreground="?attr/selectableItemBackground"
@@ -187,7 +187,7 @@
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:padding="14dp">
+            android:padding="8dp">
 
             <TextView
                 android:layout_width="48dp"

@@ -177,10 +177,13 @@ public final class StudySaathiApplication
             return;
         }
 
-        // The chapter form keeps its actions outside the scroll area.
+        // Fixed action bars stay above the keyboard on these screens.
         final int bottomInsetTypes = WindowInsetsCompat.Type.systemBars()
                 | WindowInsetsCompat.Type.displayCutout()
-                | (activity instanceof ManualSchoolBookChapterActivity
+                | ((activity instanceof ManualSchoolBookChapterActivity
+                        || activity instanceof AskStudySaathiActivity
+                        || activity instanceof StudentProfileActivity
+                        || activity instanceof ChapterNotesActivity)
                         ? WindowInsetsCompat.Type.ime() : 0);
 
         final int originalLeft = contentRoot.getPaddingLeft();

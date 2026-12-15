@@ -12,9 +12,9 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingStart="12dp"
-        android:paddingTop="14dp"
+        android:paddingTop="8dp"
         android:paddingEnd="12dp"
-        android:paddingBottom="12dp">
+        android:paddingBottom="7dp">
 
         <com.google.android.material.card.MaterialCardView
             android:layout_width="72dp"
@@ -43,7 +43,7 @@
             android:id="@+id/textDrawerProfileName"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="7dp"
             android:fontFamily="sans-serif-rounded"
             android:gravity="center"
             android:text="Student Profile"
@@ -64,7 +64,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="7dp"
             android:orientation="horizontal">
 
             <com.google.android.material.button.MaterialButton
@@ -98,7 +98,7 @@
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="6dp"
             android:background="@color/ss_outline" />
 
         <com.google.android.material.button.MaterialButton
@@ -106,7 +106,7 @@
             style="@style/Widget.StudySaathi.Button.DrawerCompact"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="5dp"
             android:text="@string/study_change_profile_photo"
             android:textAllCaps="false" />
 
@@ -115,7 +115,7 @@
             style="@style/Widget.StudySaathi.Button.DrawerCompact"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="5dp"
             android:gravity="center"
             android:text="Help, Guide &amp; About"
             android:textAllCaps="false"
@@ -125,7 +125,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="6dp"
             android:gravity="center"
             android:lineSpacingExtra="2dp"
             android:text="Profile, goals, reminders, curriculum और backup controls सुरक्षित Parent Mode में उपलब्ध हैं।"

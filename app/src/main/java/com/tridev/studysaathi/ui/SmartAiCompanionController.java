@@ -146,7 +146,7 @@ public final class SmartAiCompanionController {
         int margin = dp(activity, 6);
         int availableWidth = activity.getResources()
                 .getDisplayMetrics().widthPixels - (margin * 2);
-        int panelWidth = Math.min(dp(activity, 440), availableWidth);
+        int panelWidth = Math.max(1, Math.min(dp(activity, 440), availableWidth));
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -339,6 +339,9 @@ public final class SmartAiCompanionController {
         private boolean closed;
         private int normalPanelWidth;
         private int normalCardHeight;
+        private int preferredCardHeight;
+        private int keyboardInset;
+        private boolean attachmentMenuVisible;
         private boolean maximized;
         private float dragDownRawX;
         private float dragDownRawY;
@@ -372,8 +375,10 @@ public final class SmartAiCompanionController {
             composerHost.addView(attachments);
             composerHost.addView(composer);
             composerHost.addView(voiceNote.view());
-            attachments.setVisibilityListener(visible -> companion.findViewById(R.id.smartAiQuickActions)
-                    .setVisibility(visible ? View.GONE : View.VISIBLE));
+            attachments.setVisibilityListener(visible -> {
+                attachmentMenuVisible = visible;
+                fitCardToViewport();
+            });
             conversationContainer = companion.findViewById(
                     R.id.containerSmartAiConversation
             );
@@ -499,6 +504,21 @@ public final class SmartAiCompanionController {
                     (FrameLayout.LayoutParams) panel.getLayoutParams();
             normalPanelWidth = panelParams.width;
             normalCardHeight = card.getLayoutParams().height;
+            preferredCardHeight = normalCardHeight;
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(companion, (view, insets) -> {
+                int ime = insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())
+                        ? insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime()).bottom : 0;
+                View parent = (View) companion.getParent();
+                keyboardInset = StudyScreenLayout.remainingImeInset(ime,
+                        parent == null ? 0 : parent.getPaddingBottom());
+                view.setPadding(0, 0, 0, keyboardInset);
+                if (keyboardInset > 0) panel.setTranslationY(0f);
+                fitCardToViewport();
+                return insets;
+            });
+            companion.addOnLayoutChangeListener((view, left, top, right, bottom,
+                    oldLeft, oldTop, oldRight, oldBottom) -> fitCardToViewport());
+            androidx.core.view.ViewCompat.requestApplyInsets(companion);
 
             addCornerHint("⌜", Gravity.START | Gravity.TOP);
             addCornerHint("⌝", Gravity.END | Gravity.TOP);
@@ -553,6 +573,21 @@ public final class SmartAiCompanionController {
             return event.getActionMasked() == MotionEvent.ACTION_UP;
         }
 
+        private void fitCardToViewport() {
+            if (companion.getHeight() == 0 || card.getVisibility() != View.VISIBLE) return;
+            int available = StudyScreenLayout.availableCompanionHeight(
+                    companion.getHeight(), keyboardInset, dp(activity, 18));
+            int height = Math.min(available, maximized ? available : preferredCardHeight);
+            ViewGroup.LayoutParams params = card.getLayoutParams();
+            if (params.height != height) {
+                params.height = height;
+                card.setLayoutParams(params);
+            }
+            View quickActions = companion.findViewById(R.id.smartAiQuickActions);
+            quickActions.setVisibility(attachmentMenuVisible || available < dp(activity, 330)
+                    ? View.GONE : View.VISIBLE);
+        }
+
         private boolean handleCornerResize(@NonNull MotionEvent event) {
             int edge = dp(activity, 34);
             if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
@@ -573,14 +608,13 @@ public final class SmartAiCompanionController {
                 float dy = event.getRawY() - resizeDownRawY;
                 int width = resizeStartWidth + ((resizeCorner & 1) != 0 ? Math.round(-dx) : Math.round(dx));
                 int height = resizeStartHeight + ((resizeCorner & 4) != 0 ? Math.round(-dy) : Math.round(dy));
-                width = Math.max(dp(activity, 290), Math.min(companion.getWidth() - dp(activity, 12), width));
-                height = Math.max(dp(activity, 360), Math.min(companion.getHeight() - dp(activity, 60), height));
+                int availableWidth = Math.max(1, companion.getWidth() - dp(activity, 12));
+                width = Math.min(availableWidth, Math.max(dp(activity, 280), width));
+                preferredCardHeight = Math.max(dp(activity, 260), height);
                 ViewGroup.LayoutParams panelParams = panel.getLayoutParams();
                 panelParams.width = width;
                 panel.setLayoutParams(panelParams);
-                ViewGroup.LayoutParams cardParams = card.getLayoutParams();
-                cardParams.height = height;
-                card.setLayoutParams(cardParams);
+                fitCardToViewport();
                 return true;
             }
             if (event.getActionMasked() == MotionEvent.ACTION_UP
@@ -597,18 +631,19 @@ public final class SmartAiCompanionController {
             ViewGroup.LayoutParams cardParams = card.getLayoutParams();
             if (!maximized) {
                 normalPanelWidth = panel.getWidth();
-                normalCardHeight = card.getHeight();
+                normalCardHeight = preferredCardHeight;
                 panelParams.width = companion.getWidth() - dp(activity, 12);
                 cardParams.height = companion.getHeight() - dp(activity, 72);
                 panel.setTranslationX(0f);
                 panel.setTranslationY(0f);
             } else {
                 panelParams.width = normalPanelWidth;
-                cardParams.height = normalCardHeight;
+                preferredCardHeight = normalCardHeight;
             }
             panel.setLayoutParams(panelParams);
             card.setLayoutParams(cardParams);
             maximized = !maximized;
+            fitCardToViewport();
         }
 
         private void showCompanionMenu() {
@@ -830,6 +865,8 @@ public final class SmartAiCompanionController {
             card.setScaleX(0.94f);
             card.setScaleY(0.94f);
             card.setVisibility(View.VISIBLE);
+            aiButton.setVisibility(View.GONE);
+            fitCardToViewport();
             card.animate()
                     .alpha(1f)
                     .scaleX(1f)
@@ -856,6 +893,7 @@ public final class SmartAiCompanionController {
             hideComposerKeyboard();
             card.animate().cancel();
             card.setVisibility(View.GONE);
+            aiButton.setVisibility(View.VISIBLE);
             dismissArea.setVisibility(View.GONE);
         }
 

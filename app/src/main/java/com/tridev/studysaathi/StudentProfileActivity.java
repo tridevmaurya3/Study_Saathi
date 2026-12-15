@@ -2,6 +2,7 @@ package com.tridev.studysaathi;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.View;
 import android.text.TextUtils;
 import android.widget.ArrayAdapter;
 
@@ -12,6 +13,7 @@ import com.google.android.material.snackbar.Snackbar;
 import com.tridev.studysaathi.data.local.entity.StudentProfileEntity;
 import com.tridev.studysaathi.data.repository.StudentProfileRepository;
 import com.tridev.studysaathi.databinding.ActivityStudentProfileBinding;
+import com.tridev.studysaathi.ui.StudyScreenLayout;
 
 public class StudentProfileActivity extends AppCompatActivity {
 
@@ -44,6 +46,11 @@ public class StudentProfileActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         binding = ActivityStudentProfileBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
+        if (StudyScreenLayout.stackProfileFields(getResources().getConfiguration().screenWidthDp,
+                getResources().getConfiguration().fontScale)) {
+            stackProfileFields(binding.profileBoardAndClass);
+            stackProfileFields(binding.profileLanguages);
+        }
 
         studentProfileRepository = new StudentProfileRepository(this);
         setupDropdowns();
@@ -81,6 +88,20 @@ public class StudentProfileActivity extends AppCompatActivity {
                 getExplanationDisplayLabel(
                         StudentProfileEntity.EXPLANATION_LANGUAGE_HINGLISH),
                 false);
+    }
+
+    private static void stackProfileFields(android.widget.LinearLayout row) {
+        row.setOrientation(android.widget.LinearLayout.VERTICAL);
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View field = row.getChildAt(i);
+            android.widget.LinearLayout.LayoutParams params =
+                    (android.widget.LinearLayout.LayoutParams) field.getLayoutParams();
+            params.width = android.view.ViewGroup.LayoutParams.MATCH_PARENT;
+            params.weight = 0;
+            params.setMarginStart(0);
+            if (i > 0) params.topMargin = Math.round(8 * row.getResources().getDisplayMetrics().density);
+            field.setLayoutParams(params);
+        }
     }
 
     private void setupClickListeners() {
