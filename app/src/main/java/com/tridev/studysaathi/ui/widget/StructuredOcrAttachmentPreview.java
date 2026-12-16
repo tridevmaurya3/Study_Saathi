@@ -20,7 +20,8 @@ public final class StructuredOcrAttachmentPreview extends LinearLayout {
         addView(toggle, new LayoutParams(-1, -2));
         scroll = new ScrollView(context);
         content = new StructuredOcrView(context);
-        content.setPadding(8, 8, 8, 8);
+        int padding = Math.round(8 * getResources().getDisplayMetrics().density);
+        content.setPadding(padding, padding, padding, padding);
         scroll.addView(content);
         addView(scroll, new LayoutParams(-1, Math.round(144 * getResources().getDisplayMetrics().density)));
         scroll.setVisibility(GONE);
@@ -43,7 +44,10 @@ public final class StructuredOcrAttachmentPreview extends LinearLayout {
             toggle.setText("Preview: " + name);
         }
         toggle.setEnabled(!busy);
-        if (busy) scroll.setVisibility(GONE);
+        if (busy) {
+            scroll.setVisibility(GONE);
+            toggle.setText("Preview: " + name);
+        }
         setVisibility(VISIBLE);
     }
 }
