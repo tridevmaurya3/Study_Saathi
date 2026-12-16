@@ -33,20 +33,20 @@ public final class GroundingTransparencyFormatter {
         if (result.isGrounded()) {
             switch (languageMode) {
                 case ENGLISH:
-                    return "🔎 Book evidence: page "
+                    return "🔎 Saved chapter evidence: page "
                             + approved
                             + " • Citation coverage "
                             + coverage;
 
                 case HINDI:
-                    return "🔎 पुस्तक प्रमाण: पृष्ठ "
+                    return "🔎 सेव अध्याय प्रमाण: पृष्ठ "
                             + approved
                             + " • उद्धरण कवरेज "
                             + coverage;
 
                 case HINGLISH:
                 default:
-                    return "🔎 Book evidence: page "
+                    return "🔎 Saved chapter evidence: page "
                             + approved
                             + " • Citation coverage "
                             + coverage;
@@ -56,14 +56,14 @@ public final class GroundingTransparencyFormatter {
         if (result.needsCitationCaution()) {
             switch (languageMode) {
                 case ENGLISH:
-                    return "ⓘ Book evidence was available on page "
+                    return "ⓘ Saved chapter evidence was available on page "
                             + approved
                             + ", but the answer did not include an exact page citation"
                             + " • Coverage "
                             + coverage;
 
                 case HINDI:
-                    return "ⓘ पुस्तक प्रमाण पृष्ठ "
+                    return "ⓘ सेव अध्याय प्रमाण पृष्ठ "
                             + approved
                             + " पर उपलब्ध था, लेकिन उत्तर में सटीक पृष्ठ उद्धरण नहीं दिया गया"
                             + " • कवरेज "
@@ -71,7 +71,7 @@ public final class GroundingTransparencyFormatter {
 
                 case HINGLISH:
                 default:
-                    return "ⓘ Book evidence page "
+                    return "ⓘ Saved chapter evidence page "
                             + approved
                             + " पर available था, लेकिन answer में exact page citation नहीं आया"
                             + " • Coverage "

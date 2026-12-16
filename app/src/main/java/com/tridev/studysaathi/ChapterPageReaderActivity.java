@@ -497,6 +497,7 @@ public final class ChapterPageReaderActivity
                                 + (currentPageIndex + 1)
                                 + " of "
                                 + pages.size()
+                                + " • Saved page " + page.getPageOrder()
                 );
         binding.chapterPageReaderCounterTextView.append("\n" + com.tridev.studysaathi.data.content.storage.MaterialStorageSummary.pageLabel(page)
                 + "\nChapter — " + com.tridev.studysaathi.data.content.storage.MaterialStorageSummary.pages(pages).label());

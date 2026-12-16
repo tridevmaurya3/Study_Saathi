@@ -4343,40 +4343,17 @@ public class AskStudySaathiActivity
             return;
         }
 
-        Intent lessonIntent =
-                new Intent(
-                        AskStudySaathiActivity.this,
-                        LessonActivity.class
-                );
-
-        lessonIntent.putExtra(
-                LessonActivity.EXTRA_SUBJECT_NAME,
-                selectedSubjectName
-        );
-
-        lessonIntent.putExtra(
-                LessonActivity.EXTRA_CHAPTER_TITLE,
-                selectedChapter.getDisplayTitle()
-        );
-
-        lessonIntent.putExtra(
-                LessonActivity.EXTRA_CHAPTER_DESCRIPTION,
-                selectedChapter.getChapterDescription()
-        );
-
-        lessonIntent.putExtra(
-                LessonActivity.EXTRA_STUDENT_CLASS,
-                activeStudentProfile.getStudentClass()
-        );
-
-        lessonIntent.putExtra(
-                LessonActivity.EXTRA_EDUCATION_BOARD,
-                activeStudentProfile.getEducationBoard()
-        );
-
-        startActivity(
-                lessonIntent
-        );
+        try {
+            Intent lessonIntent = com.tridev.studysaathi.navigation.ExactSchoolBookLessonIntentFactory.create(
+                    this, selectedChapter, selectedSubjectName,
+                    activeStudentProfile.getStudentClass(), activeStudentProfile.getEducationBoard());
+            lessonIntent.putExtra(LessonActivity.EXTRA_EXPECTED_PROFILE_ID,
+                    activeStudentProfile.getProfileId());
+            startActivity(lessonIntent);
+        } catch (IllegalArgumentException | IllegalStateException error) {
+            Snackbar.make(binding.getRoot(), "Selected chapter is not available. Please refresh the subject.",
+                    Snackbar.LENGTH_LONG).show();
+        }
     }
 
     private void openDoubtHistory() {

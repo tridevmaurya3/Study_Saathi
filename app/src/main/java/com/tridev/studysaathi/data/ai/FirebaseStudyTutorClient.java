@@ -411,8 +411,9 @@ public final class FirebaseStudyTutorClient {
             String reference = limitText(request.getApprovedChapterReference(), 12000);
             if (!reference.isEmpty()) {
                 contextPrompt.append("\nAnswer from the relevant approved chapter text. ")
-                        .append("If it does not answer the question, say so. Cite only printed page ")
-                        .append("numbers in VERIFIED_BOOK_PAGE blocks, with a 'पेज N' or 'Page N' label.");
+                        .append("If it does not answer the question, say so. Cite only saved chapter page ")
+                        .append("numbers in VERIFIED_BOOK_PAGE blocks (not verified printed textbook numbers). Use an explicit 'पुस्तक पृष्ठ N' or 'Page N' ")
+                        .append("label immediately after each textbook-specific claim. Repeat the label for each page.");
                 appendApprovedChapterReference(contextPrompt, reference);
             }
             appendConversationInstructions(contextPrompt,
@@ -421,22 +422,7 @@ public final class FirebaseStudyTutorClient {
             contextPrompt.append("\nCurrent question: ")
                     .append(limitText(request.getQuestion(), 4500));
             String prompt = contextPrompt.toString();
-            CloudflareStudyTutor.ask(prompt, new TutorResultCallback() {
-                @Override public void onSuccess(@NonNull SmartTutorAnswerResult result) {
-                    SmartTutorSafetyGuard.GuardedAnswer safe = SmartTutorSafetyGuard.inspectAnswer(
-                            result.getRawAnswerText(), request.getExplanationLanguage());
-                    SmartTutorAnswerResult answer = safe.wasReplacedForSafety()
-                            ? SmartTutorAnswerResult.fromLocalFallback(safe.getAnswerText())
-                            : SmartTutorAnswerResult.fromCloudflare(safe.getAnswerText(), result.getModelName());
-                    PreparedAnswer prepared = prepareAnswerForDelivery(request, answer);
-                    recordSuccessfulConversationTurn(request, prepared.answerResult.getRawAnswerText());
-                    callback.onSuccess(prepared.answerResult);
-                }
-
-                @Override public void onError(@NonNull Throwable error) {
-                    callback.onError(error);
-                }
-            });
+            askCloudflareGrounded(prompt, request, callback, true);
             return;
         }
 
@@ -998,6 +984,49 @@ public final class FirebaseStudyTutorClient {
      * Suspicious answer student को नहीं दिखेगा।
      * उसकी जगह local retry message दिखेगा।
      */
+    // At most one corrective request when exact evidence is available.
+    private void askCloudflareGrounded(String prompt, TutorRequest request,
+                                       TutorResultCallback callback, boolean allowRetry) {
+        CloudflareStudyTutor.ask(prompt, new TutorResultCallback() {
+            @Override public void onSuccess(@NonNull SmartTutorAnswerResult result) {
+                SmartTutorSafetyGuard.GuardedAnswer safe = SmartTutorSafetyGuard.inspectAnswer(
+                        result.getRawAnswerText(), request.getExplanationLanguage());
+                SmartTutorAnswerResult answer = safe.wasReplacedForSafety()
+                        ? SmartTutorAnswerResult.fromLocalFallback(safe.getAnswerText())
+                        : SmartTutorAnswerResult.fromCloudflare(safe.getAnswerText(), result.getModelName());
+                BookAnswerGroundingValidator.Result grounding = BookAnswerGroundingValidator.validate(
+                        answer.getRawAnswerText(), request.getApprovedChapterReference());
+                if (allowRetry && !safe.wasReplacedForSafety()
+                        && grounding.getApprovedPageCount() > 0
+                        && (grounding.needsCitationCaution() || grounding.hasUnsupportedCitation())) {
+                    String correction = prompt + "\n\nRewrite the answer with exact inline page citations. "
+                            + "Use a separate explicit Page N or पुस्तक पृष्ठ N label for each page used. "
+                            + "Only cite VERIFIED_BOOK_PAGE numbers present above. "
+                            + "If no evidence supports a fact, say it is unavailable, not a guessed citation.";
+                    askCloudflareGrounded(correction, request, new TutorResultCallback() {
+                        @Override public void onSuccess(@NonNull SmartTutorAnswerResult corrected) {
+                            callback.onSuccess(corrected);
+                        }
+                        @Override public void onError(@NonNull Throwable error) {
+                            // Keep the first answer with its real warning if retry is unavailable.
+                            PreparedAnswer prepared = prepareAnswerForDelivery(request, answer);
+                            recordSuccessfulConversationTurn(request, prepared.answerResult.getRawAnswerText());
+                            callback.onSuccess(prepared.answerResult);
+                        }
+                    }, false);
+                    return;
+                }
+                PreparedAnswer prepared = prepareAnswerForDelivery(request, answer);
+                recordSuccessfulConversationTurn(request, prepared.answerResult.getRawAnswerText());
+                callback.onSuccess(prepared.answerResult);
+            }
+
+            @Override public void onError(@NonNull Throwable error) {
+                callback.onError(error);
+            }
+        });
+    }
+
     @NonNull
     private PreparedAnswer prepareAnswerForDelivery(
             @NonNull TutorRequest request,
@@ -1034,14 +1063,15 @@ public final class FirebaseStudyTutorClient {
                     baseAnswerResult.getRawAnswerText()
                             + "\n\n" + GroundingTransparencyFormatter.format(
                             grounding, request.getExplanationLanguage()));
-        } else if (grounding.isGrounded()
-                && baseAnswerResult.getAnswerSource()
-                == SmartTutorAnswerResult.AnswerSource.FIREBASE_AI) {
-            baseAnswerResult = SmartTutorAnswerResult.fromGroundedFirebaseAi(
-                    baseAnswerResult.getRawAnswerText() + "\n\n"
-                            + GroundingTransparencyFormatter.format(
-                            grounding, request.getExplanationLanguage()),
-                    baseAnswerResult.getModelName());
+        } else if (grounding.isGrounded()) {
+            String withEvidence = baseAnswerResult.getRawAnswerText() + "\n\n"
+                    + GroundingTransparencyFormatter.format(grounding, request.getExplanationLanguage());
+            if (baseAnswerResult.getAnswerSource() == SmartTutorAnswerResult.AnswerSource.FIREBASE_AI) {
+                baseAnswerResult = SmartTutorAnswerResult.fromGroundedFirebaseAi(
+                        withEvidence, baseAnswerResult.getModelName());
+            } else {
+                baseAnswerResult = rebuildAnswerResult(baseAnswerResult, withEvidence);
+            }
         }
 
         SmartTutorAnswerVerifier.VerificationResult
@@ -1898,7 +1928,7 @@ public final class FirebaseStudyTutorClient {
 
         prompt.append(
                 "28A. EXACT PAGE CITATION: Only [[VERIFIED_BOOK_PAGE page=N]] markers may be used "
-                        + "as exact book-page evidence. When an answer or hint uses marked content, cite it "
+                        + "as exact book-page evidence. Markers identify saved chapter page positions, not necessarily printed textbook numbers. When an answer or hint uses marked content, cite it "
                         + "as 📖 पुस्तक पृष्ठ N. Cite only page numbers present in those markers. Never infer "
                         + "a page from chapter order, a chapter range, an image, or conversation text. If the "
                         + "student asks for an exact page and no verified marker is available, clearly say that "

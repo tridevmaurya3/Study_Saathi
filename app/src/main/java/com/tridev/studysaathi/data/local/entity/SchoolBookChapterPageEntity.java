@@ -216,7 +216,7 @@ public final class SchoolBookChapterPageEntity {
     ) {
         this.sourceDocumentPageNumber =
                 Math.max(
-                        1,
+                        0,
                         sourceDocumentPageNumber
                 );
     }
@@ -464,7 +464,8 @@ public final class SchoolBookChapterPageEntity {
     }
 
     public boolean hasReadableContent() {
-        return !introductionEnglish.isEmpty()
+        return !rawOcrText.isEmpty()
+                || !introductionEnglish.isEmpty()
                 || !introductionHindi.isEmpty()
                 || !explanationEnglish.isEmpty()
                 || !explanationHindi.isEmpty()

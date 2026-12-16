@@ -66,8 +66,11 @@ public final class DigitalChapterReference {
     }
 
     public static ExactBookPageCitationBuilder.PageReference fromPage(SchoolBookChapterPageEntity page) {
-        return new ExactBookPageCitationBuilder.PageReference(page.getSourceDocumentPageNumber(),
-                page.getPageTitle(), DigitalChapterFiles.readableText(page));
+        // The scanner records the import-batch index, not a verified printed textbook number.
+        // Chapter order is unique even when additional scan batches restart at source page 1.
+        return new ExactBookPageCitationBuilder.PageReference(page.getPageOrder(),
+                "Saved chapter page " + page.getPageOrder() + " • " + page.getPageTitle(),
+                DigitalChapterFiles.readableText(page));
     }
 
     public static String chapterText(@Nullable SchoolBookChapterContentEntity content) {
@@ -122,7 +125,7 @@ public final class DigitalChapterReference {
         for (ExactBookPageCitationBuilder.PageReference page : relevant) {
             if (page.getPageNumber() > 0) continue;
             String text = page.getContent();
-            String label = "\n\nApproved page text (printed page number unavailable):\n";
+            String label = "\n\nApproved page text (saved page number unavailable):\n";
             int free = 12000 - reference.length() - label.length();
             if (free <= 0) break;
             reference.append(label).append(boundedText(text, Math.min(2000, free)));

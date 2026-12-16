@@ -15,22 +15,23 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import com.tridev.studysaathi.data.local.entity.LessonProgressEntity;
-import com.tridev.studysaathi.data.local.entity
-        .SchoolBookChapterContentEntity;
 import com.tridev.studysaathi.data.local.entity.StudentProfileEntity;
 import com.tridev.studysaathi.data.repository
         .ExactSchoolBookLessonProgressCoordinator;
 import com.tridev.studysaathi.data.repository.LessonProgressRepository;
-import com.tridev.studysaathi.data.repository
-        .SchoolBookChapterContentRepository;
-import com.tridev.studysaathi.data.repository
-        .SchoolBookChapterPageRepository;
 import com.tridev.studysaathi.data.repository.StudentProfileRepository;
 import com.tridev.studysaathi.databinding.ActivityLessonBinding;
 import com.tridev.studysaathi.databinding.DialogLessonCompletedBinding;
 import com.tridev.studysaathi.mapper
         .SchoolBookChapterContentLessonMapper;
 import com.tridev.studysaathi.model.LessonContent;
+import com.tridev.studysaathi.data.learning.SmartLessonSource;
+import com.tridev.studysaathi.data.local.database.StudySaathiDatabase;
+import com.tridev.studysaathi.data.local.entity.SchoolBookChapterEntity;
+import com.tridev.studysaathi.data.local.entity.SchoolBookEntity;
+import com.tridev.studysaathi.data.local.entity.SchoolSubjectEntity;
+import com.tridev.studysaathi.data.ai.FirebaseStudyTutorClient;
+import com.tridev.studysaathi.data.ai.SmartTutorAnswerResult;
 
 import java.util.Locale;
 
@@ -54,6 +55,8 @@ public class LessonActivity extends AppCompatActivity {
     public static final String EXTRA_REVISION_MODE =
             "extra_revision_mode";
 
+    public static final String EXTRA_EXPECTED_PROFILE_ID = "extra_lesson_expected_profile_id";
+
     private static final String PREFERENCES_NAME =
             "study_saathi_reading_preferences";
 
@@ -76,11 +79,11 @@ public class LessonActivity extends AppCompatActivity {
     private LessonProgressRepository lessonProgressRepository;
     private ExactSchoolBookLessonProgressCoordinator
             exactLessonProgressCoordinator;
-    private SchoolBookChapterContentRepository
-            exactChapterContentRepository;
-    private SchoolBookChapterPageRepository
-            exactChapterPageRepository;
 
+    private SmartLessonSource source;
+    private int sourceGeneration;
+    private int reviewGeneration;
+    private boolean chapterOpened;
     private LessonContent lessonContent;
     private LessonProgressEntity currentLessonProgress;
 
@@ -136,16 +139,6 @@ public class LessonActivity extends AppCompatActivity {
                         getIntent()
                 );
 
-        exactChapterContentRepository =
-                new SchoolBookChapterContentRepository(
-                        this
-                );
-
-        exactChapterPageRepository =
-                new SchoolBookChapterPageRepository(
-                        this
-                );
-
         readScreenArguments();
 
         if (subjectName.isEmpty()
@@ -179,156 +172,169 @@ public class LessonActivity extends AppCompatActivity {
         applyReadingTextSize();
         showBookmarkLoadingState();
 
-        loadApprovedExactChapterContent();
-        openPageReaderIfAvailable();
-        markExactChapterOpened();
-        loadActiveStudentAndProgress();
+        // onResume verifies the active profile before loading any chapter content.
     }
 
-    private void openPageReaderIfAvailable() {
-        if (!exactLessonProgressCoordinator
-                .isExactSchoolBookLesson()) {
-            return;
-        }
-
-        long exactChapterRowId =
-                exactLessonProgressCoordinator
-                        .getExactChapterRowId();
-
-        if (exactChapterRowId <= 0L) {
-            return;
-        }
-
-        exactChapterPageRepository
-                .getApprovedPagesForChapter(
-                        exactChapterRowId,
-                        new SchoolBookChapterPageRepository
-                                .PagesCallback() {
-
-                            @Override
-                            public void onSuccess(
-                                    @NonNull java.util.List<com.tridev
-                                            .studysaathi.data.local.entity
-                                            .SchoolBookChapterPageEntity>
-                                            pages
-                            ) {
-                                if (isFinishing()
-                                        || isDestroyed()
-                                        || pages.isEmpty()) {
-                                    return;
-                                }
-
-                                Intent readerIntent =
-                                        ChapterPageReaderActivity
-                                                .createIntent(
-                                                        LessonActivity.this,
-                                                        exactChapterRowId,
-                                                        chapterTitle
-                                                );
-
-                                try {
-                                    startActivity(readerIntent);
-                                    finish();
-                                } catch (RuntimeException exception) {
-                                    Snackbar.make(
-                                            binding.getRoot(),
-                                            "Approved chapter pages could "
-                                                    + "not be opened. "
-                                                    + "Only approved saved "
-                                                    + "content will be shown.",
-                                            Snackbar.LENGTH_LONG
-                                    ).show();
-                                }
-                            }
-
-                            @Override
-                            public void onError(
-                                    @NonNull Exception exception
-                            ) {
-                                if (isFinishing()
-                                        || isDestroyed()) {
-                                    return;
-                                }
-
-                                Snackbar.make(
-                                        binding.getRoot(),
-                                        "Approved pages could not be "
-                                                + "checked. Unverified "
-                                                + "fallback content will "
-                                                + "not be shown.",
-                                        Snackbar.LENGTH_LONG
-                                ).show();
-                            }
-                        }
-                );
+    private boolean isCurrentSource(int generation) {
+        return generation == sourceGeneration && !isFinishing() && !isDestroyed();
     }
 
-    private void loadApprovedExactChapterContent() {
-        if (!exactLessonProgressCoordinator
-                .isExactSchoolBookLesson()) {
-            showApprovedContentUnavailableState();
+    private void loadExactSource(long profileId, int generation) {
+        long chapterId = exactLessonProgressCoordinator.getExactChapterRowId();
+        if (chapterId <= 0L) {
+            showSourceFailure("Chapter reference missing. Reopen the chapter from its subject.", false);
             return;
         }
+        StudySaathiDatabase db = StudySaathiDatabase.getInstance(getApplicationContext());
+        StudySaathiDatabase.databaseWriteExecutor.execute(() -> {
+            try {
+                SchoolBookChapterEntity chapter = db.schoolBookChapterDao().getChapterByRowId(chapterId);
+                SchoolBookEntity book = chapter == null ? null
+                        : db.schoolBookDao().getBookByRowId(chapter.getBookRowId());
+                SchoolSubjectEntity subject = book == null ? null
+                        : db.schoolSubjectDao().getSubjectByRowId(book.getSubjectRowId());
+                if (chapter == null || !chapter.isReadyForChildMode()
+                        || book == null || !book.isActive() || !book.isParentConfirmedMatch()
+                        || subject == null || !subject.isEnabled() || subject.getProfileId() != profileId) {
+                    runOnUiThread(() -> {
+                        if (isCurrentSource(generation)) showSourceFailure(
+                                "This chapter is not available for the active student. Reopen the subject.", false);
+                    });
+                    return;
+                }
+                SmartLessonSource loaded = SmartLessonSource.resolve(
+                        db.schoolBookChapterPageDao().getPagesForChapter(chapterId),
+                        db.schoolBookChapterContentDao().getContentForChapter(chapterId));
+                runOnUiThread(() -> {
+                    if (!isCurrentSource(generation)) return;
+                    source = loaded;
+                    if (source.approvedSummary != null) {
+                        lessonContent = SchoolBookChapterContentLessonMapper.toLessonContent(
+                                chapterTitle, source.approvedSummary);
+                    }
+                    renderSource();
+                    if (!chapterOpened) {
+                        chapterOpened = true;
+                        markExactChapterOpened();
+                    }
+                    loadCurrentBookmarkState();
+                    if (source.hasReadableText()) loadExistingLessonProgress();
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    if (isCurrentSource(generation)) showSourceFailure(
+                            "Chapter content could not be loaded. Please retry.", true);
+                });
+            }
+        });
+    }
 
-        long exactChapterRowId =
-                exactLessonProgressCoordinator
-                        .getExactChapterRowId();
+    private void showSourceFailure(String message, boolean retryable) {
+        source = null;
+        binding.textSourceStatus.setText(message);
+        binding.cardLessonEncouragement.setVisibility(View.GONE);
+        binding.textSourceDetails.setVisibility(View.GONE);
+        binding.buttonOriginalPage.setVisibility(View.GONE);
+        binding.buttonRetrySource.setVisibility(retryable ? View.VISIBLE : View.GONE);
+        binding.buttonRetrySource.setText("Retry");
+        binding.textExplanationHeading.setVisibility(View.GONE);
+        binding.cardExplanation.setVisibility(View.GONE);
+        setOptionalLessonSectionsVisible(false);
+        binding.buttonPractice.setVisibility(View.GONE);
+        binding.cardSmartReview.setVisibility(View.GONE);
+        binding.buttonCompleteLesson.setVisibility(View.GONE);
+        showBookmarkUnavailable();
+    }
 
-        exactChapterContentRepository
-                .getApprovedContentForChapter(
-                        exactChapterRowId,
-                        new SchoolBookChapterContentRepository
-                                .SingleContentCallback() {
+    private void renderSource() {
+        if (source == null) return;
+        String status;
+        switch (source.status) {
+            case AVAILABLE: status = "Digital chapter available"; break;
+            case OCR_PENDING: status = "Saved page available • OCR pending"; break;
+            case APPROVAL_PENDING: status = "Content added • Parent approval pending"; break;
+            default: status = "No chapter content added";
+        }
+        binding.textSourceStatus.setText(status);
+        binding.cardLessonEncouragement.setVisibility(source.hasReadableText() ? View.VISIBLE : View.GONE);
+        String details = source.approvedPageCount + " approved page(s)";
+        if (source.approvedSummary != null) details += " • Approved lesson";
+        if (source.pendingCount > 0) details += " • " + source.pendingCount + " pending item(s)";
+        binding.textSourceDetails.setText(details);
+        binding.textSourceDetails.setVisibility(View.VISIBLE);
+        binding.buttonOriginalPage.setVisibility(source.approvedPageCount > 0 ? View.VISIBLE : View.GONE);
+        binding.buttonRetrySource.setVisibility(View.VISIBLE);
+        binding.buttonRetrySource.setText("Refresh");
+        binding.textExplanationHeading.setVisibility(source.hasReadableText() ? View.VISIBLE : View.GONE);
+        binding.cardExplanation.setVisibility(source.hasReadableText() ? View.VISIBLE : View.GONE);
+        setOptionalLessonSectionsVisible(source.approvedSummary != null);
+        binding.buttonPractice.setVisibility(source.hasReadableText() ? View.VISIBLE : View.GONE);
+        binding.buttonCompleteLesson.setVisibility(source.hasReadableText() ? View.VISIBLE : View.GONE);
+        if (source.approvedSummary != null) {
+            binding.textExplanationHeading.setText(R.string.easy_explanation);
+            showLessonContent();
+        } else if (source.hasReadableText()) {
+            binding.textExplanationHeading.setText("Saved digital chapter text");
+            binding.textExplanation.setText(source.savedText);
+            applyReadingTextSize();
+        }
+    }
 
-                            @Override
-                            public void onSuccess(
-                                    SchoolBookChapterContentEntity
-                                            content
-                            ) {
-                                if (isFinishing()
-                                        || isDestroyed()) {
-                                    return;
-                                }
+    private void openOriginalPages() {
+        if (source == null || source.approvedPageCount == 0) return;
+        startActivity(ChapterPageReaderActivity.createIntent(this,
+                exactLessonProgressCoordinator.getExactChapterRowId(), chapterTitle));
+    }
 
-                                if (content == null) {
-                                    showApprovedContentUnavailableState();
-                                    return;
-                                }
+    private void generateSmartReview() {
+        if (source == null || !source.hasReadableText() || activeProfileId <= 0L) return;
+        final int generation = sourceGeneration;
+        final int review = ++reviewGeneration;
+        String language = selectedLanguageMode == LanguageMode.HINDI ? "Hindi"
+                : selectedLanguageMode == LanguageMode.ENGLISH ? "English" : "Hinglish";
+        String question = "Review " + chapterTitle + ": give an easy explanation, key points, "
+                + "one example if supported, and two practice questions. Use only the supplied approved evidence "
+                + "and cite its saved chapter page numbers where available (not printed textbook numbers). Say when evidence is incomplete.";
+        String reference = source.referenceFor(question);
+        if (reference.isEmpty()) return;
+        binding.cardSmartReview.setVisibility(View.VISIBLE);
+        binding.textSmartReview.setText("Preparing review from relevant approved chapter text…");
+        binding.buttonPractice.setEnabled(false);
+        FirebaseStudyTutorClient.TutorRequest request = new FirebaseStudyTutorClient.TutorRequest(
+                activeStudentName, educationBoard, studentClass, language, subjectName, chapterTitle,
+                question, "", reference, "Standard", "", "Balanced", true);
+        new FirebaseStudyTutorClient(this).askTextQuestionWithResult(request,
+                new FirebaseStudyTutorClient.TutorResultCallback() {
+            @Override public void onSuccess(@NonNull SmartTutorAnswerResult result) {
+                if (!isCurrentSource(generation) || review != reviewGeneration) return;
+                binding.buttonPractice.setEnabled(true);
+                binding.textSmartReview.setTextSize(TypedValue.COMPLEX_UNIT_SP, readingSizeSp);
+                binding.textSmartReview.setText(result.getAnswerSource().getDisplayLabel()
+                        + " • Review based on selected evidence\n\n" + result.getRawAnswerText());
+            }
 
-                                lessonContent =
-                                        SchoolBookChapterContentLessonMapper
-                                                .toLessonContent(
-                                                        chapterTitle,
-                                                        content
-                                                );
-
-                                showApprovedContentAvailableState();
-                                showLessonHeader();
-                                showLessonContent();
-                            }
-
-                            @Override
-                            public void onError(
-                                    @NonNull Exception exception
-                            ) {
-                                if (isFinishing()
-                                        || isDestroyed()) {
-                                    return;
-                                }
-
-                                showApprovedContentUnavailableState();
-                            }
-                        }
-                );
+            @Override public void onError(@NonNull Throwable error) {
+                if (!isCurrentSource(generation) || review != reviewGeneration) return;
+                binding.buttonPractice.setEnabled(true);
+                binding.textSmartReview.setText("AI review unavailable. Saved chapter text is still available. Retry when online.");
+            }
+        });
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        if (binding != null && subjectName != null && !subjectName.isEmpty()
+                && chapterTitle != null && !chapterTitle.isEmpty()) refreshSource();
+    }
 
-        if (activeProfileId > 0L) {
-            loadCurrentBookmarkState();
-        }
+    private void refreshSource() {
+        sourceGeneration++;
+        reviewGeneration++;
+        source = null;
+        loadLessonContent();
+        showApprovedContentLoadingState();
+        loadActiveStudentAndProgress();
     }
 
     private void readScreenArguments() {
@@ -394,44 +400,19 @@ public class LessonActivity extends AppCompatActivity {
     }
 
     private void showApprovedContentLoadingState() {
-        binding.textExplanation.setText(
-                R.string.lesson_approved_content_loading
-        );
+        binding.textSourceStatus.setText("Loading approved chapter…");
+        binding.cardLessonEncouragement.setVisibility(View.GONE);
+        binding.textSourceDetails.setVisibility(View.GONE);
+        binding.buttonOriginalPage.setVisibility(View.GONE);
+        binding.buttonRetrySource.setVisibility(View.GONE);
+        binding.textExplanationHeading.setVisibility(View.GONE);
+        binding.cardExplanation.setVisibility(View.GONE);
+        binding.cardSmartReview.setVisibility(View.GONE);
         setOptionalLessonSectionsVisible(false);
         binding.buttonPractice.setVisibility(View.GONE);
-        binding.buttonCompleteLesson.setEnabled(false);
-    }
-
-    private void showApprovedContentUnavailableState() {
-        lessonContent =
-                new LessonContent(
-                        chapterTitle,
-                        getString(
-                                R.string.lesson_approved_content_missing_en
-                        ),
-                        getString(
-                                R.string.lesson_approved_content_missing_hi
-                        ),
-                        "",
-                        "",
-                        "",
-                        "",
-                        "",
-                        ""
-                );
-
-        showLessonHeader();
-        showLessonContent();
-        setOptionalLessonSectionsVisible(false);
-        binding.buttonPractice.setVisibility(View.GONE);
-        binding.buttonCompleteLesson.setEnabled(false);
+        binding.buttonPractice.setEnabled(true);
         binding.buttonCompleteLesson.setVisibility(View.GONE);
-    }
-
-    private void showApprovedContentAvailableState() {
-        setOptionalLessonSectionsVisible(true);
-        binding.buttonPractice.setVisibility(View.VISIBLE);
-        binding.buttonCompleteLesson.setVisibility(View.VISIBLE);
+        binding.buttonCompleteLesson.setEnabled(false);
     }
 
     private void setOptionalLessonSectionsVisible(
@@ -482,12 +463,12 @@ public class LessonActivity extends AppCompatActivity {
                 changeReadingSize(1f)
         );
 
-        binding.buttonPractice.setOnClickListener(view ->
-                openPracticeQuiz()
-        );
+        binding.buttonPractice.setOnClickListener(view -> generateSmartReview());
+        binding.buttonOriginalPage.setOnClickListener(view -> openOriginalPages());
+        binding.buttonRetrySource.setOnClickListener(view -> refreshSource());
 
         binding.buttonCompleteLesson.setOnClickListener(view -> {
-            if (progressSaveInProgress) {
+            if (source == null || !source.hasReadableText() || progressSaveInProgress) {
                 return;
             }
 
@@ -815,7 +796,10 @@ public class LessonActivity extends AppCompatActivity {
                                             checkedId
                                     );
 
-                            showLessonContent();
+                            reviewGeneration++;
+                            binding.cardSmartReview.setVisibility(View.GONE);
+                            binding.buttonPractice.setEnabled(true);
+                            if (source != null) renderSource();
                         }
                 );
     }
@@ -849,9 +833,7 @@ public class LessonActivity extends AppCompatActivity {
                 )
         );
 
-        binding.textLessonTitle.setText(
-                lessonContent.getLessonTitle()
-        );
+        binding.textLessonTitle.setText(activeStudentName + " · " + subjectName);
     }
 
     @NonNull
@@ -977,6 +959,7 @@ public class LessonActivity extends AppCompatActivity {
     }
 
     private void loadActiveStudentAndProgress() {
+        final int generation = sourceGeneration;
         binding.buttonCompleteLesson.setEnabled(false);
 
         binding.buttonCompleteLesson.setText(
@@ -992,15 +975,17 @@ public class LessonActivity extends AppCompatActivity {
                     public void onSuccess(
                             StudentProfileEntity studentProfile
                     ) {
-                        if (isFinishing() || isDestroyed()) {
+                        if (!isCurrentSource(generation)) {
                             return;
                         }
 
-                        if (studentProfile == null) {
+                        if (studentProfile == null || (getIntent().getLongExtra(EXTRA_EXPECTED_PROFILE_ID, 0L) > 0
+                                && getIntent().getLongExtra(EXTRA_EXPECTED_PROFILE_ID, 0L) != studentProfile.getProfileId())) {
                             activeProfileId = -1L;
 
                             showBookmarkUnavailable();
                             showProgressUnavailable();
+                            showSourceFailure("Active student changed or is unavailable. Reopen the subject.", false);
                             return;
                         }
 
@@ -1022,15 +1007,14 @@ public class LessonActivity extends AppCompatActivity {
 
                         showLessonHeader();
 
-                        loadCurrentBookmarkState();
-                        loadExistingLessonProgress();
+                        loadExactSource(activeProfileId, generation);
                     }
 
                     @Override
                     public void onError(
                             @NonNull Exception exception
                     ) {
-                        if (isFinishing() || isDestroyed()) {
+                        if (!isCurrentSource(generation)) {
                             return;
                         }
 
@@ -1038,12 +1022,14 @@ public class LessonActivity extends AppCompatActivity {
 
                         showBookmarkUnavailable();
                         showProgressUnavailable();
+                        showSourceFailure("Student profile could not be loaded. Please retry.", true);
                     }
                 }
         );
     }
 
     private void loadExistingLessonProgress() {
+        final int generation = sourceGeneration;
         String progressKey =
                 LessonProgressEntity.createProgressKey(
                         activeProfileId,
@@ -1061,7 +1047,7 @@ public class LessonActivity extends AppCompatActivity {
                     public void onSuccess(
                             LessonProgressEntity lessonProgress
                     ) {
-                        if (isFinishing() || isDestroyed()) {
+                        if (!isCurrentSource(generation)) {
                             return;
                         }
 
@@ -1095,7 +1081,7 @@ public class LessonActivity extends AppCompatActivity {
                     public void onError(
                             @NonNull Exception exception
                     ) {
-                        if (isFinishing() || isDestroyed()) {
+                        if (!isCurrentSource(generation)) {
                             return;
                         }
 
@@ -1593,6 +1579,7 @@ public class LessonActivity extends AppCompatActivity {
     }
 
     private void applyReadingTextSize() {
+        binding.textSmartReview.setTextSize(TypedValue.COMPLEX_UNIT_SP, readingSizeSp);
         binding.textExplanation.setTextSize(
                 TypedValue.COMPLEX_UNIT_SP,
                 readingSizeSp
