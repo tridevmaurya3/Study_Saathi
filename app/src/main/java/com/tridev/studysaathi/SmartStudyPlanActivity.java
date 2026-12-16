@@ -633,8 +633,12 @@ public class SmartStudyPlanActivity
                 recommendation.getChapterTitle()
         );
 
-        binding.textRecommendedDescription.setText(
-                recommendation.getChapterDescription()
+        String chapterDescription = recommendation.getChapterDescription();
+        binding.textRecommendedDescription.setText(chapterDescription);
+        binding.textRecommendedDescription.setVisibility(
+                chapterDescription == null || chapterDescription.trim().isEmpty()
+                        ? View.GONE
+                        : View.VISIBLE
         );
 
         binding.buttonStartRecommendedLesson.setVisibility(

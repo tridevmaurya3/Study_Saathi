@@ -140,12 +140,12 @@
     <string name="lesson_celebration_message_two">You did more than complete a lesson—you moved your knowledge and confidence one step forward.</string>
     <string name="lesson_celebration_message_three">Every completed lesson takes you closer to your goals. Your effort is showing.</string>
     <string name="lesson_celebration_message_four">Excellent effort! Breaking difficult concepts into small steps is a sign of a smart learner.</string>
-    <string name="smart_plan_goal_remaining_format">%1$d study actions remain to complete today’s goal.</string>
+    <string name="smart_plan_goal_remaining_format">%1$d study actions remain today.</string>
     <string name="smart_plan_goal_complete">Daily goal complete! You can now do optional revision or practice.</string>
-    <string name="smart_plan_recommendation_description">The next useful task for today based on lesson progress and quiz performance.</string>
+    <string name="smart_plan_recommendation_description">Based on lesson progress and quiz performance.</string>
     <string name="smart_plan_low_score_reason_format">The average quiz score for this chapter is %1$d%%. Revising the lesson and retrying the quiz will help.</string>
     <string name="smart_plan_no_quiz_reason">The lesson is complete, but the quiz for this chapter has not been attempted yet.</string>
-    <string name="smart_plan_next_lesson_reason">This is the next incomplete chapter. Completing it will move course progress forward.</string>
+    <string name="smart_plan_next_lesson_reason">Complete this chapter to advance your course.</string>
     <string name="smart_plan_revision_reason">Available lessons are complete. Revise this chapter to strengthen understanding.</string>
     <string name="smart_plan_no_content_description">Open Subjects and start your first lesson. A personalised recommendation will appear here afterwards.</string>
     <string name="smart_plan_no_recommendation">No recommended chapter is available right now.</string>

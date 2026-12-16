@@ -21,9 +21,7 @@
         %1$d / %2$d
     </string>
 
-    <string name="smart_plan_goal_remaining_format">
-        आज का goal पूरा करने के लिए %1$d study actions बाकी हैं।
-    </string>
+    <string name="smart_plan_goal_remaining_format">आज %1$d study actions बाकी हैं।</string>
 
     <string name="smart_plan_goal_complete">
         Daily goal complete! अब optional revision या practice कर सकते हैं।
@@ -33,9 +31,7 @@
         Recommended Next Step
     </string>
 
-    <string name="smart_plan_recommendation_description">
-        Lesson progress और quiz performance के आधार पर आज का अगला useful task।
-    </string>
+    <string name="smart_plan_recommendation_description">Lesson progress और quiz performance के आधार पर।</string>
 
     <string name="smart_plan_strengthen_title">
         Strengthen This Topic
@@ -57,9 +53,7 @@
         Continue With the Next Lesson
     </string>
 
-    <string name="smart_plan_next_lesson_reason">
-        यह अगला incomplete chapter है। इसे पूरा करने से course progress आगे बढ़ेगी।
-    </string>
+    <string name="smart_plan_next_lesson_reason">Course progress आगे बढ़ाने के लिए यह chapter पूरा करें।</string>
 
     <string name="smart_plan_revision_title">
         Time for Smart Revision
