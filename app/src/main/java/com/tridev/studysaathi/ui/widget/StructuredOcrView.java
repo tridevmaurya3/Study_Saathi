@@ -56,9 +56,9 @@ public final class StructuredOcrView extends LinearLayout {
         removeAllViews();
         StructuredOcr.Document document = StructuredOcr.parse(raw);
         // Retain the existing bilingual contents recognition where it has evidence.
-        boolean table = false;
-        for (StructuredOcr.Block block : document.blocks) if (block.kind == StructuredOcr.Kind.TABLE) table = true;
-        if (!table) {
+        boolean hasTable = false;
+        for (StructuredOcr.Block block : document.blocks) if (block.kind == StructuredOcr.Kind.TABLE) hasTable = true;
+        if (!hasTable) {
             for (com.tridev.studysaathi.ui.OcrReadingFormat.Block block : com.tridev.studysaathi.ui.OcrReadingFormat.parse(raw)) {
                 if (block.kind == com.tridev.studysaathi.ui.OcrReadingFormat.Kind.CONTENTS) {
                     com.tridev.studysaathi.ui.OcrReadingView.render(this, raw, textSize);
