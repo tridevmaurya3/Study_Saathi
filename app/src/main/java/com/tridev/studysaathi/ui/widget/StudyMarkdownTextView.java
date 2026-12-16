@@ -304,6 +304,9 @@ public final class StudyMarkdownTextView
      * Answer Card में Copy और Share buttons जोड़ता है।
      */
     private void ensureAnswerActionBar() {
+        // Main Ask Study Saathi owns the four inline header actions.
+        if (getId() == R.id.textConversationAnswer || getId() == R.id.textSaathiAnswer
+                && getRootView().findViewById(R.id.askSaathiRoot) != null) return;
         if (answerActionsLayout != null) {
             return;
         }

@@ -255,6 +255,7 @@ public class AskStudySaathiActivity
 
         registerVoiceQuestionLauncher();
         registerQuestionImageLaunchers();
+        questionDocumentLauncher = registerForActivityResult(new ActivityResultContracts.OpenDocument(), this::readQuestionDocument);
         readPrefillArguments();
         prepareInitialScreenState();
         setupVoiceQuestionInput();
@@ -512,7 +513,7 @@ public class AskStudySaathiActivity
             @NonNull String spokenQuestion
     ) {
         String currentQuestion =
-                getCurrentQuestionText();
+                activeQuestionEditor().getText().toString().trim();
 
         String finalQuestion;
 
@@ -527,9 +528,8 @@ public class AskStudySaathiActivity
                             + spokenQuestion;
         }
 
-        setQuestionText(
-                finalQuestion
-        );
+        activeQuestionEditor().setText(finalQuestion);
+        activeQuestionEditor().setSelection(activeQuestionEditor().length());
 
         binding.inputQuestion.setError(
                 null
@@ -684,26 +684,158 @@ public class AskStudySaathiActivity
         );
     }
 
+    private ActivityResultLauncher<String[]> questionDocumentLauncher;
+    private boolean questionDocumentLoading;
+    private long documentPickerOwner, documentPickerSubject, documentPickerChapter;
+    private boolean composerExpanded;
+
     private void showQuestionTools(View anchor) {
-        if (aiAnswerRequestInProgress || activeStudentProfile == null) return;
-        androidx.appcompat.widget.PopupMenu menu = new androidx.appcompat.widget.PopupMenu(this, anchor);
-        menu.getMenu().add("Camera").setOnMenuItemClickListener(item -> {
-            openQuestionCamera();
-            return true;
-        });
-        menu.getMenu().add("Gallery").setOnMenuItemClickListener(item -> {
-            openQuestionGallery();
-            return true;
-        });
-        menu.getMenu().add("Voice").setOnMenuItemClickListener(item -> {
-            startVoiceQuestionInput();
-            return true;
-        });
-        menu.getMenu().add("Resize question field").setOnMenuItemClickListener(item ->
-                binding.buttonToggleQuestionSize.performClick());
-        menu.getMenu().add("Clear question").setOnMenuItemClickListener(item ->
-                binding.buttonClearQuestion.performClick());
-        menu.show();
+        if (aiAnswerRequestInProgress || activeStudentProfile == null || questionDocumentLoading) return;
+        android.widget.LinearLayout rows = new android.widget.LinearLayout(this);
+        rows.setOrientation(android.widget.LinearLayout.VERTICAL);
+        android.graphics.drawable.GradientDrawable background = new android.graphics.drawable.GradientDrawable();
+        background.setColor(androidx.core.content.ContextCompat.getColor(this, R.color.ss_surface));
+        background.setCornerRadius(askDp(16));
+        background.setStroke(askDp(1), androidx.core.content.ContextCompat.getColor(this, R.color.ss_blue_border));
+        rows.setBackground(background);
+        rows.setPadding(askDp(8), askDp(4), askDp(8), askDp(4));
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(rows);
+        android.widget.PopupWindow menu = new android.widget.PopupWindow(scroll,
+                Math.min(askDp(245), getResources().getDisplayMetrics().widthPixels - askDp(24)),
+                Math.min(askDp(316), Math.max(askDp(180), anchor.getTop() + askDp(310))), true);
+        menu.setBackgroundDrawable(background);
+        menu.setElevation(askDp(8));
+        menu.setOutsideTouchable(true);
+        String[] labels = {"Camera", "Gallery", "Document / PDF", "Voice Input",
+                "Resize Question Field", "Clear Question", "New Question"};
+        int[] icons = {R.drawable.ic_ask_camera, R.drawable.ic_ask_gallery, R.drawable.ic_ask_document,
+                R.drawable.ic_ask_voice, R.drawable.ic_ask_resize, R.drawable.ic_ask_clear, R.drawable.ic_ask_new};
+        Runnable[] actions = {this::openQuestionCamera, this::openQuestionGallery,
+                this::openQuestionDocument, this::startVoiceQuestionInput,
+                this::resizeActiveQuestionField, this::clearActiveQuestion, this::startNewQuestion};
+        for (int i=0; i<labels.length; i++) {
+            final Runnable action = actions[i];
+            android.widget.TextView item = new android.widget.TextView(this);
+            item.setText(labels[i]);
+            item.setSingleLine(true);
+            item.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            item.setTextSize(14);
+            item.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.ss_text_primary));
+            android.graphics.drawable.Drawable icon = androidx.appcompat.content.res.AppCompatResources.getDrawable(this, icons[i]);
+            if (icon != null) {
+                icon = icon.mutate();
+                icon.setTint(androidx.core.content.ContextCompat.getColor(this, R.color.ss_primary));
+                icon.setBounds(0,0,askDp(22),askDp(22));
+                item.setCompoundDrawablesRelative(icon,null,null,null);
+            }
+            item.setCompoundDrawablePadding(askDp(10));
+            item.setPadding(askDp(8),0,askDp(8),0);
+            rows.addView(item, new android.widget.LinearLayout.LayoutParams(-1,askDp(44)));
+            item.setOnClickListener(v -> { menu.dismiss(); action.run(); });
+        }
+        // The anchored popup flips above the bottom composer when space below is unavailable.
+        menu.showAsDropDown(anchor, 0, -anchor.getHeight());
+    }
+
+    private int askDp(int dp) {
+        return Math.round(dp * getResources().getDisplayMetrics().density);
+    }
+
+    private android.widget.EditText activeQuestionEditor() {
+        return binding.layoutFollowUpQuestion.getVisibility() == View.VISIBLE
+                ? binding.editFollowUpQuestion : binding.editQuestion;
+    }
+
+    private void resizeActiveQuestionField() {
+        composerExpanded = !composerExpanded;
+        android.widget.EditText editor = activeQuestionEditor();
+        editor.setMinLines(composerExpanded ? 3 : 1);
+        editor.setMaxLines(composerExpanded ? 6 : 3);
+        editor.requestFocus();
+    }
+
+    private void clearActiveQuestion() {
+        activeQuestionEditor().setText("");
+        if (selectedQuestionImageUri != null) removeSelectedQuestionImage();
+    }
+
+    private void startNewQuestion() {
+        clearPreviousAnswer();
+        if (selectedQuestionImageUri != null) removeSelectedQuestionImage();
+        binding.editQuestion.setText("");
+        binding.editQuestion.requestFocus();
+    }
+
+    private void openQuestionDocument() {
+        if (!isQuestionImageInputAvailable() || questionDocumentLoading) return;
+        hideKeyboard();
+        documentPickerOwner = activeStudentProfile.getProfileId();
+        documentPickerSubject = selectedSchoolSubject.getSubjectRowId();
+        documentPickerChapter = selectedChapter == null ? 0 : selectedChapter.getChapterRowId();
+        try {
+            questionDocumentLauncher.launch(new String[]{"application/pdf", "text/plain",
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+        } catch (RuntimeException e) {
+            Snackbar.make(binding.getRoot(), "Document picker unavailable", Snackbar.LENGTH_LONG).show();
+        }
+    }
+
+    private void readQuestionDocument(Uri uri) {
+        if (uri == null || activeStudentProfile == null || selectedSchoolSubject == null
+                || documentPickerOwner != activeStudentProfile.getProfileId()
+                || documentPickerSubject != selectedSchoolSubject.getSubjectRowId()
+                || documentPickerChapter != (selectedChapter == null ? 0 : selectedChapter.getChapterRowId())) return;
+        final long owner = activeStudentProfile.getProfileId();
+        final long subject = selectedSchoolSubject.getSubjectRowId();
+        final long chapter = selectedChapter == null ? 0 : selectedChapter.getChapterRowId();
+        questionDocumentLoading = true;
+        Snackbar.make(binding.getRoot(), "Reading document…", Snackbar.LENGTH_SHORT).show();
+        new Thread(() -> {
+            try {
+                com.tridev.studysaathi.overlay.OverlayDocumentText doc =
+                        com.tridev.studysaathi.overlay.OverlayDocumentText.read(getContentResolver(), uri);
+                runOnUiThread(() -> {
+                    if (!isActivityAvailable()) return;
+                    questionDocumentLoading = false;
+                    if (aiAnswerRequestInProgress || activeStudentProfile == null || selectedSchoolSubject == null
+                            || owner != activeStudentProfile.getProfileId() || subject != selectedSchoolSubject.getSubjectRowId()
+                            || chapter != (selectedChapter == null ? 0 : selectedChapter.getChapterRowId())) return;
+                    android.widget.EditText review = new android.widget.EditText(this);
+                    review.setText(doc.text);
+                    review.setMaxLines(9);
+                    review.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+                    new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                            .setTitle(doc.name).setView(review)
+                            .setMessage("Review extracted text before adding it to your question. Only readable text is attached.")
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .setPositiveButton("Attach text", (d,w) -> {
+                                if (aiAnswerRequestInProgress || activeStudentProfile == null || selectedSchoolSubject == null
+                                        || owner != activeStudentProfile.getProfileId()
+                                        || subject != selectedSchoolSubject.getSubjectRowId()
+                                        || chapter != (selectedChapter == null ? 0 : selectedChapter.getChapterRowId())) return;
+                                android.widget.EditText editor = activeQuestionEditor();
+                                String prior = editor.getText() == null ? "" : editor.getText().toString();
+                                String combined = prior + (prior.isEmpty() ? "" : "\n\n")
+                                        + "[Document: " + doc.name + "]\n" + review.getText();
+                                int limit = 5000;
+                                if (combined.length() > limit) {
+                                    Snackbar.make(binding.getRoot(), "Document too long for this question. Select a shorter excerpt.", Snackbar.LENGTH_LONG).show();
+                                    return;
+                                }
+                                editor.setText(combined);
+                                editor.setSelection(editor.length());
+                                editor.requestFocus();
+                            }).show();
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    if (!isActivityAvailable()) return;
+                    questionDocumentLoading = false;
+                    Snackbar.make(binding.getRoot(), e.getMessage() == null ? "Document could not be read" : e.getMessage(), Snackbar.LENGTH_LONG).show();
+                });
+            }
+        }, "ask-document").start();
     }
 
     private void showFollowUpComposer(boolean followingUp) {
@@ -718,19 +850,21 @@ public class AskStudySaathiActivity
             submitQuestion(getCurrentQuestionText());
             return true;
         });
-        binding.buttonNewQuestion.setOnClickListener(view -> {
-            showFollowUpComposer(false);
-            binding.editQuestion.setText(null);
-            binding.editQuestion.requestFocus();
-        });
+        binding.buttonNewQuestion.setOnClickListener(this::showQuestionTools);
         binding.buttonBack.setOnClickListener(view ->
                 getOnBackPressedDispatcher()
                         .onBackPressed()
         );
 
-        binding.buttonDoubtHistory.setOnClickListener(view ->
-                openDoubtHistory()
-        );
+        binding.buttonDoubtHistory.setOnClickListener(view -> {
+            androidx.appcompat.widget.PopupMenu history = new androidx.appcompat.widget.PopupMenu(this, view);
+            history.getMenu().add("Question history").setOnMenuItemClickListener(item -> { openDoubtHistory(); return true; });
+            history.getMenu().add("Important answers").setOnMenuItemClickListener(item -> {
+                if (activeStudentProfile != null) com.tridev.studysaathi.ui.widget.AskAnswerActions.showImportant(this, activeStudentProfile.getProfileId());
+                return true;
+            });
+            history.show();
+        });
 
         binding.buttonQuestionCamera.setOnClickListener(view ->
                 openQuestionCamera()
@@ -1416,7 +1550,7 @@ public class AskStudySaathiActivity
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton("सवाल में रखें", (dialog, which) -> {
                     String editedText = safeText(recognizedText.getText().toString());
-                    if (!editedText.isEmpty()) setQuestionText(editedText);
+                    if (!editedText.isEmpty()) { activeQuestionEditor().setText(editedText); activeQuestionEditor().setSelection(activeQuestionEditor().length()); }
                 })
                 .show();
     }
@@ -3093,6 +3227,10 @@ public class AskStudySaathiActivity
     private void submitQuestion(
             @NonNull String question
     ) {
+        if (questionDocumentLoading) {
+            Snackbar.make(binding.getRoot(), "Please wait for the document to finish reading.", Snackbar.LENGTH_SHORT).show();
+            return;
+        }
         if (aiAnswerRequestInProgress) {
             Snackbar.make(
                     binding.getRoot(),
@@ -3739,8 +3877,7 @@ public class AskStudySaathiActivity
         lastCompletedQuestion =
                 question;
 
-        lastCompletedAnswer =
-                binding.textSaathiAnswer.getText();
+        lastCompletedAnswer = answer;
 
         completedTurnArchived =
                 false;
@@ -4258,18 +4395,15 @@ public class AskStudySaathiActivity
                         R.id.textConversationQuestion
                 );
 
-        TextView archivedAnswer =
-                archivedTurn.findViewById(
-                        R.id.textConversationAnswer
-                );
-
         archivedQuestion.setText(
                 lastCompletedQuestion
         );
 
-        archivedAnswer.setText(
-                lastCompletedAnswer
-        );
+        com.tridev.studysaathi.ui.widget.AskAnswerActions.bind(archivedTurn,
+                activeStudentProfile == null ? 0 : activeStudentProfile.getProfileId(),
+                selectedSchoolSubject == null ? 0 : selectedSchoolSubject.getSubjectRowId(),
+                selectedChapter == null ? 0 : selectedChapter.getChapterRowId(),
+                lastCompletedQuestion, lastCompletedAnswer.toString());
 
         binding.layoutConversationHistory.addView(
                 archivedTurn
