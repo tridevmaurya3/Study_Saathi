@@ -88,8 +88,8 @@ public final class AdvancedTutorCapabilityResolver {
                 has(text, "retest", "re-test", "दोबारा टेस्ट", "फिर से पूछो", "गलत वाले प्रश्न"),
                 "AUTOMATIC RE-TEST: retest missed concepts with changed numbers/wording; do not repeat the memorisable answer verbatim.");
         addIf(found, rules, Capability.FLASHCARDS,
-                has(text, "flashcard", "फ्लैशकार्ड", "cards बनाओ", "कार्ड बनाओ"),
-                "FLASHCARDS: output compact Front | Back pairs; one fact or concept per card, including misconception cards when useful.");
+                SmartFlashcardLabels.isFlashcardRequest(text),
+                SmartFlashcardLabels.PROMPT);
         addIf(found, rules, Capability.READ_ALONG,
                 has(text, "read along", "साथ पढ़ो", "पढ़कर सुनाओ", "line by line", "लाइन बाय लाइन"),
                 "READ-ALONG: split into short speakable lines, pause with a comprehension check after each small section.");

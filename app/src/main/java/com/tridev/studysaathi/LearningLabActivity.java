@@ -21,7 +21,7 @@ public final class LearningLabActivity extends AppCompatActivity {
         binding.buttonLabMockExam.setOnClickListener(v -> tutor(
                 "मेरे current subject और chapter का timed mock test लो। पहले marks और समय बताओ, answers अभी मत दिखाओ।"));
         binding.buttonLabFlashcards.setOnClickListener(v -> tutor(
-                "मेरे current chapter के concise flashcards बनाओ। हर card को Front | Back format में दो।"));
+                "मेरे current chapter के concise flashcards बनाओ। हर card में विषय और कंटेंट के अनुसार उपयुक्त labels दो।"));
         binding.buttonLabMistakes.setOnClickListener(v -> open(MistakeNotebookActivity.class));
         binding.buttonLabWhiteboard.setOnClickListener(v -> open(WhiteboardActivity.class));
         binding.buttonLabReminders.setOnClickListener(v -> open(ReminderSettingsActivity.class));

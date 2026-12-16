@@ -20,6 +20,7 @@ import com.google.firebase.ai.type.GenerativeBackend;
 import com.tridev.studysaathi.data.knowledge.OfflineKnowledgeRepository;
 import com.tridev.studysaathi.data.learning.AdaptiveLearningLevelResolver;
 import com.tridev.studysaathi.data.learning.AdvancedTutorCapabilityResolver;
+import com.tridev.studysaathi.data.learning.SmartFlashcardLabels;
 import com.tridev.studysaathi.data.learning.LearningStylePreference;
 import com.tridev.studysaathi.data.learning.SocraticTutorModeResolver;
 
@@ -416,6 +417,7 @@ public final class FirebaseStudyTutorClient {
             }
             appendConversationInstructions(contextPrompt,
                     limitText(request.getConversationContext(), 3600));
+            contextPrompt.append("\n").append(SmartFlashcardLabels.PROMPT);
             contextPrompt.append("\nCurrent question: ")
                     .append(limitText(request.getQuestion(), 4500));
             String prompt = contextPrompt.toString();
@@ -1001,6 +1003,13 @@ public final class FirebaseStudyTutorClient {
             @NonNull TutorRequest request,
             @NonNull SmartTutorAnswerResult baseAnswerResult
     ) {
+        String normalizedLabels = SmartFlashcardLabels.normalize(
+                baseAnswerResult.getRawAnswerText(), request.getQuestion(),
+                request.getSubjectName(), request.getExplanationLanguage(),
+                request.getConversationContext());
+        if (!normalizedLabels.equals(baseAnswerResult.getRawAnswerText())) {
+            baseAnswerResult = rebuildAnswerResult(baseAnswerResult, normalizedLabels);
+        }
         BookAnswerGroundingValidator.Result grounding =
                 BookAnswerGroundingValidator.validate(
                         baseAnswerResult.getRawAnswerText(),
@@ -1736,6 +1745,11 @@ public final class FirebaseStudyTutorClient {
                     .append(advancedCapabilities.getPromptInstruction())
                     .append("\nUse only capabilities requested or supported by the attached input. ")
                     .append("Never claim that audio, handwriting, diagrams or answers were checked when the required input is absent.\n");
+        }
+
+        if (!advancedCapabilities.includes(AdvancedTutorCapabilityResolver.Capability.FLASHCARDS)) {
+            // Also cover follow-up requests that do not repeat the word flashcards.
+            prompt.append("\n").append(SmartFlashcardLabels.PROMPT).append("\n");
         }
 
         appendApprovedChapterReference(

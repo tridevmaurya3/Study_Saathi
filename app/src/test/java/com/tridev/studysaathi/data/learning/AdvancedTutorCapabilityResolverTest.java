@@ -26,4 +26,11 @@ public class AdvancedTutorCapabilityResolverTest {
         assertTrue(decision.includes(AdvancedTutorCapabilityResolver.Capability.CHAPTER_SUMMARY));
         assertTrue(decision.includes(AdvancedTutorCapabilityResolver.Capability.FLASHCARDS));
     }
+
+    @Test public void capabilityUsesSharedSmartLabelInstructions() {
+        AdvancedTutorCapabilityResolver.Decision decision =
+                AdvancedTutorCapabilityResolver.resolve("फ्लैश कार्ड बनाओ", false);
+        assertTrue(decision.includes(AdvancedTutorCapabilityResolver.Capability.FLASHCARDS));
+        assertTrue(decision.getPromptInstruction().contains(SmartFlashcardLabels.PROMPT));
+    }
 }

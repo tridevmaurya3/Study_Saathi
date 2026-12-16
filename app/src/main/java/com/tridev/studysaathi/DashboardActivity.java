@@ -178,7 +178,7 @@ public class DashboardActivity extends AppCompatActivity {
         binding.buttonQuickMockExam.setOnClickListener(view ->
                 openTutorPrefill("मेरे current subject और chapter का timed mock test लो। पहले marks और समय बताओ, answers अभी मत दिखाओ।"));
         binding.buttonQuickFlashcards.setOnClickListener(view ->
-                openTutorPrefill("मेरे current chapter के concise flashcards Front | Back format में बनाओ।"));
+                openTutorPrefill("मेरे current chapter के concise flashcards विषय और कंटेंट के अनुसार उपयुक्त labels में बनाओ।"));
         binding.buttonQuickMistakes.setOnClickListener(view ->
                 startActivity(new Intent(this, MistakeNotebookActivity.class)));
         binding.buttonQuickWhiteboard.setOnClickListener(view ->
