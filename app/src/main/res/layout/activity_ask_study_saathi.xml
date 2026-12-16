@@ -532,6 +532,39 @@
             android:paddingTop="4dp"
             android:paddingBottom="6dp"
             android:background="@color/ss_surface">
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardPdfQuestionAttachment"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="5dp"
+                android:visibility="gone"
+                app:cardBackgroundColor="@color/ss_green_soft"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/ss_green_border"
+                app:strokeWidth="1dp">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="10dp">
+                    <ImageView android:layout_width="22dp" android:layout_height="22dp"
+                        android:contentDescription="PDF" android:src="@drawable/ic_ask_document"/>
+                    <TextView android:id="@+id/textPdfQuestionAttachment"
+                        android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_weight="1" android:layout_marginStart="6dp"
+                        android:singleLine="true" android:ellipsize="end"
+                        android:textColor="@color/ss_text_primary" android:textSize="13sp"/>
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/buttonRemovePdfQuestionAttachment"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="48dp" android:layout_height="48dp"
+                        android:minWidth="0dp" android:insetTop="0dp" android:insetBottom="0dp"
+                        android:paddingStart="0dp" android:paddingEnd="0dp"
+                        android:contentDescription="Remove PDF attachment" android:text="×" android:textSize="21sp"/>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

@@ -329,7 +329,7 @@ public class AskStudySaathiActivity
                 new StudyPhotoContract(), uri -> {
                     android.util.Log.i("StudyPhotoFlow", "Main AI picker returned: "
                             + (uri == null ? "closed" : "photo"));
-                    if (uri != null) handleSelectedGalleryQuestionImage(uri);
+                    if (uri != null) { clearPdfAttachment(); handleSelectedGalleryQuestionImage(uri); }
                 });
     }
 
@@ -686,6 +686,9 @@ public class AskStudySaathiActivity
 
     private ActivityResultLauncher<String[]> questionDocumentLauncher;
     private boolean questionDocumentLoading;
+    private com.tridev.studysaathi.ui.widget.PdfOcrReview pdfReview;
+    private com.tridev.studysaathi.data.ai.PdfQuestionEvidence pdfAttachment;
+    private long pdfOwner, pdfSubject, pdfChapter;
     private long documentPickerOwner, documentPickerSubject, documentPickerChapter;
     private boolean composerExpanded;
 
@@ -756,6 +759,7 @@ public class AskStudySaathiActivity
     }
 
     private void clearActiveQuestion() {
+        clearPdfAttachment();
         activeQuestionEditor().setText("");
         if (selectedQuestionImageUri != null) removeSelectedQuestionImage();
     }
@@ -789,6 +793,37 @@ public class AskStudySaathiActivity
         final long owner = activeStudentProfile.getProfileId();
         final long subject = selectedSchoolSubject.getSubjectRowId();
         final long chapter = selectedChapter == null ? 0 : selectedChapter.getChapterRowId();
+        String mime = null;
+        String path = uri.getLastPathSegment();
+        try {
+            mime = getContentResolver().getType(uri);
+            try (android.database.Cursor cursor = getContentResolver().query(uri,
+                    new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0)) path = cursor.getString(0);
+            }
+        } catch (RuntimeException ignored) { }
+        if ("application/pdf".equalsIgnoreCase(mime) || (path != null && path.toLowerCase(Locale.ROOT).endsWith(".pdf"))) {
+            questionDocumentLoading = true;
+            pdfReview = new com.tridev.studysaathi.ui.widget.PdfOcrReview(this, uri,
+                    new com.tridev.studysaathi.ui.widget.PdfOcrReview.Listener() {
+                        @Override public void onAttach(com.tridev.studysaathi.data.ai.PdfQuestionEvidence evidence) {
+                            if (!isActivityAvailable() || aiAnswerRequestInProgress || activeStudentProfile == null
+                                    || selectedSchoolSubject == null || owner != activeStudentProfile.getProfileId()
+                                    || subject != selectedSchoolSubject.getSubjectRowId()
+                                    || chapter != (selectedChapter == null ? 0 : selectedChapter.getChapterRowId())) return;
+                            if (selectedQuestionImageUri != null) removeSelectedQuestionImage();
+                            pdfAttachment = evidence; pdfOwner = owner; pdfSubject = subject; pdfChapter = chapter;
+                            binding.textPdfQuestionAttachment.setText(evidence.label());
+                            binding.cardPdfQuestionAttachment.setVisibility(View.VISIBLE);
+                        }
+                        @Override public void onClosed() {
+                            pdfReview = null;
+                            questionDocumentLoading = false;
+                        }
+                    });
+            pdfReview.show();
+            return;
+        }
         questionDocumentLoading = true;
         Snackbar.make(binding.getRoot(), "Reading document…", Snackbar.LENGTH_SHORT).show();
         new Thread(() -> {
@@ -838,6 +873,22 @@ public class AskStudySaathiActivity
         }, "ask-document").start();
     }
 
+    private void clearPdfAttachment() {
+        pdfAttachment = null;
+        if (binding != null) binding.cardPdfQuestionAttachment.setVisibility(View.GONE);
+    }
+
+    private boolean hasPdfAttachmentForScope() {
+        if (pdfAttachment == null) return false;
+        if (activeStudentProfile == null || selectedSchoolSubject == null
+                || pdfOwner != activeStudentProfile.getProfileId()
+                || pdfSubject != selectedSchoolSubject.getSubjectRowId()
+                || pdfChapter != (selectedChapter == null ? 0 : selectedChapter.getChapterRowId())) {
+            clearPdfAttachment(); return false;
+        }
+        return true;
+    }
+
     private void showFollowUpComposer(boolean followingUp) {
         binding.layoutFollowUpQuestion.setVisibility(followingUp ? View.VISIBLE : View.GONE);
         binding.askPrimaryComposer.setVisibility(followingUp ? View.GONE : View.VISIBLE);
@@ -845,6 +896,9 @@ public class AskStudySaathiActivity
 
     private void setupClickListeners() {
         binding.buttonQuestionTools.setOnClickListener(this::showQuestionTools);
+        binding.buttonRemovePdfQuestionAttachment.setOnClickListener(v -> {
+            if (!aiAnswerRequestInProgress) clearPdfAttachment();
+        });
         binding.editQuestion.setOnEditorActionListener((editor, action, event) -> {
             if (action != EditorInfo.IME_ACTION_SEND || !binding.buttonAskSaathi.isEnabled()) return false;
             submitQuestion(getCurrentQuestionText());
@@ -3307,6 +3361,10 @@ public class AskStudySaathiActivity
                 null
         );
 
+        if (hasPdfAttachmentForScope() && pdfAttachment.questionWithEvidence(safeQuestion).isEmpty()) {
+            Snackbar.make(binding.getRoot(), "Question too long for PDF context. Shorten your question or select a shorter PDF excerpt.", Snackbar.LENGTH_LONG).show();
+            return;
+        }
         hideKeyboard();
 
         requestSmartAiAnswer(
@@ -3400,7 +3458,7 @@ public class AskStudySaathiActivity
 
     private void loadGroundedQuestion(String question, @Nullable Uri questionImageUri,
                                       int requestGeneration) {
-        if (selectedChapter == null) {
+        if (hasPdfAttachmentForScope() || selectedChapter == null) {
             prepareGroundedQuestion(question, questionImageUri, requestGeneration, "");
             return;
         }
@@ -3440,6 +3498,12 @@ public class AskStudySaathiActivity
                 new LearningStyleMemoryStore(this).recordAndResolve(
                         activeStudentProfile.getProfileId(), question);
 
+        String aiQuestion = hasPdfAttachmentForScope() ? pdfAttachment.questionWithEvidence(question) : question;
+        if (aiQuestion.isEmpty()) {
+            finishSmartAiLoadingState();
+            Snackbar.make(binding.getRoot(), "PDF context is too large. Shorten the question and retry.", Snackbar.LENGTH_LONG).show();
+            return;
+        }
         FirebaseStudyTutorClient.TutorRequest tutorRequest =
                 new FirebaseStudyTutorClient.TutorRequest(
                         activeStudentProfile.getStudentName(),
@@ -3448,7 +3512,7 @@ public class AskStudySaathiActivity
                         activeStudentProfile.getExplanationLanguage(),
                         selectedSubjectName,
                         getSelectedChapterTitle(),
-                        question,
+                        aiQuestion,
                         tutorMemory.buildContextForNextQuestion(question),
                         chapterReference,
                         adaptiveLevel.getRequestValue(),
@@ -4336,6 +4400,7 @@ public class AskStudySaathiActivity
                 View.GONE
         );
 
+        clearPdfAttachment();
         tutorMemory.clear();
         binding.layoutConversationHistory.removeAllViews();
         binding.layoutConversationHistory.setVisibility(
@@ -4710,6 +4775,7 @@ public class AskStudySaathiActivity
 
     @Override
     protected void onDestroy() {
+        if (pdfReview != null) pdfReview.dismiss();
         questionImageOcrGeneration++;
 
         aiAnswerRequestGeneration++;
