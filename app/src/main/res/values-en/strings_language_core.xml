@@ -91,11 +91,11 @@
 
     <string name="settings_appearance_title">Theme &amp; Language</string>
     <string name="settings_appearance_description">Choose the display mode and interface language for the whole app.</string>
-    <string name="settings_theme_label">APP THEME</string>
+    <string name="settings_theme_label">App theme</string>
     <string name="settings_theme_system">System</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
-    <string name="settings_language_label">APP LANGUAGE</string>
+    <string name="settings_language_label">Language</string>
     <string name="settings_language_hindi">हिन्दी</string>
     <string name="settings_language_english">English</string>
     <string name="settings_language_bilingual">Hinglish</string>
@@ -112,11 +112,11 @@
     <string name="settings_profile_required_status">An active profile is required to use study settings.</string>
     <string name="settings_manage_profiles">Manage Student Profiles</string>
     <string name="settings_daily_goal_title">Daily Study Goal</string>
-    <string name="settings_daily_goal_description">Choose how many study actions the active student should complete each day.</string>
+    <string name="settings_daily_goal_description">Daily study actions</string>
     <string name="settings_goal_one">1 Action</string>
     <string name="settings_goal_three">3 Actions</string>
     <string name="settings_goal_five">5 Actions</string>
-    <string name="settings_daily_goal_status_format">%1$s’s current daily goal: %2$d study actions</string>
+    <string name="settings_daily_goal_status_format">Current goal: %1$d actions/day</string>
     <string name="settings_daily_goal_saved_format">Daily goal set to %1$d study actions.</string>
     <string name="settings_daily_goal_unavailable">Choose an active student profile to change the daily goal.</string>
     <string name="settings_tools_title">Study Tools</string>
@@ -125,7 +125,7 @@
     <string name="settings_notes_button">Open Notes Library</string>
     <string name="settings_doubt_history_button">Open Saved Doubt History</string>
     <string name="settings_offline_data_title">Offline-first Data</string>
-    <string name="settings_offline_data_description">Student profiles, lesson progress, quiz history, revisions, doubts and notes remain available securely on the device.</string>
+    <string name="settings_offline_data_description">Profiles, progress, notes and doubts remain available offline.</string>
     <string name="settings_profile_load_failed">The active student profile could not be loaded.</string>
     <string name="settings_profile_required_message">Choose an active student profile before using this feature.</string>
 

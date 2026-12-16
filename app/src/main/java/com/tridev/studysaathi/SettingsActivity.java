@@ -4,6 +4,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.View;
+import androidx.appcompat.widget.PopupMenu;
+import java.util.List;
 
 import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
@@ -100,6 +102,8 @@ public class SettingsActivity extends AppCompatActivity {
                 getOnBackPressedDispatcher()
                         .onBackPressed()
         );
+
+        binding.rowSettingsProfile.setOnClickListener(view -> showProfileMenu());
 
         binding.buttonManageProfiles.setOnClickListener(view ->
                 openStudentProfiles()
@@ -350,6 +354,11 @@ public class SettingsActivity extends AppCompatActivity {
         binding.textSettingsStudentName.setText(
                 studentProfile.getStudentName()
         );
+        String name = studentProfile.getStudentName();
+        String trimmed = name == null ? "" : name.trim();
+        binding.textSettingsStudentInitial.setText(trimmed.isEmpty() ? "?"
+                : new String(Character.toChars(trimmed.codePointAt(0))).toUpperCase(java.util.Locale.ROOT));
+        binding.textSettingsProfileStatus.setVisibility(View.GONE);
 
         binding.textSettingsStudentDetails.setText(
                 getString(
@@ -391,6 +400,8 @@ public class SettingsActivity extends AppCompatActivity {
 
     private void showNoActiveProfileState() {
         activeStudentProfile = null;
+        binding.textSettingsStudentInitial.setText("?");
+        binding.textSettingsProfileStatus.setVisibility(View.VISIBLE);
 
         selectedDailyGoal =
                 DEFAULT_DAILY_GOAL;
@@ -466,7 +477,6 @@ public class SettingsActivity extends AppCompatActivity {
         binding.textSettingsDailyGoalStatus.setText(
                 getString(
                         R.string.settings_daily_goal_status_format,
-                        activeStudentProfile.getStudentName(),
                         selectedDailyGoal
                 )
         );
@@ -534,6 +544,61 @@ public class SettingsActivity extends AppCompatActivity {
         binding.cardSettingsDailyGoal.setAlpha(
                 enabled ? 1f : 0.60f
         );
+    }
+
+    private void showProfileMenu() {
+        binding.rowSettingsProfile.setEnabled(false);
+        studentProfileRepository.getAllProfiles(new StudentProfileRepository.ProfilesCallback() {
+            @Override
+            public void onSuccess(@NonNull List<StudentProfileEntity> profiles) {
+                if (isFinishing() || isDestroyed()) return;
+                binding.rowSettingsProfile.setEnabled(true);
+                PopupMenu menu = new PopupMenu(SettingsActivity.this, binding.rowSettingsProfile);
+                for (int i = 0; i < profiles.size(); i++) {
+                    StudentProfileEntity profile = profiles.get(i);
+                    menu.getMenu().add(1, i + 1, i, profile.getStudentName() + " • "
+                            + profile.getStudentClass()).setCheckable(true).setChecked(profile.isActive());
+                }
+                menu.getMenu().add(0, 0, profiles.size(), R.string.settings_manage_profiles);
+                menu.setOnMenuItemClickListener(item -> {
+                    if (item.getItemId() == 0) {
+                        openStudentProfiles();
+                    } else {
+                        StudentProfileEntity profile = profiles.get(item.getItemId() - 1);
+                        if (!profile.isActive()) activateSettingsProfile(profile.getProfileId());
+                    }
+                    return true;
+                });
+                menu.show();
+            }
+
+            @Override
+            public void onError(@NonNull Exception exception) {
+                if (isFinishing() || isDestroyed()) return;
+                binding.rowSettingsProfile.setEnabled(true);
+                Snackbar.make(binding.getRoot(), R.string.settings_profile_load_failed,
+                        Snackbar.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private void activateSettingsProfile(long profileId) {
+        showLoadingState(true);
+        setDailyGoalControlsEnabled(false);
+        studentProfileRepository.activateProfile(profileId, new StudentProfileRepository.OperationCallback() {
+            @Override
+            public void onSuccess() {
+                if (!isFinishing() && !isDestroyed()) loadActiveProfile();
+            }
+
+            @Override
+            public void onError(@NonNull Exception exception) {
+                if (isFinishing() || isDestroyed()) return;
+                loadActiveProfile();
+                Snackbar.make(binding.getRoot(), R.string.student_profile_activation_failed,
+                        Snackbar.LENGTH_LONG).show();
+            }
+        });
     }
 
     private void openStudentProfiles() {

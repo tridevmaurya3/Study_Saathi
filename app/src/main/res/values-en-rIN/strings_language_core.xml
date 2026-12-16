@@ -91,11 +91,11 @@
 
     <string name="settings_appearance_title">Theme &amp; Language</string>
     <string name="settings_appearance_description">पूरे app का display mode और interface language चुनें.</string>
-    <string name="settings_theme_label">APP THEME</string>
+    <string name="settings_theme_label">App theme</string>
     <string name="settings_theme_system">System</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
-    <string name="settings_language_label">APP LANGUAGE</string>
+    <string name="settings_language_label">Language</string>
     <string name="settings_language_hindi">हिन्दी</string>
     <string name="settings_language_english">English</string>
     <string name="settings_language_bilingual">Hinglish</string>
@@ -112,11 +112,11 @@
     <string name="settings_profile_required_status">Study settings use करने के लिए active profile जरूरी है.</string>
     <string name="settings_manage_profiles">Manage Student Profiles</string>
     <string name="settings_daily_goal_title">Daily Study Goal</string>
-    <string name="settings_daily_goal_description">Active student के लिए रोज़ पूरे होने वाले study actions चुनें.</string>
+    <string name="settings_daily_goal_description">Daily study actions</string>
     <string name="settings_goal_one">1 Action</string>
     <string name="settings_goal_three">3 Actions</string>
     <string name="settings_goal_five">5 Actions</string>
-    <string name="settings_daily_goal_status_format">%1$s का current daily goal: %2$d study actions</string>
+    <string name="settings_daily_goal_status_format">Current goal: %1$d actions/day</string>
     <string name="settings_daily_goal_saved_format">Daily goal %1$d study actions पर set हो गया.</string>
     <string name="settings_daily_goal_unavailable">Daily goal बदलने के लिए active student profile चुनें.</string>
     <string name="settings_tools_title">Study Tools</string>
@@ -125,7 +125,7 @@
     <string name="settings_notes_button">Open Notes Library</string>
     <string name="settings_doubt_history_button">Open Saved Doubt History</string>
     <string name="settings_offline_data_title">Offline-first Data</string>
-    <string name="settings_offline_data_description">Student profiles, lesson progress, quiz history, revisions, doubts और notes device पर offline safe रहते हैं.</string>
+    <string name="settings_offline_data_description">Profiles, progress, notes और doubts offline सुरक्षित हैं।</string>
     <string name="settings_profile_load_failed">Active student profile load नहीं हो सकी.</string>
     <string name="settings_profile_required_message">इस feature के लिए पहले active student profile चुनें.</string>
 

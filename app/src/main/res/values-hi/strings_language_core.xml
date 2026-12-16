@@ -91,11 +91,11 @@
 
     <string name="settings_appearance_title">रूप-रंग और भाषा</string>
     <string name="settings_appearance_description">पूरे ऐप का रूप-रंग और भाषा चुनें।</string>
-    <string name="settings_theme_label">ऐप का रूप-रंग</string>
+    <string name="settings_theme_label">ऐप थीम</string>
     <string name="settings_theme_system">प्रणाली के अनुसार</string>
     <string name="settings_theme_light">हल्का</string>
     <string name="settings_theme_dark">गहरा</string>
-    <string name="settings_language_label">ऐप की भाषा</string>
+    <string name="settings_language_label">भाषा</string>
     <string name="settings_language_hindi">हिन्दी</string>
     <string name="settings_language_english">English</string>
     <string name="settings_language_bilingual">Hinglish</string>
@@ -112,11 +112,11 @@
     <string name="settings_profile_required_status">अध्ययन व्यवस्थाओं के लिए सक्रिय विद्यार्थी आवश्यक है।</string>
     <string name="settings_manage_profiles">विद्यार्थी विवरण प्रबंधित करें</string>
     <string name="settings_daily_goal_title">रोज़ का अध्ययन लक्ष्य</string>
-    <string name="settings_daily_goal_description">सक्रिय विद्यार्थी के लिए रोज़ पूरे किए जाने वाले अध्ययन कार्य चुनें।</string>
+    <string name="settings_daily_goal_description">रोज़ के अध्ययन कार्य</string>
     <string name="settings_goal_one">1 कार्य</string>
     <string name="settings_goal_three">3 कार्य</string>
     <string name="settings_goal_five">5 कार्य</string>
-    <string name="settings_daily_goal_status_format">%1$s का वर्तमान रोज़ का लक्ष्य: %2$d अध्ययन कार्य</string>
+    <string name="settings_daily_goal_status_format">वर्तमान लक्ष्य: %1$d कार्य/दिन</string>
     <string name="settings_daily_goal_saved_format">रोज़ का लक्ष्य %1$d अध्ययन कार्य पर तय किया गया।</string>
     <string name="settings_daily_goal_unavailable">रोज़ का लक्ष्य बदलने के लिए सक्रिय विद्यार्थी चुनें।</string>
     <string name="settings_tools_title">अध्ययन साधन</string>
@@ -125,7 +125,7 @@
     <string name="settings_notes_button">टिप्पणी संग्रह खोलें</string>
     <string name="settings_doubt_history_button">सुरक्षित प्रश्न इतिहास खोलें</string>
     <string name="settings_offline_data_title">बिना इंटरनेट भी सुरक्षित आँकड़े</string>
-    <string name="settings_offline_data_description">विद्यार्थी विवरण, पाठ प्रगति, प्रश्नोत्तरी इतिहास, पुनरावृत्ति, प्रश्न और टिप्पणियाँ इस यंत्र पर सुरक्षित रहती हैं।</string>
+    <string name="settings_offline_data_description">प्रोफाइल, प्रगति, प्रश्न और नोट्स ऑफलाइन सुरक्षित हैं।</string>
     <string name="settings_profile_load_failed">सक्रिय विद्यार्थी विवरण लोड नहीं हो सका।</string>
     <string name="settings_profile_required_message">इस सुविधा के लिए पहले सक्रिय विद्यार्थी चुनें।</string>
 
