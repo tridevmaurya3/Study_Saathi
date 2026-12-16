@@ -694,28 +694,36 @@ public final class SmartAiCompanionController {
             popup.setBackgroundDrawable(background); popup.setOutsideTouchable(true); popup.setElevation(dp(activity, 12));
             LinearLayout header = new LinearLayout(activity); header.setGravity(Gravity.CENTER_VERTICAL);
             TextView title = historyText("Chat History", 16); title.setTypeface(null, android.graphics.Typeface.BOLD);
-            header.addView(title, new LinearLayout.LayoutParams(0, dp(activity,42), 1));
+            header.addView(title, new LinearLayout.LayoutParams(0, dp(activity,36), 1));
             TextView newChat = historyText("+ नई चैट", 13);
-            header.addView(newChat, new LinearLayout.LayoutParams(dp(activity, 82), dp(activity,42)));
-            TextView close = historyText("×", 21); header.addView(close, new LinearLayout.LayoutParams(dp(activity,32), dp(activity,42)));
+            newChat.setGravity(Gravity.CENTER); newChat.setSingleLine(true);
+            header.addView(newChat, new LinearLayout.LayoutParams(dp(activity, 76), dp(activity,36)));
+            TextView appearance = historyText("⚙", 21);
+            appearance.setGravity(Gravity.CENTER); appearance.setContentDescription("Appearance Settings");
+            header.addView(appearance, new LinearLayout.LayoutParams(dp(activity,30), dp(activity,36)));
+            TextView close = historyText("×", 24); close.setGravity(Gravity.CENTER);
+            header.addView(close, new LinearLayout.LayoutParams(dp(activity,30), dp(activity,36)));
             content.addView(header);
             OverlayStudyScope selector = new OverlayStudyScope(activity); content.addView(selector);
             EditText search = new EditText(activity); search.setSingleLine(true); search.setTextSize(13);
-            search.setHint("बातचीत खोजें..."); content.addView(search, new LinearLayout.LayoutParams(-1, dp(activity,42)));
+            search.setHint("बातचीत खोजें..."); search.setPadding(dp(activity,9),0,dp(activity,9),0);
+            search.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_study_history_search, 0, 0, 0);
+            search.setCompoundDrawablePadding(dp(activity,6));
+            search.setBackground(CompactChatPopup.shape(activity, 0xffedf3fa, android.graphics.Color.TRANSPARENT, 9));
+            content.addView(search, new LinearLayout.LayoutParams(-1, dp(activity,35)));
             android.widget.ScrollView scroll = new android.widget.ScrollView(activity);
             LinearLayout entries = new LinearLayout(activity); entries.setOrientation(LinearLayout.VERTICAL); scroll.addView(entries);
             content.addView(scroll, new LinearLayout.LayoutParams(-1,0,1));
             LinearLayout tools = new LinearLayout(activity);
             tools.setGravity(Gravity.CENTER_VERTICAL);
-            TextView appearance = historyText("Appearance", 12);
             TextView size = historyText(maximized ? "Normal size" : "Expand", 12);
             TextView minimize = historyText("Minimize", 12);
-            for (TextView tool : new TextView[]{appearance, size, minimize}) {
+            for (TextView tool : new TextView[]{size, minimize}) {
                 tool.setGravity(Gravity.CENTER);
                 tools.addView(tool, new LinearLayout.LayoutParams(0, dp(activity, 44), 1));
             }
             content.addView(tools);
-            appearance.setOnClickListener(v -> { popup.dismiss(); StudyChatControls.showTextSize(card, this::refreshChatSize); });
+            appearance.setOnClickListener(v -> StudyChatControls.showTextSize(appearance, this::refreshChatSize));
             size.setOnClickListener(v -> { popup.dismiss(); toggleMaximize(); });
             minimize.setOnClickListener(v -> { popup.dismiss(); collapseCard(); });
             final OverlayStudyScope.Selection[] filter = {pageScope()};
@@ -748,29 +756,29 @@ public final class SmartAiCompanionController {
                             openHistory(data); popup.dismiss();
                         });
                         more.setOnClickListener(v -> {
-                            android.widget.PopupMenu menu = new android.widget.PopupMenu(activity, more);
-                            menu.getMenu().add(data.optBoolean("pinned") ? "Unpin" : "Pin conversation").setOnMenuItemClickListener(i -> {
-                                try { data.put("pinned", !data.optBoolean("pinned")); historyStore().save(data); } catch (JSONException ignored) {}
-                                refresh[0].run(); return true;
+                            CompactChatPopup.show(more, content, java.util.Arrays.asList(
+                                    data.optBoolean("pinned") ? "Unpin" : "Pin conversation", "Rename", "Delete"),
+                                    content.getWidth() - dp(activity, 20), option -> {
+                                if (option == 0) {
+                                    try { data.put("pinned", !data.optBoolean("pinned")); historyStore().save(data); } catch (JSONException ignored) {}
+                                    refresh[0].run();
+                                } else if (option == 1) {
+                                    EditText input = new EditText(activity); input.setText(data.optString("title")); input.setSingleLine(true);
+                                    new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity).setTitle("Rename").setView(input)
+                                          .setNegativeButton(android.R.string.cancel,null).setPositiveButton("Save",(d,w)->{
+                                              String name=input.getText().toString().trim();
+                                              if (!name.isEmpty()) try { data.put("title",name); historyStore().save(data); } catch(JSONException ignored){}
+                                              refresh[0].run();
+                                          }).show();
+                                } else {
+                                    new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity).setTitle("Delete conversation?")
+                                          .setNegativeButton(android.R.string.cancel,null).setPositiveButton("Delete",(d,w)->{
+                                              historyStore().delete(owner,data.optString("id"));
+                                              if (sharedSessionId.equals(data.optString("id"))) beginHistoryScope(pageScope());
+                                              refresh[0].run();
+                                          }).show();
+                                }
                             });
-                            menu.getMenu().add("Rename").setOnMenuItemClickListener(i -> {
-                                EditText input = new EditText(activity); input.setText(data.optString("title")); input.setSingleLine(true);
-                                new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity).setTitle("Rename").setView(input)
-                                        .setNegativeButton(android.R.string.cancel,null).setPositiveButton("Save",(d,w)->{
-                                            String name=input.getText().toString().trim();
-                                            if (!name.isEmpty()) try { data.put("title",name); historyStore().save(data); } catch(JSONException ignored){}
-                                            refresh[0].run();
-                                        }).show(); return true;
-                            });
-                            menu.getMenu().add("Delete").setOnMenuItemClickListener(i -> {
-                                new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity).setTitle("Delete conversation?")
-                                    .setNegativeButton(android.R.string.cancel,null).setPositiveButton("Delete",(d,w)->{
-                                        historyStore().delete(owner,data.optString("id"));
-                                        if (sharedSessionId.equals(data.optString("id"))) beginHistoryScope(pageScope());
-                                        refresh[0].run();
-                                    }).show(); return true;
-                            });
-                            menu.show();
                         });
                     }
                 }

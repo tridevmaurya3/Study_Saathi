@@ -46,6 +46,8 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 
 import com.tridev.studysaathi.ui.StudyChatControls;
+import com.tridev.studysaathi.ui.CompactChatPopup;
+import android.widget.PopupWindow;
 
 import androidx.appcompat.widget.AppCompatEditText;
 
@@ -117,8 +119,8 @@ public final class StudyOverlayBubbleService extends Service {
     private WindowManager.LayoutParams panelParams;
     private LinearLayout transcript;
     private TextView status;
-    private TextView studyScope;
-    private OverlayStudyScope scopeSheet;
+    private UniversalStudyScopeBar scopeSheet;
+    private PopupWindow historyPopup;
     private boolean attachmentLoading;
     private EditText question;
     private ScrollView conversation;
@@ -267,7 +269,18 @@ public final class StudyOverlayBubbleService extends Service {
         header.addView(history);
         TextView title = text("✦ Study Saathi AI", 16, Color.rgb(25, 47, 91));
         title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
-        header.addView(title, new LinearLayout.LayoutParams(0, dp(38), 1));
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout heading = new LinearLayout(this);
+        heading.setOrientation(LinearLayout.VERTICAL);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        heading.setPadding(dp(5), 0, 0, 0);
+        heading.addView(title, matchWrap());
+        status = text("इस screen के बारे में पूछें • General Studies", 10, 0xff535e75);
+        status.setSingleLine(true);
+        status.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        heading.addView(status, matchWrap());
+        header.addView(heading, new LinearLayout.LayoutParams(0, dp(38), 1));
         TextView minimize = headerAction("—");
         TextView close = headerAction("×");
         TextView size = headerAction("Aa");
@@ -278,16 +291,10 @@ public final class StudyOverlayBubbleService extends Service {
         header.addView(close);
         body.addView(header);
 
-        status = text("इस screen के बारे में पूछें • General Studies", 11,
-                Color.rgb(83, 94, 117));
-        body.addView(status, matchWrap());
-        studyScope = text("", 12, Color.rgb(37, 57, 87));
-        studyScope.setSingleLine(true);
-        studyScope.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        studyScope.setPadding(dp(9), dp(4), dp(9), dp(4));
-        studyScope.setBackground(rounded(0xffeef3fa, 0xffcbdcf1, 11));
-        body.addView(studyScope, new LinearLayout.LayoutParams(-2, -2));
-        studyScope.setOnClickListener(view -> showHistoryDrawer());
+        scopeSheet = new UniversalStudyScopeBar(this);
+        LinearLayout.LayoutParams scopeParams = matchWrap();
+        scopeParams.topMargin = dp(5);
+        body.addView(scopeSheet, scopeParams);
 
         conversation = new ScrollView(this);
         conversation.setFillViewport(true);
@@ -297,8 +304,6 @@ public final class StudyOverlayBubbleService extends Service {
         transcript.setPadding(dp(3), dp(6), dp(3), dp(5));
         conversation.addView(transcript);
         body.addView(conversation, new LinearLayout.LayoutParams(-1, 0, 1));
-        refreshStudyScope();
-
         LinearLayout tools = actionRow();
         Button simpler = actionButton("आसान बताओ", Color.rgb(237, 245, 255), Color.rgb(201, 218, 246));
         Button example = actionButton("उदाहरण", Color.rgb(237, 250, 241), Color.rgb(203, 230, 213));
@@ -324,8 +329,7 @@ public final class StudyOverlayBubbleService extends Service {
         attachments.setVisibilityListener(visible -> tools.setVisibility(visible ? View.GONE : View.VISIBLE));
         body.addView(composer, matchWrap());
         composer.attach.setOnClickListener(v -> {
-            if (asking || dictating || attachmentLoading) return;
-            if (scopeSheet != null) scopeSheet.close();
+            if (!hasReadyScope() || asking || dictating || attachmentLoading) return;
             hideKeyboard();
             attachments.toggle(pendingQuestionImage != null || pendingDocument != null);
         });
@@ -450,17 +454,72 @@ public final class StudyOverlayBubbleService extends Service {
         panel.getViewTreeObserver().addOnGlobalLayoutListener(this::fitAboveKeyboard);
         panel.requestFocus();
         scrollToLatest();
+        final FrameLayout openedPanel = panel;
         new StudentProfileRepository(this).getActiveProfile(new StudentProfileRepository.SingleProfileCallback() {
             @Override public void onSuccess(@Nullable StudentProfileEntity profile) {
-                if (panel == null || profile == null || asking) return;
-                verifiedPanelOwner = profile.getProfileId();
+                if (panel != openedPanel || scopeSheet == null) return;
+                if (profile == null) {
+                    status.setText("विद्यार्थी प्रोफ़ाइल उपलब्ध नहीं है।"); return;
+                }
                 OverlayChat active = currentChat();
-                if (sharedHistory.isDeleted(active.id) || active.owner() != profile.getProfileId()) createChat(new OverlayStudyScope.Selection(
-                        profile.getProfileId(), 0, "General Studies", 0, ""), false);
-                transcript.setVisibility(View.VISIBLE); renderTranscript();
+                OverlayStudyScope.Selection initial = active.owner() == profile.getProfileId() && active.scope.profileId == profile.getProfileId()
+                        && !sharedHistory.isDeleted(active.id) ? active.scope :
+                        new OverlayStudyScope.Selection(profile.getProfileId(), 0, "General Studies", 0, "");
+                bindPanelScope(initial);
             }
-            @Override public void onError(@NonNull Exception error) { if (status != null) status.setText("विद्यार्थी प्रोफ़ाइल जाँची नहीं जा सकी।"); }
+            @Override public void onError(@NonNull Exception error) {
+                if (panel == openedPanel && status != null) status.setText("विद्यार्थी प्रोफ़ाइल जाँची नहीं जा सकी।");
+            }
         });
+    }
+
+    private void bindPanelScope(OverlayStudyScope.Selection initial) {
+        if (scopeSheet == null) return;
+        verifiedPanelOwner = 0;
+        if (transcript != null) transcript.setVisibility(View.INVISIBLE);
+        scopeSheet.open(initial, this::applyPanelScope, error -> {
+            if (status != null) status.setText(error);
+            refreshComposer();
+        }, this::onPanelScopeLoading);
+        refreshComposer();
+    }
+
+    private void onPanelScopeLoading() {
+        verifiedPanelOwner = 0;
+        if (transcript != null) transcript.setVisibility(View.INVISIBLE);
+        if (question != null) question.setText("");
+        clearAttachment();
+        if (status != null) status.setText("विद्यार्थी / विषय लोड हो रहे हैं…");
+        refreshComposer();
+    }
+
+    private void applyPanelScope(OverlayStudyScope.Selection selected) {
+        if (panel == null || selected.profileId <= 0) return;
+        verifiedPanelOwner = selected.profileId;
+        OverlayChat active = currentChat();
+        if (!UniversalScopePolicy.sameSession(selected.profileId, selected.subjectId, selected.chapterId,
+                active.owner(), active.scope.subjectId, active.scope.chapterId)
+                || active.scope.profileId != selected.profileId || sharedHistory.isDeleted(active.id)) {
+            createChat(selected, false);
+        } else {
+            transcript.setVisibility(View.VISIBLE);
+            renderTranscript();
+        }
+        refreshStudyScope();
+        refreshComposer();
+    }
+
+    private boolean canSelectScope() {
+        return !asking && !dictating && draftNoteId == null && !attachmentPickerOpen && !attachmentLoading;
+    }
+
+    private boolean hasReadyScope() {
+        if (scopeSheet == null || verifiedPanelOwner <= 0) return false;
+        OverlayStudyScope.Selection selected = scopeSheet.selection();
+        OverlayChat chat = currentChat();
+        return selected.profileId == verifiedPanelOwner && UniversalScopePolicy.canSend(
+                scopeSheet.isReady(), selected.profileId, selected.subjectId, selected.chapterId,
+                chat.owner(), chat.scope.subjectId, chat.scope.chapterId);
     }
 
     private void refreshComposer() {
@@ -468,7 +527,8 @@ public final class StudyOverlayBubbleService extends Service {
         boolean hasMessage = !question.getText().toString().trim().isEmpty()
                 || pendingQuestionImage != null || pendingDocument != null;
         photoPreview.show(pendingQuestionImage, asking || dictating);
-        composer.render(dictating, hasMessage, asking || attachmentLoading);
+        if (scopeSheet != null) scopeSheet.setInteractionEnabled(canSelectScope());
+        composer.render(dictating, hasMessage, asking || attachmentLoading || !hasReadyScope());
     }
 
     private void scrollToLatest() {
@@ -514,7 +574,7 @@ public final class StudyOverlayBubbleService extends Service {
     }
 
     private void startVoiceNote() {
-        if (asking || dictating || draftNoteId != null) return;
+        if (!hasReadyScope() || asking || dictating || draftNoteId != null) return;
         hideKeyboard();
         releaseNotePlayer();
         String id = OverlayVoiceNoteFile.newId();
@@ -573,6 +633,7 @@ public final class StudyOverlayBubbleService extends Service {
     private void refreshNoteRow() {
         if (noteRow == null || composer == null) return;
         boolean visible = draftNoteId != null;
+        if (scopeSheet != null) scopeSheet.setInteractionEnabled(canSelectScope());
         noteRow.setVisibility(visible ? View.VISIBLE : View.GONE);
         composer.setVisibility(visible ? View.GONE : View.VISIBLE);
         if (visible) {
@@ -677,7 +738,7 @@ public final class StudyOverlayBubbleService extends Service {
 
         historyDrawer = new LinearLayout(this);
         historyDrawer.setOrientation(LinearLayout.VERTICAL);
-        historyDrawer.setPadding(dp(12), dp(12), dp(12), dp(12));
+        historyDrawer.setPadding(dp(10), dp(8), dp(10), dp(8));
         historyDrawer.setBackground(rounded(Color.rgb(250, 252, 255),
                 Color.rgb(186, 205, 238), 22));
         historyDrawer.setElevation(dp(22));
@@ -687,26 +748,30 @@ public final class StudyOverlayBubbleService extends Service {
         drawerHeader.setGravity(Gravity.CENTER_VERTICAL);
         TextView drawerTitle = text("Chat History", 16, Color.rgb(28, 54, 105));
         drawerTitle.setTypeface(drawerTitle.getTypeface(), android.graphics.Typeface.BOLD);
-        drawerHeader.addView(drawerTitle, new LinearLayout.LayoutParams(0, dp(42), 1));
-        Button newChat = actionButton("＋ नई चैट", Color.rgb(232, 241, 255),
-                Color.rgb(70, 111, 197));
-        newChat.setTextSize(10);
-        drawerHeader.addView(newChat, new LinearLayout.LayoutParams(dp(86), dp(38)));
-        TextView closeHistory = headerAction("×");
-        drawerHeader.addView(closeHistory);
+        drawerHeader.addView(drawerTitle, new LinearLayout.LayoutParams(0, dp(36), 1));
+        TextView newChat = text("+ नई चैट", 13, 0xff234d8b);
+        newChat.setGravity(Gravity.CENTER); newChat.setSingleLine(true);
+        drawerHeader.addView(newChat, new LinearLayout.LayoutParams(dp(76), dp(36)));
+        TextView appearance = text("⚙", 21, 0xff294e82);
+        appearance.setGravity(Gravity.CENTER); appearance.setContentDescription("Appearance Settings");
+        drawerHeader.addView(appearance, new LinearLayout.LayoutParams(dp(30), dp(36)));
+        TextView closeHistory = text("×", 24, 0xff294e82);
+        closeHistory.setGravity(Gravity.CENTER); closeHistory.setContentDescription("Close chat history");
+        drawerHeader.addView(closeHistory, new LinearLayout.LayoutParams(dp(30), dp(36)));
         historyDrawer.addView(drawerHeader, matchWrap());
         closeHistory.setOnClickListener(v -> hideHistoryDrawer());
         newChat.setOnClickListener(v -> startNewChat());
+        appearance.setOnClickListener(v -> showBubbleAppearance(appearance));
 
-        scopeSheet = new OverlayStudyScope(this);
-        historyDrawer.addView(scopeSheet, matchWrap());
         historySearch = new EditText(this);
         historySearch.setSingleLine(true);
         historySearch.setTextSize(13);
         historySearch.setHint("बातचीत खोजें...");
+        historySearch.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_study_history_search, 0, 0, 0);
+        historySearch.setCompoundDrawablePadding(dp(6));
         historySearch.setPadding(dp(10), 0, dp(10), 0);
-        historySearch.setBackground(rounded(0xffeef3fa, 0xffcbdcf1, 10));
-        historyDrawer.addView(historySearch, new LinearLayout.LayoutParams(-1, dp(42)));
+        historySearch.setBackground(CompactChatPopup.shape(this, 0xffedf3fa, Color.TRANSPARENT, 9));
+        historyDrawer.addView(historySearch, new LinearLayout.LayoutParams(-1, dp(35)));
         historySearch.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence v,int a,int c,int f) {}
             @Override public void onTextChanged(CharSequence v,int a,int b,int c) { refreshHistoryList(); }
@@ -718,31 +783,8 @@ public final class StudyOverlayBubbleService extends Service {
         historyList.setOrientation(LinearLayout.VERTICAL);
         historyScroll.addView(historyList);
         LinearLayout.LayoutParams historyParams = new LinearLayout.LayoutParams(-1, 0, 1);
-        historyParams.topMargin = dp(8);
+        historyParams.topMargin = dp(3);
         historyDrawer.addView(historyScroll, historyParams);
-
-        LinearLayout transparency = new LinearLayout(this);
-        transparency.setGravity(Gravity.CENTER_VERTICAL);
-        transparency.addView(text("Bubble transparency", 11, Color.rgb(78, 91, 118)));
-        SeekBar alpha = new SeekBar(this);
-        alpha.setMax(100);
-        alpha.setProgress(Math.round(savedAlpha() * 100));
-        transparency.addView(alpha, new LinearLayout.LayoutParams(0, dp(40), 1));
-        transparency.setVisibility(View.GONE);
-        TextView appearance = text("Appearance Settings", 13, 0xff214e80);
-        appearance.setGravity(Gravity.CENTER);
-        appearance.setBackground(rounded(0xffe6efff, 0xffcbdcf1, 10));
-        historyDrawer.addView(appearance, new LinearLayout.LayoutParams(-1, dp(42)));
-        historyDrawer.addView(transparency, matchWrap());
-        appearance.setOnClickListener(v -> transparency.setVisibility(
-                transparency.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE));
-        alpha.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar bar, int value, boolean user) {
-                if (user) setBubbleAlpha(Math.max(.2f, value / 100f));
-            }
-            @Override public void onStartTrackingTouch(SeekBar bar) {}
-            @Override public void onStopTrackingTouch(SeekBar bar) {}
-        });
 
         FrameLayout.LayoutParams drawerParams = new FrameLayout.LayoutParams(
                 Math.min(dp(340), getResources().getDisplayMetrics().widthPixels - dp(24)),
@@ -752,45 +794,63 @@ public final class StudyOverlayBubbleService extends Service {
         refreshHistoryList();
     }
 
+    private void dismissHistoryPopup() {
+        if (historyPopup != null) { historyPopup.dismiss(); historyPopup = null; }
+    }
+
+    private void showBubbleAppearance(View anchor) {
+        dismissHistoryPopup();
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL); content.setPadding(dp(10), dp(8), dp(10), dp(8));
+        content.setBackground(CompactChatPopup.shape(this, 0xfffcfdff, 0xffc5d7ef, 12));
+        TextView title = text("Bubble transparency", 13, 0xff253957);
+        title.setTypeface(null, android.graphics.Typeface.BOLD);
+        content.addView(title, matchWrap());
+        LinearLayout slider = new LinearLayout(this); slider.setGravity(Gravity.CENTER_VERTICAL);
+        slider.addView(text("20%", 11, 0xff536782));
+        SeekBar alpha = new SeekBar(this);
+        alpha.setMax(80); alpha.setProgress(Math.round(savedAlpha() * 100) - 20);
+        slider.addView(alpha, new LinearLayout.LayoutParams(0, dp(38), 1));
+        TextView value = text(Math.round(savedAlpha() * 100) + "%", 12, 0xff2454a7);
+        slider.addView(value);
+        content.addView(slider, matchWrap());
+        alpha.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int v, boolean user) {
+                value.setText((v + 20) + "%"); if (user) setBubbleAlpha((v + 20) / 100f);
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
+        PopupWindow popup = new PopupWindow(content, Math.min(dp(246), historyDrawer.getWidth() - dp(12)), -2, true);
+        popup.setBackgroundDrawable(CompactChatPopup.shape(this, Color.WHITE, Color.TRANSPARENT, 12));
+        popup.setElevation(dp(8)); popup.setOutsideTouchable(true);
+        historyPopup = popup;
+        popup.showAsDropDown(anchor, 0, dp(2), Gravity.END);
+    }
+
     private void showHistoryDrawer() {
-        if (asking || dictating || attachmentPickerOpen || attachmentLoading || historyDrawer == null) return;
+        if (!canSelectScope() || !hasReadyScope() || historyDrawer == null) return;
         hideKeyboard();
-        historyProfileId = 0;
+        historyProfileId = verifiedPanelOwner;
+        historyFilter = currentChat().scope;
+        // Import only known-owner chats for the selected Universal profile.
+        for (OverlayChat chat : chats) {
+            if (chat.owner() == historyProfileId && !sharedHistory.isDeleted(chat.id) && sharedHistory.get(chat.id) == null) saveShared(chat);
+        }
+        historySearch.setText("");
         historyScrim.setVisibility(View.VISIBLE);
         historyDrawer.setVisibility(View.VISIBLE);
-        historyFilter = currentChat().scope;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) historyDrawer.getLayoutParams();
+        lp.width = Math.min(dp(340), panel.getWidth() - dp(12));
+        historyDrawer.setLayoutParams(lp);
         refreshHistoryList();
-        final LinearLayout drawer = historyDrawer;
-        new StudentProfileRepository(this).getActiveProfile(new StudentProfileRepository.SingleProfileCallback() {
-            @Override public void onSuccess(@Nullable StudentProfileEntity profile) {
-                if (drawer != historyDrawer || drawer.getVisibility() != View.VISIBLE || profile == null) return;
-                verifiedPanelOwner = profile.getProfileId();
-                historyProfileId = profile.getProfileId();
-                if (historyFilter.profileId != historyProfileId) historyFilter =
-                        new OverlayStudyScope.Selection(historyProfileId, 0, "General Studies", 0, "");
-                // Import known-owner legacy chats only once; newer shared records take precedence.
-                for (OverlayChat chat : chats) {
-                    if (chat.owner() == historyProfileId && !sharedHistory.isDeleted(chat.id) && sharedHistory.get(chat.id) == null) saveShared(chat);
-                }
-                scopeSheet.open(historyFilter, selection -> {
-                    if (selection.profileId != historyProfileId) return;
-                    historyFilter = selection;
-                    refreshHistoryList();
-                });
-                refreshHistoryList();
-            }
-            @Override public void onError(@NonNull Exception error) { refreshHistoryList(); }
-        });
     }
 
     private void hideHistoryDrawer() {
         if (historyDrawer == null || historyDrawer.getVisibility() != View.VISIBLE) return;
-        if (scopeSheet != null) scopeSheet.close();
+        dismissHistoryPopup();
         historyDrawer.setVisibility(View.GONE);
         historyScrim.setVisibility(View.GONE);
-        if (historyProfileId > 0 && !currentChat().scope.matches(historyFilter)) {
-            createChat(historyFilter, false);
-        }
     }
 
     private List<JSONObject> filteredHistory() {
@@ -817,19 +877,19 @@ public final class StudyOverlayBubbleService extends Service {
                 }
                 LinearLayout row = new LinearLayout(this);
                 row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setPadding(dp(9), dp(7), dp(7), dp(7));
+                row.setPadding(dp(9), dp(5), dp(5), dp(5));
                 row.setBackground(rounded(data.optString("id").equals(activeChatId) ? 0xffe6efff : Color.WHITE, 0xffd5e0f4, 13));
                 LinearLayout detail = new LinearLayout(this);
                 detail.setOrientation(LinearLayout.VERTICAL);
                 TextView title = text((data.optBoolean("pinned") ? "📌 " : "") + data.optString("title"), 13, 0xff304163);
-                title.setMaxLines(2);
+                title.setMaxLines(1); title.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 detail.addView(title, matchWrap());
                 detail.addView(text(data.optString("subject") + (data.optString("chapter").isEmpty() ? "" : " · " + data.optString("chapter")), 10, 0xff536b88), matchWrap());
                 row.addView(detail, new LinearLayout.LayoutParams(0, -2, 1));
                 TextView menu = text("⋮", 20, 0xff214e80);
                 menu.setGravity(Gravity.CENTER);
                 menu.setContentDescription("Chat options");
-                row.addView(menu, new LinearLayout.LayoutParams(dp(38), dp(44)));
+                row.addView(menu, new LinearLayout.LayoutParams(dp(32), dp(38)));
                 LinearLayout.LayoutParams params = matchWrap(); params.bottomMargin = dp(5);
                 historyList.addView(row, params);
                 detail.setOnClickListener(v -> openSharedChat(data));
@@ -841,45 +901,53 @@ public final class StudyOverlayBubbleService extends Service {
     }
 
     private void showHistoryOptions(View anchor, JSONObject data) {
-        android.widget.PopupMenu menu = new android.widget.PopupMenu(this, anchor);
-        menu.getMenu().add(data.optBoolean("pinned") ? "Unpin" : "Pin conversation").setOnMenuItemClickListener(item -> {
-            try { data.put("pinned", !data.optBoolean("pinned")); sharedHistory.save(data); } catch (JSONException ignored) {}
-            refreshHistoryList(); return true;
+        if (data.optLong("owner") != historyProfileId) return;
+        final long owner = historyProfileId;
+        dismissHistoryPopup();
+        historyPopup = CompactChatPopup.show(anchor, historyDrawer, java.util.Arrays.asList(
+                data.optBoolean("pinned") ? "Unpin" : "Pin conversation", "Rename", "Delete"),
+                historyDrawer.getWidth() - dp(20), option -> {
+            if (historyDrawer == null || owner != historyProfileId || owner != verifiedPanelOwner
+                    || historyDrawer.getVisibility() != View.VISIBLE) return;
+            if (option == 0) {
+                try { data.put("pinned", !data.optBoolean("pinned")); sharedHistory.save(data); } catch (JSONException ignored) {}
+                refreshHistoryList();
+            } else if (option == 1) {
+                refreshHistoryList();
+                EditText rename = new EditText(this);
+                rename.setSingleLine(true); rename.setText(data.optString("title"));
+                rename.setSelectAllOnFocus(true);
+                historyList.addView(rename, 0, new LinearLayout.LayoutParams(-1, dp(40)));
+                rename.setImeOptions(EditorInfo.IME_ACTION_DONE); rename.requestFocus();
+                ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(rename, InputMethodManager.SHOW_IMPLICIT);
+                rename.setOnEditorActionListener((v, action, event) -> {
+                    if (action != EditorInfo.IME_ACTION_DONE) return false;
+                    String name = rename.getText().toString().trim();
+                    if (owner == historyProfileId && owner == verifiedPanelOwner && !name.isEmpty()) {
+                        try { data.put("title", name); sharedHistory.save(data); } catch (JSONException ignored) {}
+                    }
+                    ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(rename.getWindowToken(), 0);
+                    refreshHistoryList(); return true;
+                });
+            } else {
+                refreshHistoryList();
+                TextView confirm = text("Delete conversation?  ·  Confirm", 13, 0xffa43a40);
+                confirm.setPadding(dp(8), dp(10), dp(8), dp(10));
+                historyList.addView(confirm, 0);
+                confirm.setOnClickListener(v -> {
+                    if (owner != historyProfileId || owner != verifiedPanelOwner) return;
+                    String id = data.optString("id");
+                    sharedHistory.delete(owner, id);
+                    chats.removeIf(chat -> chat.id.equals(id));
+                    if (id.equals(activeChatId)) createChat(historyFilter, false);
+                    saveChats(); refreshHistoryList();
+                });
+            }
         });
-        menu.getMenu().add("Rename").setOnMenuItemClickListener(item -> {
-            EditText rename = new EditText(this);
-            rename.setSingleLine(true); rename.setText(data.optString("title"));
-            rename.setSelectAllOnFocus(true);
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(44));
-            historyList.addView(rename, 0, p); rename.requestFocus();
-            rename.setImeOptions(EditorInfo.IME_ACTION_DONE);
-            rename.setOnEditorActionListener((v, action, event) -> {
-                if (action != EditorInfo.IME_ACTION_DONE) return false;
-                String title = rename.getText().toString().trim();
-                if (!title.isEmpty()) try { data.put("title", title); sharedHistory.save(data); } catch (JSONException ignored) {}
-                hideKeyboard(); refreshHistoryList(); return true;
-            });
-            return true;
-        });
-        menu.getMenu().add("Delete").setOnMenuItemClickListener(item -> {
-            // Confirm inline: no activity/window-token assumptions in overlay service.
-            TextView confirm = text("Delete conversation?  ·  Confirm", 13, 0xffa43a40);
-            confirm.setPadding(dp(8), dp(12), dp(8), dp(12));
-            historyList.addView(confirm, 0);
-            confirm.setOnClickListener(v -> {
-                String id = data.optString("id");
-                sharedHistory.delete(historyProfileId, id);
-                chats.removeIf(chat -> chat.id.equals(id));
-                if (id.equals(activeChatId)) createChat(historyFilter, false);
-                saveChats(); refreshHistoryList();
-            });
-            return true;
-        });
-        menu.show();
     }
 
     private void startNewChat() {
-        if (historyFilter.profileId <= 0 || asking) return;
+        if (!hasReadyScope() || historyFilter.profileId != verifiedPanelOwner || asking) return;
         createChat(historyFilter, true);
         hideHistoryDrawer();
     }
@@ -895,7 +963,7 @@ public final class StudyOverlayBubbleService extends Service {
     }
 
     private void openSharedChat(JSONObject data) {
-        if (asking || data.optLong("owner") != historyProfileId) return;
+        if (asking || !hasReadyScope() || data.optLong("owner") != historyProfileId || historyProfileId != verifiedPanelOwner) return;
         String id = data.optString("id");
         OverlayChat chat = null;
         for (OverlayChat old : chats) if (old.id.equals(id)) { chat = old; break; }
@@ -909,7 +977,7 @@ public final class StudyOverlayBubbleService extends Service {
         if (transcript != null) transcript.setVisibility(View.VISIBLE);
         clearVoiceNote(); releaseNotePlayer(); endDictation(true, true); clearAttachment();
         if (question != null) question.setText("");
-        refreshComposer(); renderTranscript(); saveChats(); hideHistoryDrawer();
+        saveChats(); hideHistoryDrawer(); bindPanelScope(chat.scope);
     }
 
     private void saveShared(OverlayChat chat) {
@@ -934,7 +1002,7 @@ public final class StudyOverlayBubbleService extends Service {
     }
 
     private void launchVoiceInput() {
-        if (asking || dictating || question == null) return;
+        if (!hasReadyScope() || asking || dictating || question == null) return;
         hideKeyboard();
         originalDraft = question.getText().toString();
         dictating = true;
@@ -994,6 +1062,7 @@ public final class StudyOverlayBubbleService extends Service {
         try {
             startActivity(new Intent(this, OverlayVoiceInputActivity.class)
                     .putExtra(OverlayVoiceInputActivity.EXTRA_EVENTS, events)
+                    .putExtra(OverlayVoiceInputActivity.EXTRA_PROFILE_ID, verifiedPanelOwner)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (RuntimeException error) {
             endDictation(false, true);
@@ -1002,10 +1071,13 @@ public final class StudyOverlayBubbleService extends Service {
     }
 
     private void startInlineVoice(int generation, ResultReceiver events) {
-        new StudentProfileRepository(this).getActiveProfile(
+        new StudentProfileRepository(this).getProfileById(verifiedPanelOwner,
                 new StudentProfileRepository.SingleProfileCallback() {
                     @Override public void onSuccess(@Nullable StudentProfileEntity profile) {
                         if (!dictating || generation != voiceGeneration) return;
+                        if (profile == null || profile.getProfileId() != verifiedPanelOwner) {
+                            events.send(OverlayVoiceInputActivity.FAILED, null); return;
+                        }
                         inlineDictation = new InlineDictation(StudyOverlayBubbleService.this,
                                 new InlineDictation.Listener() {
                                     @Override public void level(float rms) {
@@ -1082,10 +1154,11 @@ public final class StudyOverlayBubbleService extends Service {
     }
 
     private void launchAttachmentPicker(boolean document, boolean camera) {
-        if (asking || dictating || panel == null || attachmentPickerOpen || attachmentLoading) return;
+        if (!hasReadyScope() || asking || dictating || panel == null || attachmentPickerOpen || attachmentLoading) return;
         hideKeyboard();
         int token = ++attachmentToken;
         attachmentPickerOpen = true;
+        refreshComposer();
         ResultReceiver result = new ResultReceiver(mainHandler) {
             @Override protected void onReceiveResult(int code, Bundle data) {
                 Uri uri = data == null ? null : BundleCompat.getParcelable(data,
@@ -1130,6 +1203,7 @@ public final class StudyOverlayBubbleService extends Service {
     private void restoreAttachmentPanel() {
         attachmentPickerOpen = false;
         setAttachmentWindowsVisible(true);
+        refreshComposer();
     }
 
     private void setAttachmentWindowsVisible(boolean visible) {
@@ -1213,7 +1287,7 @@ public final class StudyOverlayBubbleService extends Service {
     }
 
     private void submitQuickPrompt(@NonNull String prompt) {
-        if (asking || draftNoteId != null || attachmentLoading || attachmentPickerOpen) return;
+        if (!hasReadyScope() || asking || draftNoteId != null || attachmentLoading || attachmentPickerOpen) return;
         endDictation(true, false);
         question.setText(prompt);
         askQuestion();
@@ -1268,7 +1342,7 @@ public final class StudyOverlayBubbleService extends Service {
     }
 
     private void askQuestion(@Nullable String noteId, long duration, @Nullable byte[] audio) {
-        if (verifiedPanelOwner <= 0 || currentChat().owner() != verifiedPanelOwner
+        if (!hasReadyScope()
                 || asking || question == null || dictating || draftNoteId != null
                 || attachmentPickerOpen || attachmentLoading) return;
 
@@ -1310,24 +1384,19 @@ public final class StudyOverlayBubbleService extends Service {
         if (audio == null) question.setText("");
         refreshComposer();
 
-        new StudentProfileRepository(this).getActiveProfile(
+        new StudentProfileRepository(this).getProfileById(target.owner(),
                 new StudentProfileRepository.SingleProfileCallback() {
                     @Override public void onSuccess(@Nullable StudentProfileEntity profile) {
-                        if (profile == null) {
-                            recycleBitmap(questionImage);
-                            finishError(target, "Active student profile उपलब्ध नहीं है।");
-                            return;
-                        }
-                        if (target.owner() != profile.getProfileId()) {
+                        if (profile == null || target.owner() != profile.getProfileId()) {
                             target.content = originalContent; target.title = originalTitle;
-                            verifiedPanelOwner = 0;
+                            boolean stillSelected = target.id.equals(activeChatId);
+                            if (stillSelected) verifiedPanelOwner = 0;
                             asking = false;
-                            if (transcript != null) transcript.setVisibility(View.INVISIBLE);
+                            if (stillSelected && transcript != null) transcript.setVisibility(View.INVISIBLE);
                             saveChats(); refreshComposer();
 
                             recycleBitmap(questionImage);
-                            refreshStudyScope();
-                            if (status != null) status.setText("विद्यार्थी प्रोफ़ाइल बदल गई। पैनल फिर खोलें।");
+                            if (stillSelected && status != null) status.setText("विद्यार्थी प्रोफ़ाइल उपलब्ध नहीं है। पैनल फिर खोलें।");
                             return;
                         }
                         if (scope.profileId == 0 && target.memoryProfileId == 0) {
@@ -1451,7 +1520,10 @@ public final class StudyOverlayBubbleService extends Service {
     }
 
     private void refreshStudyScope() {
-        if (studyScope != null) studyScope.setText(currentChat().scope.label());
+        if (status != null && !asking && verifiedPanelOwner > 0) {
+            OverlayStudyScope.Selection selected = currentChat().scope;
+            status.setText("इस screen के बारे में पूछें • " + selected.subject);
+        }
     }
 
     private void finishError(OverlayChat target, String message) {
@@ -1532,6 +1604,7 @@ public final class StudyOverlayBubbleService extends Service {
     private void removePanel() {
         if (attachmentPickerOpen) restoreAttachmentPanel();
         if (scopeSheet != null) scopeSheet.close();
+        dismissHistoryPopup();
         clearVoiceNote();
         releaseNotePlayer();
         clearAttachment();
@@ -1546,7 +1619,7 @@ public final class StudyOverlayBubbleService extends Service {
         dismissLayer = null;
         verifiedPanelOwner = 0;
         historyDrawer = null; historyList = null; historySearch = null; historyScrim = null;
-        scopeSheet = null; studyScope = null;
+        scopeSheet = null;
         panel = null; panelParams = null; transcript = null; conversation = null;
         status = null; question = null; composer = null; noteRow = null;
         attachments = null;
@@ -1629,7 +1702,6 @@ public final class StudyOverlayBubbleService extends Service {
         if (transcript == null) return;
         transcript.removeAllViews();
         OverlayChat chat = currentChat();
-        refreshStudyScope();
         String content = chat.content;
         int firstQuestion = content.indexOf("\n\nआप: ");
         String welcome = firstQuestion < 0 ? content : content.substring(0, firstQuestion);

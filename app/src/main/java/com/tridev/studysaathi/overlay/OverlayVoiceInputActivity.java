@@ -28,6 +28,7 @@ import java.util.ArrayList;
 /** Keeps microphone permission and recognition in a visible activity while the overlay owns the controls. */
 public final class OverlayVoiceInputActivity extends ComponentActivity {
     static final String EXTRA_EVENTS = "overlay_voice_events";
+    static final String EXTRA_PROFILE_ID = "overlay_voice_profile_id";
     static final String EXTRA_CONTROLS = "overlay_voice_controls";
     static final String EXTRA_TEXT = "overlay_voice_text";
     static final String EXTRA_LEVEL = "overlay_voice_level";
@@ -78,16 +79,20 @@ public final class OverlayVoiceInputActivity extends ComponentActivity {
     }
 
     private void loadLanguage() {
-        new StudentProfileRepository(this).getActiveProfile(
-                new StudentProfileRepository.SingleProfileCallback() {
-                    @Override public void onSuccess(@Nullable StudentProfileEntity profile) {
-                        startListening(profile == null ? "" : profile.getExplanationLanguage());
-                    }
-
-                    @Override public void onError(@NonNull Exception error) {
-                        startListening("");
-                    }
-                });
+        long selectedId = getIntent().getLongExtra(EXTRA_PROFILE_ID, 0);
+        StudentProfileRepository repo = new StudentProfileRepository(this);
+        StudentProfileRepository.SingleProfileCallback callback = new StudentProfileRepository.SingleProfileCallback() {
+            @Override public void onSuccess(@Nullable StudentProfileEntity profile) {
+                if (selectedId > 0 && (profile == null || profile.getProfileId() != selectedId)) {
+                    finishVoice(FAILED, ""); return;
+                }
+                startListening(profile == null ? "" : profile.getExplanationLanguage());
+            }
+            @Override public void onError(@NonNull Exception error) {
+                if (selectedId > 0) finishVoice(FAILED, ""); else startListening("");
+            }
+        };
+        if (selectedId > 0) repo.getProfileById(selectedId, callback); else repo.getActiveProfile(callback);
     }
 
     private void startListening(String language) {

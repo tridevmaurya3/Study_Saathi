@@ -7,6 +7,10 @@ import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.LinearLayout;
+import android.widget.FrameLayout;
+import android.graphics.Color;
+import android.text.TextUtils;
+import com.tridev.studysaathi.ui.CompactChatPopup;
 import android.widget.Spinner;
 import android.widget.TextView;
 
@@ -32,6 +36,7 @@ import java.util.function.Consumer;
 
 public final class OverlayStudyScope extends LinearLayout {
     private final Spinner subjects;
+    private final LinearLayout filters;
     private final Spinner chapters;
     private final TextView coverage;
     private final TextView apply;
@@ -47,15 +52,15 @@ public final class OverlayStudyScope extends LinearLayout {
     public OverlayStudyScope(Context context) {
         super(context);
         setOrientation(VERTICAL);
-        setPadding(dp(9), dp(7), dp(9), dp(7));
-        setBackground(shape(0xfff7fbff));
-        LinearLayout filters = new LinearLayout(context);
+        setPadding(0, dp(4), 0, dp(5));
+        filters = new LinearLayout(context);
         filters.setOrientation(HORIZONTAL);
         subjects = addDropdown(filters, "Subject");
         chapters = addDropdown(filters, "Chapter");
-        addView(filters, new LayoutParams(-1, -2));
+        addView(filters, new LayoutParams(dp(238), -2));
         coverage = label("", 11);
         addView(coverage);
+        coverage.setVisibility(GONE);
 
         LinearLayout actions = new LinearLayout(context);
         actions.setGravity(Gravity.END);
@@ -82,14 +87,14 @@ public final class OverlayStudyScope extends LinearLayout {
         subjects.setOnItemSelectedListener(null);
         setOptions(subjects, Collections.singletonList("All"));
         resetChapters();
-        coverage.setText("विषय लोड हो रहे हैं…");
+        setCoverage("विषय लोड हो रहे हैं…");
         int request = generation;
         new StudentProfileRepository(getContext()).getActiveProfile(
                 new StudentProfileRepository.SingleProfileCallback() {
                     @Override public void onSuccess(@Nullable StudentProfileEntity profile) {
                         if (request != generation) return;
                         if (profile == null) {
-                            coverage.setText("विद्यार्थी प्रोफ़ाइल उपलब्ध नहीं है।");
+                            setCoverage("विद्यार्थी प्रोफ़ाइल उपलब्ध नहीं है।");
                             return;
                         }
                         profileId = profile.getProfileId();
@@ -113,7 +118,7 @@ public final class OverlayStudyScope extends LinearLayout {
     }
 
     private void showLoadError(int request) {
-        if (request == generation) coverage.setText("विषय लोड नहीं हो सके। फिर कोशिश करें।");
+        if (request == generation) setCoverage("विषय लोड नहीं हो सके। फिर कोशिश करें।");
     }
 
     private void bindSubjects(List<SchoolSubjectEntity> items, Selection selected) {
@@ -148,7 +153,7 @@ public final class OverlayStudyScope extends LinearLayout {
         preferredChapter = 0;
         resetChapters();
         apply.setEnabled(id == 0);
-        coverage.setText(id == 0 ? "" : "चैप्टर लोड हो रहे हैं…");
+        setCoverage(id == 0 ? "" : "चैप्टर लोड हो रहे हैं…");
         if (id == 0) { notifySelection(); return; }
         new ChildSchoolBookChapterRepository(getContext()).getChildChaptersForSubject(id,
                 new ChildSchoolBookChapterRepository.ChildChaptersCallback() {
@@ -166,7 +171,7 @@ public final class OverlayStudyScope extends LinearLayout {
                         setOptions(chapters, labels);
                         chapters.setSelection(selected);
                         chapters.setEnabled(!chapterItems.isEmpty());
-                        coverage.setText(chapterItems.isEmpty() ? "अभी कोई स्वीकृत चैप्टर उपलब्ध नहीं है।" : "");
+                        setCoverage(chapterItems.isEmpty() ? "अभी कोई स्वीकृत चैप्टर उपलब्ध नहीं है।" : "");
                         apply.setEnabled(true);
                         listen(chapters, chapterPosition -> {
                             showCoverage(chapterPosition);
@@ -178,7 +183,7 @@ public final class OverlayStudyScope extends LinearLayout {
 
                     @Override public void onError(@NonNull Exception error) {
                         if (request != chapterGeneration) return;
-                        coverage.setText("चैप्टर लोड नहीं हो सके।");
+                        setCoverage("चैप्टर लोड नहीं हो सके।");
                         apply.setEnabled(true);
                         notifySelection();
                     }
@@ -187,23 +192,23 @@ public final class OverlayStudyScope extends LinearLayout {
 
     private void showCoverage(int position) {
         if (position <= 0 || position > chapterItems.size()) {
-            if (!chapterItems.isEmpty()) coverage.setText("");
+            if (!chapterItems.isEmpty()) setCoverage("");
             return;
         }
         int request = chapterGeneration;
-        coverage.setText("डिजिटल पाठ जाँचा जा रहा है…");
+        setCoverage("डिजिटल पाठ जाँचा जा रहा है…");
         DigitalChapterReference.load(getContext(), chapterItems.get(position - 1).getChapterRowId(),
                 new DigitalChapterReference.Callback() {
                     @Override public void onLoaded(DigitalChapterReference reference) {
                         if (!isCurrent()) return;
                         int count = reference.getReadablePageCount();
-                        coverage.setText(count > 0 ? "डिजिटल पाठ उपलब्ध · " + count + " पेज"
+                        setCoverage(count > 0 ? "डिजिटल पाठ उपलब्ध · " + count + " पेज"
                                 : reference.hasText() ? "डिजिटल पाठ उपलब्ध"
                                 : "डिजिटल पाठ अभी उपलब्ध नहीं है।");
                     }
 
                     @Override public void onError(Exception error) {
-                        if (isCurrent()) coverage.setText("डिजिटल पाठ की उपलब्धता जाँची नहीं जा सकी।");
+                        if (isCurrent()) setCoverage("डिजिटल पाठ की उपलब्धता जाँची नहीं जा सकी।");
                     }
 
                     private boolean isCurrent() {
@@ -248,26 +253,61 @@ public final class OverlayStudyScope extends LinearLayout {
         setVisibility(GONE);
     }
 
+    @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        int available = View.MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight();
+        if (available > 0) filters.getLayoutParams().width = Math.min(dp(238), available);
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+    }
+
+    private void setCoverage(String message) {
+        coverage.setText(message); coverage.setVisibility(message.isEmpty() ? GONE : VISIBLE);
+    }
+
     private Spinner addDropdown(LinearLayout row, String name) {
         LinearLayout group = new LinearLayout(getContext());
         group.setOrientation(VERTICAL);
+        group.setBackground(CompactChatPopup.shape(getContext(), 0xffeaf1fa, Color.TRANSPARENT, 7));
         LayoutParams groupParams = new LayoutParams(0, -2, 1);
-        groupParams.setMarginEnd(dp(4));
+        groupParams.setMarginEnd(dp(6));
         row.addView(group, groupParams);
-        TextView caption = label(name, 11);
-        group.addView(caption);
+        TextView caption = label(name, 10);
+        caption.setIncludeFontPadding(false);
+        caption.setPadding(dp(7), dp(2), 0, 0);
+        group.addView(caption, new LayoutParams(-1, dp(14)));
+        FrameLayout control = new FrameLayout(getContext());
         Spinner spinner = new Spinner(getContext(), Spinner.MODE_DROPDOWN);
         spinner.setContentDescription(name);
-        spinner.setBackground(shape(0xffffffff));
-        spinner.setPadding(dp(6), 0, dp(6), 0);
-        group.addView(spinner, new LayoutParams(-1, dp(44)));
+        spinner.setBackgroundColor(Color.TRANSPARENT);
+        spinner.setPadding(dp(3), 0, dp(17), 0);
+        spinner.setPopupBackgroundDrawable(CompactChatPopup.shape(getContext(), 0xfffbfdff, 0xffc8d9ee, 9));
+        control.addView(spinner, new FrameLayout.LayoutParams(-1, -1));
+        TextView arrow = label("⌄", 14);
+        arrow.setGravity(Gravity.CENTER);
+        control.addView(arrow, new FrameLayout.LayoutParams(dp(18), -1, Gravity.END));
+        group.addView(control, new LayoutParams(-1, dp(23)));
+        View bottom = new View(getContext()); bottom.setBackgroundColor(0xffc1d2e8);
+        LayoutParams bp = new LayoutParams(-1,dp(1)); bp.leftMargin = dp(4); bp.rightMargin = dp(4);
+        group.addView(bottom,bp);
         return spinner;
     }
 
     private void setOptions(Spinner spinner, List<String> items) {
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(getContext(),
-                android.R.layout.simple_spinner_item, items);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        ArrayAdapter<String> adapter = new ArrayAdapter<String>(getContext(),
+                android.R.layout.simple_spinner_item, items) {
+            @Override public View getView(int position, View convertView, android.view.ViewGroup parent) {
+                TextView item = label(getItem(position), 13);
+                item.setSingleLine(true); item.setEllipsize(TextUtils.TruncateAt.END);
+                item.setGravity(Gravity.CENTER_VERTICAL); item.setPadding(dp(4), 0, 0, 0);
+                return item;
+            }
+            @Override public View getDropDownView(int position, View convertView, android.view.ViewGroup parent) {
+                TextView item = label(getItem(position), 13);
+                item.setSingleLine(true); item.setEllipsize(TextUtils.TruncateAt.END);
+                item.setGravity(Gravity.CENTER_VERTICAL);
+                item.setPadding(dp(8), 0, dp(8), 0); item.setMinHeight(dp(36));
+                return item;
+            }
+        };
         spinner.setAdapter(adapter);
     }
 
