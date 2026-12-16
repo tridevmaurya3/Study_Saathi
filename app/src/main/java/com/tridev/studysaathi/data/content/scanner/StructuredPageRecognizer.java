@@ -16,6 +16,10 @@ public final class StructuredPageRecognizer {
             return text;
         }
     }
+    /** Formats already recognized ML Kit results without starting another engine. */
+    public static String format(com.google.mlkit.vision.text.Text latin, com.google.mlkit.vision.text.Text devanagari) {
+        return BookTextRecognition.structured(latin, devanagari);
+    }
     public static String recognizeFile(String path) throws IOException, InterruptedException {
         BitmapFactory.Options options = new BitmapFactory.Options();
         options.inJustDecodeBounds = true;

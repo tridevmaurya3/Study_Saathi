@@ -47,8 +47,8 @@ final class BookTextRecognition implements AutoCloseable {
         Text lat = latinTask.isSuccessful() ? latinTask.getResult() : null;
         try {
             if (dev == null && lat == null) throw new IOException("Neither OCR engine could read this image.");
-            List<OcrReadingOrder.Span> latinLines = spans(lat);
-            List<OcrReadingOrder.Span> devanagariLines = spans(dev);
+            List<OcrReadingOrder.Span> latinLines = contents ? spans(lat) : elements(lat);
+            List<OcrReadingOrder.Span> devanagariLines = contents ? spans(dev) : elements(dev);
             if (sanskrit) {
                 devanagariLines = refineSanskritTitles(input, enlarged != null, latinLines, devanagariLines);
             }
@@ -145,6 +145,39 @@ final class BookTextRecognition implements AutoCloseable {
             if ((finished || magnified != strip) && strip != bitmap) strip.recycle();
         }
         return recovered;
+    }
+
+    /** Chapter pages use element geometry; contents retain their specialized line parser. */
+    static String structured(Text latin, Text dev) {
+        return OcrReadingOrder.combine(elements(latin), elements(dev), false);
+    }
+
+    private static List<OcrReadingOrder.Span> elements(Text text) {
+        List<OcrReadingOrder.Span> result = new ArrayList<>();
+        if (text == null) return result;
+        for (Text.TextBlock block : text.getTextBlocks()) {
+            for (Text.Line line : block.getLines()) {
+                Point[] corners = line.getCornerPoints();
+                double slope = corners == null || corners.length < 2 || corners[1].x <= corners[0].x
+                        ? 0 : (double)(corners[1].y - corners[0].y) / (corners[1].x - corners[0].x);
+                List<Text.Element> parts = line.getElements();
+                boolean found = false;
+                for (Text.Element element : parts) {
+                    Rect r = element.getBoundingBox();
+                    String value = element.getText().trim();
+                    if (r == null || r.width() <= 0 || r.height() <= 0 || value.isEmpty()) continue;
+                    result.add(new OcrReadingOrder.Span(value, r.left, r.top, r.right, r.bottom, slope));
+                    found = true;
+                }
+                if (!found) {
+                    Rect r = line.getBoundingBox();
+                    String value = line.getText().trim();
+                    if (r != null && r.width() > 0 && r.height() > 0 && !value.isEmpty())
+                        result.add(new OcrReadingOrder.Span(value, r.left, r.top, r.right, r.bottom, slope));
+                }
+            }
+        }
+        return result;
     }
 
     private static List<OcrReadingOrder.Span> spans(Text text) {

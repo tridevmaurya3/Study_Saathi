@@ -670,7 +670,10 @@ public final class SchoolBookChapterPageReviewActivity
                                 .setPositiveButton("Load draft", (d, w) -> {
                                     if (!dialog.isShowing() || savingApproval || !input.getText().toString().equals(previous)) return;
                                     input.setText(improved);
-                                    if (previewScroll.getVisibility() == View.VISIBLE) preview.setText(improved);
+                                    preview.setText(improved);
+                                    previewScroll.setVisibility(View.VISIBLE);
+                                    textBox.setVisibility(View.GONE);
+                                    previewButton.setText("Edit text");
                                 }).show();
                     });
                 } catch (Exception error) {

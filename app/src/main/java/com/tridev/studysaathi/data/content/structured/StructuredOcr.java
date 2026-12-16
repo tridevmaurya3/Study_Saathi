@@ -32,12 +32,13 @@ public final class StructuredOcr {
         }
     }
     private static final Pattern HEADING = Pattern.compile("(?iu)^(?:#{1,6}\\s+.+|Saved chapter page \\d+.*|(?:chapter|section|अध्याय|पाठ|उदाहरण|exercise|अभ्यास|भावार्थ|शब्दार्थ|summary|key points)\\b[^।.!?]{0,65}:?)$");
+    private static final Pattern PRINTED_HEADING = Pattern.compile("(?iu)^(?:[IVXLCDM]{1,7}\\.\\s+[^।!?]{2,100}|(?:अभ्यास[-– ]?कार्य|पुनरावृत्तिः|Revision|Exercise|Summary|Key points)(?:\\s*[:ः])?|\\([A-Z][a-zA-Z :–-]{3,65}\\))$");
     private static final Pattern LIST = Pattern.compile("^\\s*(?:[0-9०-९]+[.)।:]|[•●▪]|[-–]|\\([a-zA-Zक-ह]\\))\\s+.+");
     private static List<String> cells(String line) {
         String value = line.trim();
-        if (line.contains("\t") && (line.startsWith("\t") || line.endsWith("\t") || line.contains("\t\t"))) return Collections.emptyList();
         String[] split;
-        if (value.contains("\t")) split = value.split("\\t", -1);
+        boolean explicit = line.indexOf('\t') >= 0;
+        if (explicit) split = line.split("\\t", -1);
         else if (value.contains("|")) {
             if (value.startsWith("|")) value = value.substring(1);
             if (value.endsWith("|")) value = value.substring(0, value.length() - 1);
@@ -45,12 +46,30 @@ public final class StructuredOcr {
         } else return Collections.emptyList();
         if (split.length < 2 || split.length > 12) return Collections.emptyList();
         ArrayList<String> result = new ArrayList<>();
+        int nonempty = 0;
         for (String cell : split) {
-            if (cell.trim().isEmpty()) return Collections.emptyList();
+            if (!cell.trim().isEmpty()) nonempty++;
+            else if (!explicit) return Collections.emptyList();
             result.add(cell.trim());
         }
+        if (nonempty < 2) return Collections.emptyList();
         return Collections.unmodifiableList(result);
     }
+    private static List<String> legacyCells(String line) {
+        if (line.indexOf('\t') >= 0 || line.indexOf('|') >= 0) return Collections.emptyList();
+        String[] values = line.trim().split(" {2,}", -1);
+        if (values.length < 3 || values.length > 12) return Collections.emptyList();
+        ArrayList<String> result = new ArrayList<>();
+        boolean compact = false;
+        for (String value : values) {
+            String cell = value.trim();
+            if (cell.isEmpty() || cell.length() > 45 || cell.endsWith("।")) return Collections.emptyList();
+            compact |= cell.length() <= 6;
+            result.add(cell);
+        }
+        return compact ? Collections.unmodifiableList(result) : Collections.emptyList();
+    }
+
     private static boolean markdownSeparator(List<String> row) {
         if (row.isEmpty()) return false;
         for (String cell : row) if (!cell.matches(":?-{3,}:?")) return false;
@@ -76,16 +95,31 @@ public final class StructuredOcr {
                     rows.add(row);
                     j++;
                 }
-                if (rows.size() > 1) {
+                if (rows.size() > 1 && rows.stream().anyMatch(row -> row.stream().noneMatch(String::isEmpty))) {
                     out.add(new Block(Kind.TABLE, String.join("\n", Arrays.copyOfRange(lines, i, j)), rows));
                     i = j; continue;
+                }
+            }
+            List<String> legacy = legacyCells(line);
+            if (!legacy.isEmpty()) {
+                List<List<String>> aligned = new ArrayList<>();
+                int end = i;
+                while (end < lines.length) {
+                    List<String> row = legacyCells(lines[end]);
+                    if (row.size() != legacy.size()) break;
+                    aligned.add(row);
+                    end++;
+                }
+                if (aligned.size() >= 3) {
+                    out.add(new Block(Kind.TABLE, String.join("\n", Arrays.copyOfRange(lines, i, end)), aligned));
+                    i = end; continue;
                 }
             }
             Kind kind = classify(line);
             int j = i + 1;
             if (kind == Kind.PARAGRAPH) {
                 while (j < lines.length && !lines[j].trim().isEmpty()
-                        && cells(lines[j]).isEmpty() && classify(lines[j]) == Kind.PARAGRAPH) j++;
+                        && cells(lines[j]).isEmpty() && legacyCells(lines[j]).isEmpty() && classify(lines[j]) == Kind.PARAGRAPH) j++;
             }
             out.add(new Block(kind, String.join("\n", Arrays.copyOfRange(lines, i, j)), Collections.emptyList()));
             i = j;
@@ -94,7 +128,7 @@ public final class StructuredOcr {
     }
     private static Kind classify(String line) {
         String text = line.trim();
-        if (HEADING.matcher(text).matches()) return Kind.HEADING;
+        if (HEADING.matcher(text).matches() || PRINTED_HEADING.matcher(text).matches()) return Kind.HEADING;
         if (LIST.matcher(text).matches()) return Kind.LIST;
         if (text.endsWith("॥")) return Kind.VERSE;
         if (text.contains("=") && text.matches(".*[0-9०-९+×÷−^²³].*")) return Kind.EQUATION;

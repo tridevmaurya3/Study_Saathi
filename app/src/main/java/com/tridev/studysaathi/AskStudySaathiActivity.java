@@ -1333,7 +1333,7 @@ public class AskStudySaathiActivity
         if (recognizer == null) {
             recognizeDevanagariQuestionText(
                     inputImage,
-                    "",
+                    null,
                     new IllegalStateException(
                             "Latin recognizer unavailable."
                     ),
@@ -1349,11 +1349,7 @@ public class AskStudySaathiActivity
                 .addOnSuccessListener(text ->
                         recognizeDevanagariQuestionText(
                                 inputImage,
-                                safeText(
-                                        text == null
-                                                ? null
-                                                : text.getText()
-                                ),
+                                text,
                                 null,
                                 operationGeneration
                         )
@@ -1361,7 +1357,7 @@ public class AskStudySaathiActivity
                 .addOnFailureListener(exception ->
                         recognizeDevanagariQuestionText(
                                 inputImage,
-                                "",
+                                null,
                                 exception,
                                 operationGeneration
                         )
@@ -1370,7 +1366,7 @@ public class AskStudySaathiActivity
 
     private void recognizeDevanagariQuestionText(
             @NonNull InputImage inputImage,
-            @NonNull String latinText,
+            @Nullable com.google.mlkit.vision.text.Text latinResult,
             @Nullable Exception latinFailure,
             int operationGeneration
     ) {
@@ -1380,6 +1376,7 @@ public class AskStudySaathiActivity
             return;
         }
 
+        String latinText = latinResult == null ? "" : safeText(latinResult.getText());
         TextRecognizer recognizer =
                 questionDevanagariRecognizer;
 
@@ -1388,6 +1385,7 @@ public class AskStudySaathiActivity
                 completeQuestionImageOcr(
                         latinText,
                         "",
+                        com.tridev.studysaathi.data.content.scanner.StructuredPageRecognizer.format(latinResult, null),
                         operationGeneration
                 );
 
@@ -1415,6 +1413,7 @@ public class AskStudySaathiActivity
                     completeQuestionImageOcr(
                             latinText,
                             devanagariText,
+                            com.tridev.studysaathi.data.content.scanner.StructuredPageRecognizer.format(latinResult, text),
                             operationGeneration
                     );
                 })
@@ -1423,6 +1422,7 @@ public class AskStudySaathiActivity
                         completeQuestionImageOcr(
                                 latinText,
                                 "",
+                                com.tridev.studysaathi.data.content.scanner.StructuredPageRecognizer.format(latinResult, null),
                                 operationGeneration
                         );
 
@@ -1444,6 +1444,7 @@ public class AskStudySaathiActivity
     private void completeQuestionImageOcr(
             @NonNull String latinText,
             @NonNull String devanagariText,
+            @NonNull String structuredText,
             int operationGeneration
     ) {
         if (!isCurrentQuestionImageOcr(
@@ -1469,8 +1470,8 @@ public class AskStudySaathiActivity
                 View.GONE
         );
 
-        if (selection.getSelectedText()
-                .isEmpty()) {
+        String selected = structuredText.trim().isEmpty() ? selection.getSelectedText() : structuredText;
+        if (selected.trim().isEmpty()) {
 
             binding.textQuestionImageStatus.setText(
                     "फोटो मिल गई, लेकिन सवाल साफ नहीं पढ़ा जा सका। "
@@ -1486,11 +1487,11 @@ public class AskStudySaathiActivity
             return;
         }
 
-        lastQuestionImageOcrText = safeText(selection.getSelectedText());
+        lastQuestionImageOcrText = selected;
         updateQuestionImageButtonsEnabledState();
 
         binding.textQuestionImageStatus.setText(
-                selection.createStatusMessage()
+                structuredText.trim().isEmpty() ? selection.createStatusMessage() : "Layout-aware OCR • Review photo text before use"
         );
 
         binding.inputQuestion.setError(

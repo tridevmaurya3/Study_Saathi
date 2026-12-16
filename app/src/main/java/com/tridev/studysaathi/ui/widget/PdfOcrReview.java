@@ -247,12 +247,12 @@ public final class PdfOcrReview {
         String latin="",dev="";
         if(language!=1){
             TextRecognizer recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
-            try{latin=Tasks.await(recognizer.process(input)).getText();}
+            try{latin=com.tridev.studysaathi.data.content.scanner.StructuredPageRecognizer.format(Tasks.await(recognizer.process(input)),null); }
             catch(Exception error){if(language==2)throw error;}finally{recognizer.close();}
         }
         if(language!=2){
             TextRecognizer recognizer=TextRecognition.getClient(new DevanagariTextRecognizerOptions.Builder().build());
-            try{dev=Tasks.await(recognizer.process(input)).getText();}
+            try{dev=com.tridev.studysaathi.data.content.scanner.StructuredPageRecognizer.format(null,Tasks.await(recognizer.process(input))); }
             catch(Exception error){if(language==1)throw error;}finally{recognizer.close();}
         }
         if(language==1)return dev;

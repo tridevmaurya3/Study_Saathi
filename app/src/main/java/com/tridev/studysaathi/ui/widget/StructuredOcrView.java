@@ -74,16 +74,27 @@ public final class StructuredOcrView extends LinearLayout {
                 scroll.setFillViewport(true);
                 LinearLayout table = new LinearLayout(getContext());
                 table.setOrientation(VERTICAL);
-                int width = Math.max(dp(112), dp((int) (textSize * 6)));
+                int count = block.rows.get(0).size();
+                int[] widths = new int[count];
+                float tableTextSize = count >= 4 ? Math.max(13f, textSize - 2f) : textSize;
+                android.graphics.Paint paint = new android.graphics.Paint();
+                paint.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, tableTextSize, getResources().getDisplayMetrics()));
+                for (int col = 0; col < count; col++) {
+                    float largest = 0;
+                    for (java.util.List<String> cells : block.rows) largest = Math.max(largest, paint.measureText(cells.get(col)));
+                    widths[col] = Math.max(dp(42), Math.min(dp(156), Math.round(largest) + dp(18)));
+                }
                 for (int i = 0; i < block.rows.size(); i++) {
                     LinearLayout row = new LinearLayout(getContext());
                     row.setOrientation(HORIZONTAL);
-                    for (String cell : block.rows.get(i)) {
+                    for (int col = 0; col < count; col++) {
+                        String cell = block.rows.get(i).get(col);
                         TextView v = text(cell, false);
-                        v.setGravity(Gravity.CENTER_VERTICAL);
-                        v.setPadding(dp(9), dp(8), dp(9), dp(8));
+                        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, tableTextSize);
+                        v.setGravity(Gravity.CENTER);
+                        v.setPadding(dp(5), dp(6), dp(5), dp(6));
                         v.setBackground(surface(i % 2 == 0));
-                        row.addView(v, new LayoutParams(width, LayoutParams.MATCH_PARENT));
+                        row.addView(v, new LayoutParams(widths[col], LayoutParams.MATCH_PARENT));
                     }
                     table.addView(row, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
                 }
