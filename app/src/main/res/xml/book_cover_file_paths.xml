@@ -38,6 +38,7 @@
         path="book_contents_cache/" />
 
     <cache-path name="digital_chapters" path="digital_chapters/" />
+    <cache-path name="scan_share_exports" path="scan_share/" />
     <cache-path name="study_photo_editor" path="study_photo_editor/" />
 
 </paths>

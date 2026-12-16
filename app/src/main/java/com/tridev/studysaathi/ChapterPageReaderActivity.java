@@ -781,7 +781,7 @@ public final class ChapterPageReaderActivity
                 .setImageBitmap(bitmap);
         List<android.net.Uri> originals = new ArrayList<>();
         for (SchoolBookChapterPageEntity page : pages) originals.add(com.tridev.studysaathi.ui.ScanPageUi.uri(page.getPersistentPageImagePath()));
-        com.tridev.studysaathi.ui.ScanPageUi.attach(this, binding.chapterPageReaderImageView, originals, currentPageIndex);
+        com.tridev.studysaathi.ui.ScanPageUi.attach(this, binding.chapterPageReaderImageView, originals, currentPageIndex, chapterRowId, true);
 
     }
 

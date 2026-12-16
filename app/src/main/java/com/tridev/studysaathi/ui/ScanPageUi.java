@@ -6,7 +6,6 @@ import android.content.Context;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.graphics.Color;
 import android.graphics.Matrix;
 import android.net.Uri;
 import android.provider.OpenableColumns;
@@ -17,6 +16,10 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.ImageView;
+import android.widget.ImageButton;
+import android.util.TypedValue;
+import androidx.core.content.ContextCompat;
+import com.tridev.studysaathi.R;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -28,7 +31,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
-/** Shared, local-only scan preview. No upload, external app, or connection is involved. */
+/** Shared local scan preview. Sharing requires an explicit user action. */
 public final class ScanPageUi {
     private ScanPageUi() {}
     public static Uri uri(String path) {
@@ -63,6 +66,9 @@ public final class ScanPageUi {
         attach(activity, image, uri == null ? Collections.emptyList() : Collections.singletonList(uri), 0);
     }
     public static void attach(Activity activity, ImageView image, List<Uri> uris, int index) {
+        attach(activity, image, uris, index, 0, false);
+    }
+    public static void attach(Activity activity, ImageView image, List<Uri> uris, int index, long chapterId, boolean approvedOnly) {
         Uri selected = index >= 0 && index < uris.size() ? uris.get(index) : null;
         View child = image;
         ViewGroup parent = image.getParent() instanceof ViewGroup ? (ViewGroup) image.getParent() : null;
@@ -86,24 +92,27 @@ public final class ScanPageUi {
             label.setText("Scanned: " + size(activity, selected) + "  ·  Open full screen");
             label.setVisibility(selected == null || image.getVisibility() != View.VISIBLE ? View.GONE : View.VISIBLE);
             List<Uri> copy = new ArrayList<>(uris);
-            label.setOnClickListener(v -> show(activity, copy, index));
+            label.setOnClickListener(v -> show(activity, copy, index, chapterId, approvedOnly));
         }
         List<Uri> copy = new ArrayList<>(uris);
-        image.setOnClickListener(selected == null ? null : v -> show(activity, copy, index));
+        image.setOnClickListener(selected == null ? null : v -> show(activity, copy, index, chapterId, approvedOnly));
         image.setClickable(selected != null);
     }
     public static void show(Activity activity, Uri uri) {
         if (uri != null) show(activity, Collections.singletonList(uri), 0);
     }
     public static void show(Activity activity, List<Uri> uris, int initialIndex) {
+        show(activity, uris, initialIndex, 0, false);
+    }
+    public static void show(Activity activity, List<Uri> uris, int initialIndex, long chapterId, boolean approvedOnly) {
         if (uris.isEmpty() || initialIndex < 0 || initialIndex >= uris.size() || activity.isFinishing()) return;
-        Dialog dialog = new Dialog(activity, android.R.style.Theme_Material_NoActionBar_Fullscreen);
+        Dialog dialog = new Dialog(activity, R.style.Theme_StudySaathi);
         LinearLayout layout = new LinearLayout(activity);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setBackgroundColor(0xff172131);
+        layout.setBackgroundColor(ContextCompat.getColor(activity, R.color.ss_background));
         TextView header = new TextView(activity);
-        header.setTextColor(Color.WHITE);
-        header.setPadding(18, 16, 18, 16);
+        header.setTextColor(ContextCompat.getColor(activity, R.color.ss_text_primary));
+        header.setPadding(dp(activity, 16), dp(activity, 12), dp(activity, 8), dp(activity, 12));
         header.setTextSize(15);
         LinearLayout actions = new LinearLayout(activity);
         actions.setOrientation(LinearLayout.HORIZONTAL);
@@ -111,10 +120,23 @@ public final class ScanPageUi {
         ImageView image = new ImageView(activity);
         image.setScaleType(ImageView.ScaleType.MATRIX);
         image.setContentDescription("Original scanned page");
-        layout.addView(header, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout top = new LinearLayout(activity);
+        top.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        top.setBackgroundColor(ContextCompat.getColor(activity, R.color.ss_surface));
+        top.addView(header, new LinearLayout.LayoutParams(0, -2, 1));
+        ImageButton share = new ImageButton(activity);
+        share.setImageResource(R.drawable.ic_ask_share);
+        share.setColorFilter(ContextCompat.getColor(activity, R.color.ss_primary));
+        share.setContentDescription("Share scanned content");
+        TypedValue ripple = new TypedValue();
+        activity.getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, ripple, true);
+        share.setBackgroundResource(ripple.resourceId);
+        top.addView(share, new LinearLayout.LayoutParams(dp(activity, 48), dp(activity, 48)));
+        layout.addView(top, new LinearLayout.LayoutParams(-1, -2));
         layout.addView(image, new LinearLayout.LayoutParams(-1, 0, 1));
         layout.addView(actions, new LinearLayout.LayoutParams(-1, -2));
         int[] index = {initialIndex};
+        share.setOnClickListener(v -> ScanShareUi.show(activity, new ArrayList<>(uris), index[0], chapterId, approvedOnly));
         Bitmap[] bitmap = {null};
         Matrix matrix = new Matrix();
         float[] fit = {1f}, zoom = {1f};
@@ -180,10 +202,13 @@ public final class ScanPageUi {
     }
     private static void addAction(LinearLayout container, String title, Runnable action) {
         TextView button = new TextView(container.getContext());
-        button.setText(title); button.setTextColor(Color.WHITE); button.setTextSize(14);
-        button.setGravity(android.view.Gravity.CENTER); button.setPadding(4,16,4,16);
+        button.setText(title); button.setTextColor(ContextCompat.getColor(container.getContext(), R.color.ss_primary)); button.setTextSize(14);
+        button.setGravity(android.view.Gravity.CENTER); button.setPadding(dp(container.getContext(), 4),dp(container.getContext(), 12),dp(container.getContext(), 4),dp(container.getContext(), 12));
         button.setOnClickListener(v -> action.run());
         container.addView(button, new LinearLayout.LayoutParams(0,-2,1));
+    }
+    private static int dp(Context context, int value) {
+        return (int) (context.getResources().getDisplayMetrics().density * value + .5f);
     }
     private static Bitmap decode(Context context, Uri uri) {
         if (uri == null) return null;
