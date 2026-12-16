@@ -347,10 +347,7 @@ public final class BookChapterPageImportCoordinator {
         MatchedChapter match =
                 matches.get(matchIndex);
 
-        pageRepository.saveNewPagesForParentReview(
-                match.chapter.getChapterRowId(),
-                pageEntities, match.boundary.anchorPageId, match.boundary.afterAnchor,
-                new SchoolBookChapterPageRepository
+        SchoolBookChapterPageRepository.SavePagesCallback saveCallback = new SchoolBookChapterPageRepository
                         .SavePagesCallback() {
 
                     @Override
@@ -384,8 +381,11 @@ public final class BookChapterPageImportCoordinator {
                     ) {
                         callback.onError(exception);
                     }
-                }
-        );
+                };
+        if (match.boundary.replaceAnchor)
+            pageRepository.replaceSavedPage(match.chapter.getChapterRowId(), match.boundary.anchorPageId, pageEntities, saveCallback);
+        else pageRepository.saveNewPagesForParentReview(match.chapter.getChapterRowId(), pageEntities,
+                match.boundary.anchorPageId, match.boundary.afterAnchor, saveCallback);
     }
 
     @NonNull
@@ -546,6 +546,7 @@ public final class BookChapterPageImportCoordinator {
         private final long exactChapterRowId;
         private final long anchorPageId;
         private final boolean afterAnchor;
+        private final boolean replaceAnchor;
         private final int order;
 
         @NonNull
@@ -570,6 +571,13 @@ public final class BookChapterPageImportCoordinator {
 
         public BoundaryInput(long exactChapterRowId, int order, @NonNull String title,
                              int startPage, int endPage, long anchorPageId, boolean afterAnchor) {
+            this(exactChapterRowId, order, title, startPage, endPage, anchorPageId, afterAnchor, false);
+        }
+
+        public BoundaryInput(long exactChapterRowId, int order, @NonNull String title,
+                             int startPage, int endPage, long anchorPageId, boolean afterAnchor, boolean replaceAnchor) {
+            if (replaceAnchor && (exactChapterRowId <= 0 || anchorPageId <= 0 || startPage != endPage))
+                throw new IllegalArgumentException("A replacement requires exactly one page.");
             if (order <= 0
                     || title.trim().isEmpty()
                     || startPage <= 0
@@ -582,6 +590,7 @@ public final class BookChapterPageImportCoordinator {
             this.exactChapterRowId = exactChapterRowId;
             this.anchorPageId = anchorPageId;
             this.afterAnchor = afterAnchor;
+            this.replaceAnchor = replaceAnchor;
             this.order = order;
             this.title = title.trim();
             this.startPage = startPage;

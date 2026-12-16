@@ -144,7 +144,7 @@ public final class SchoolBookChapterPageRepository {
                 }
                 newPages.removeIf(page -> !page.getPersistentPageImagePath().isEmpty()
                         && (!storedImages.add(page.getPersistentPageImagePath())
-                        || existingHashes.contains(scanHash(page.getPersistentPageImagePath()))));
+                        || isDuplicateHash(existingHashes, scanHash(page.getPersistentPageImagePath()))));
                 if (newPages.isEmpty()) return 0;
                 final int insertion = order;
                 // Descending updates avoid collisions on the unique chapter/page_order index.
@@ -194,6 +194,61 @@ public final class SchoolBookChapterPageRepository {
                     )
             );
         }, callback::onError);
+    }
+
+    /** Parent-confirmed single-row delete; preserve stable IDs and close order gaps atomically. */
+    public void deleteSavedPage(long chapterId, long pageId, @NonNull OperationCallback callback) {
+        execute(() -> {
+            validateChapterRowId(chapterId);
+            database.runInTransaction(() -> {
+                SchoolBookChapterPageEntity target = pageDao.getPageByRowId(pageId);
+                if (target == null || target.getChapterRowId() != chapterId)
+                    throw new IllegalStateException("Selected page is no longer available.");
+                ensureUpdated(pageDao.deletePage(target));
+                List<SchoolBookChapterPageEntity> remaining = pageDao.getPagesForChapter(chapterId);
+                int order = 1;
+                // Ascending order shifts downward without colliding with the unique index.
+                for (SchoolBookChapterPageEntity page : remaining) {
+                    if (page.getPageOrder() != order) {
+                        page.setPageOrder(order);
+                        ensureUpdated(pageDao.updatePage(page));
+                    }
+                    order++;
+                }
+                if (pageDao.countApprovedPagesForChapter(chapterId) == 0)
+                    database.schoolBookChapterDao().setParentConfirmed(chapterId, false, System.currentTimeMillis());
+            });
+            postOperationSuccess(callback);
+        }, callback::onError);
+    }
+
+    /** Replace exactly one page after explicit parent confirmation, preserving its ID and order. */
+    public void replaceSavedPage(long chapterId, long pageId,
+            @NonNull List<SchoolBookChapterPageEntity> replacements, @NonNull SavePagesCallback callback) {
+        execute(() -> {
+            validateChapterRowId(chapterId);
+            if (replacements.size() != 1) throw new IllegalArgumentException("Select exactly one replacement page.");
+            database.runInTransaction(() -> {
+                SchoolBookChapterPageEntity original = pageDao.getPageByRowId(pageId);
+                if (original == null || original.getChapterRowId() != chapterId)
+                    throw new IllegalStateException("Selected page is no longer available.");
+                SchoolBookChapterPageEntity replacement = replacements.get(0);
+                if (!replacement.hasReadableContent()) throw new IllegalArgumentException("Replacement page has no readable content.");
+                replacement.prepareForInsert(chapterId, original.getPageOrder());
+                replacement.setChapterPageRowId(pageId);
+                replacement.setChapterPageId(original.getChapterPageId());
+                replacement.setCreatedAt(original.getCreatedAt());
+                replacement.setParentApproved(false);
+                ensureUpdated(pageDao.updatePage(replacement));
+                if (pageDao.countApprovedPagesForChapter(chapterId) == 0)
+                    database.schoolBookChapterDao().setParentConfirmed(chapterId, false, System.currentTimeMillis());
+            });
+            mainThreadHandler.post(() -> callback.onSuccess(1));
+        }, callback::onError);
+    }
+
+    private static boolean isDuplicateHash(java.util.Set<String> hashes, String hash) {
+        return hash != null && !hashes.add(hash);
     }
 
     public void updateDigitalText(long chapterId, long pageId, @NonNull String title, @NonNull String text,

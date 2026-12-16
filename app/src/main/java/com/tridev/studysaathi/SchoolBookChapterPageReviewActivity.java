@@ -11,6 +11,10 @@ import androidx.core.content.FileProvider;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.tridev.studysaathi.data.content.storage.DigitalChapterFiles;
 import com.tridev.studysaathi.ui.ChapterDiagramCropView;
+import com.tridev.studysaathi.ui.ScanDialogs;
+import com.tridev.studysaathi.ui.ScanPageUi;
+import com.tridev.studysaathi.ui.OcrParagraphs;
+import com.tridev.studysaathi.data.content.storage.MaterialStorageSummary;
 import java.io.IOException;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -148,13 +152,22 @@ public final class SchoolBookChapterPageReviewActivity
                 );
     }
 
+    private boolean showOcr;
+    private void updateReviewTab() {
+        boolean has = !pages.isEmpty();
+        binding.chapterPageReviewSourceCard.setVisibility(has && !showOcr ? View.VISIBLE : View.GONE);
+        binding.chapterPageReviewMatterCard.setVisibility(has && showOcr ? View.VISIBLE : View.GONE);
+        binding.chapterReviewOriginalTab.setChecked(!showOcr);
+        binding.chapterReviewOcrTab.setChecked(showOcr);
+    }
     private void setupButtons() {
-        android.widget.Button addPages = new android.widget.Button(this);
-        addPages.setText("+ Add Missing Pages");
-        addPages.setAllCaps(false);
+        com.google.android.material.button.MaterialButton addPages = binding.chapterReviewAddPages;
+        binding.chapterReviewOriginalTab.setOnClickListener(v -> { showOcr = false; updateReviewTab(); });
+        binding.chapterReviewOcrTab.setOnClickListener(v -> { showOcr = true; updateReviewTab(); });
+        binding.chapterReviewManagePages.setOnClickListener(v -> showPageGrid());
         android.view.ViewGroup host = (android.view.ViewGroup) binding.chapterPageReviewSourceCard.getParent();
         if (host instanceof android.widget.LinearLayout) {
-            host.addView(addPages, host.indexOfChild(binding.chapterPageReviewSourceCard));
+
             addPages.setOnClickListener(view -> new com.tridev.studysaathi.data.repository.SchoolBookChapterRepository(this)
                     .getChapterByRowId(chapterRowId, new com.tridev.studysaathi.data.repository.SchoolBookChapterRepository.SingleChapterCallback() {
                         @Override public void onSuccess(@androidx.annotation.Nullable com.tridev.studysaathi.data.local.entity.SchoolBookChapterEntity chapter) {
@@ -232,7 +245,7 @@ public final class SchoolBookChapterPageReviewActivity
                             return;
                         }
 
-                        currentPageIndex = 0;
+                        currentPageIndex = Math.min(currentPageIndex, pages.size() - 1);
                         showCurrentPage();
                     }
 
@@ -323,7 +336,7 @@ public final class SchoolBookChapterPageReviewActivity
         binding.chapterPageReviewExplanationTextView
                 .setText(page.getRawOcrText().trim().isEmpty()
                         ? getString(R.string.study_scan_no_text) + "\n\n" + createPageMatter(page)
-                        : page.getRawOcrText());
+                        : styledOcr(page.getRawOcrText()));
 
         showOptionalSection(
                 binding.chapterPageReviewExamplesHeadingTextView,
@@ -349,56 +362,153 @@ public final class SchoolBookChapterPageReviewActivity
                 page.getPersistentPageImagePath()
         );
 
+        binding.chapterPageReviewApprovedCheckBox.setVisibility(View.VISIBLE);
+        updateReviewTab();
         updateButtons();
+    }
+
+    private CharSequence styledOcr(String raw) {
+        String formatted = OcrParagraphs.format(raw);
+        android.text.SpannableString result = new android.text.SpannableString(formatted);
+        int start = 0, index = 0;
+        for (String block : formatted.split("\n\n", -1)) {
+            int end = start + block.length();
+            if (end > start) {
+                boolean title = index < 2 && block.length() < 42
+                        && !block.matches("(?s).*[।॥:：].*") && !block.matches("^[0-9०-९].*");
+                if (title) {
+                    result.setSpan(new android.text.style.AlignmentSpan.Standard(android.text.Layout.Alignment.ALIGN_CENTER), start, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    result.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), start, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                } else if (block.matches("(?s)^[0-9०-९]+  .*") || block.endsWith("॥")) {
+                    result.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), start, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
+            }
+            start = end + 2; index++;
+        }
+        return result;
     }
 
     private void showPageGrid() {
         if (savingApproval || pages.isEmpty()) return;
-        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
-        LinearLayout body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
-        int padding = Math.round(16 * getResources().getDisplayMetrics().density);
-        body.setPadding(padding, 0, padding, padding);
-        scroll.addView(body);
-
-        TextView summary = new TextView(this);
-        int flagged = 0;
+        LinearLayout body = ScanDialogs.body(this);
+        ScanDialogs.heading(body, "Saved Chapter Pages", chapterTitle);
+        body.addView(ScanDialogs.label(this, pages.size() + " saved pages", 16, true));
+        body.addView(ScanDialogs.label(this, MaterialStorageSummary.pages(pages).label(), 12, false));
         java.util.Set<String> seen = new java.util.HashSet<>();
-        boolean[] warnings = new boolean[pages.size()];
-        for (int index = 0; index < pages.size(); index++) {
-            String text = digitizedTextForQuality(pages.get(index).getRawOcrText());
-            warnings[index] = text.length() < 24 || !seen.add(text);
-            if (warnings[index]) flagged++;
+        boolean[] warning = new boolean[pages.size()];
+        for (int i = 0; i < pages.size(); i++) {
+            String normalized = digitizedTextForQuality(pages.get(i).getRawOcrText()).replaceAll("[\\p{Punct}।॥\\s]+", "");
+            warning[i] = normalized.length() >= 24 && !seen.add(normalized);
         }
-        summary.setText(getString(R.string.study_scan_quality_summary, pages.size(), flagged));
-        body.addView(summary);
-
-        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.study_scan_page_grid).setView(scroll)
-                .setNegativeButton(android.R.string.cancel, null).create();
-        LinearLayout row = null;
-        for (int index = 0; index < pages.size(); index++) {
-            if (index % 4 == 0) {
-                row = new LinearLayout(this);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                body.addView(row);
-            }
-            SchoolBookChapterPageEntity page = pages.get(index);
-            android.widget.Button tile = new android.widget.Button(this);
-            tile.setText((index + 1) + (warnings[index] ? " !" : ""));
-            tile.setSelected(index == currentPageIndex);
-            tile.setContentDescription(getString(R.string.study_scan_page_label, index + 1,
-                    page.getSourceDocumentPageNumber())
-                    + (warnings[index] ? " · " + getString(R.string.study_scan_quality_flag) : ""));
-            int target = index;
-            tile.setOnClickListener(view -> {
-                dialog.dismiss();
-                moveToPage(target);
+        androidx.appcompat.app.AlertDialog dialog = ScanDialogs.create(this, body);
+        for (int i = 0; i < pages.size(); i++) {
+            SchoolBookChapterPageEntity page = pages.get(i);
+            final int index = i;
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.setPadding(0, ScanPageUi.dp(this, 8), 0, ScanPageUi.dp(this, 8));
+            android.widget.ImageView thumbnail = new android.widget.ImageView(this);
+            thumbnail.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            thumbnail.setContentDescription("Page " + (i + 1));
+            row.addView(thumbnail, new LinearLayout.LayoutParams(ScanPageUi.dp(this, 54), ScanPageUi.dp(this, 72)));
+            DigitalChapterFiles.EXECUTOR.execute(() -> {
+                BitmapFactory.Options opt = new BitmapFactory.Options();
+                opt.inJustDecodeBounds = true;
+                BitmapFactory.decodeFile(page.getPersistentPageImagePath(), opt);
+                opt.inSampleSize = 1;
+                while (Math.max(opt.outWidth, opt.outHeight) / opt.inSampleSize > 144) opt.inSampleSize *= 2;
+                opt.inJustDecodeBounds = false;
+                Bitmap thumb = BitmapFactory.decodeFile(page.getPersistentPageImagePath(), opt);
+                runOnUiThread(() -> { if (dialog.isShowing()) thumbnail.setImageBitmap(thumb); else if (thumb != null) thumb.recycle(); });
             });
-            row.addView(tile, new LinearLayout.LayoutParams(0,
-                    LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+            LinearLayout info = new LinearLayout(this); info.setOrientation(LinearLayout.VERTICAL);
+            info.setPadding(ScanPageUi.dp(this, 8), 0, 0, 0);
+            info.addView(ScanDialogs.label(this, "Page " + (i+1), 15, true));
+            info.addView(ScanDialogs.label(this, page.getPageTitle(), 12, false));
+            info.addView(ScanDialogs.label(this, MaterialStorageSummary.pageLabel(page), 11, false));
+            if (warning[i]) {
+                TextView flag = ScanDialogs.label(this, "Possible duplicate", 12, true);
+                flag.setTextColor(getColor(R.color.ss_primary)); info.addView(flag);
+            }
+            row.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+            TextView menu = ScanDialogs.label(this, "⋮", 24, true);
+            menu.setGravity(android.view.Gravity.CENTER);
+            menu.setContentDescription("Page " + (i+1) + " options");
+            row.addView(menu, new LinearLayout.LayoutParams(ScanPageUi.dp(this, 40), ScanPageUi.dp(this, 48)));
+            menu.setOnClickListener(v -> {
+                androidx.appcompat.widget.PopupMenu popup = new androidx.appcompat.widget.PopupMenu(this, menu);
+                popup.getMenu().add("View Page");
+                popup.getMenu().add("Replace Page");
+                popup.getMenu().add("Delete Page");
+                popup.setOnMenuItemClickListener(item -> {
+                    dialog.dismiss();
+                    if ("View Page".contentEquals(item.getTitle())) moveToPage(index);
+                    else if ("Replace Page".contentEquals(item.getTitle())) replaceSavedPage(page);
+                    else confirmDeleteSavedPage(page);
+                    return true;
+                });
+                popup.show();
+            });
+            thumbnail.setOnClickListener(v -> { dialog.dismiss(); moveToPage(index); });
+            info.setOnClickListener(v -> { dialog.dismiss(); moveToPage(index); });
+            body.addView(row);
+            ScanDialogs.divider(body);
         }
-        dialog.show();
+        com.google.android.material.button.MaterialButton add = ScanDialogs.button(this, "+ Add Pages", true);
+        body.addView(add, new LinearLayout.LayoutParams(-1,-2));
+        add.setOnClickListener(v -> { dialog.dismiss(); binding.chapterReviewAddPages.performClick(); });
+        com.google.android.material.button.MaterialButton close = ScanDialogs.button(this, "Close", false);
+        body.addView(close, new LinearLayout.LayoutParams(-1,-2));
+        close.setOnClickListener(v -> dialog.dismiss());
+        ScanDialogs.show(dialog, this);
+    }
+
+    private void replaceSavedPage(SchoolBookChapterPageEntity page) {
+        if (savingApproval) return;
+        new com.tridev.studysaathi.data.repository.SchoolBookChapterRepository(this)
+                .getChapterByRowId(chapterRowId, new com.tridev.studysaathi.data.repository.SchoolBookChapterRepository.SingleChapterCallback() {
+                    @Override public void onSuccess(@Nullable com.tridev.studysaathi.data.local.entity.SchoolBookChapterEntity chapter) {
+                        if (chapter == null || !canUpdateScreen()) return;
+                        startActivity(BookLearningImportActivity.createChapterIntent(SchoolBookChapterPageReviewActivity.this,
+                                chapter.getBookRowId(), chapter).putExtra("replacement_page_id", page.getChapterPageRowId()));
+                    }
+                    @Override public void onError(@NonNull Exception error) { if (canUpdateScreen()) showMessage("Could not load chapter."); }
+                });
+    }
+
+    private void confirmDeleteSavedPage(SchoolBookChapterPageEntity page) {
+        LinearLayout body = ScanDialogs.body(this);
+        ScanDialogs.heading(body, "Delete saved page?", "Page " + page.getPageOrder() + " · " + page.getPageTitle());
+        body.addView(ScanDialogs.label(this, "Only this saved page and its OCR text will be removed. Remaining pages will be renumbered.", 14, false));
+        androidx.appcompat.app.AlertDialog dialog = ScanDialogs.create(this, body);
+        LinearLayout actions = new LinearLayout(this);
+        com.google.android.material.button.MaterialButton cancel = ScanDialogs.button(this, "Cancel", false);
+        com.google.android.material.button.MaterialButton delete = ScanDialogs.button(this, "Delete Page", true);
+        delete.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                com.google.android.material.color.MaterialColors.getColor(delete, com.google.android.material.R.attr.colorError, 0xffb3262a)));
+        actions.addView(cancel, new LinearLayout.LayoutParams(0,-2,1));
+        actions.addView(delete, new LinearLayout.LayoutParams(0,-2,1));
+        body.addView(actions);
+        cancel.setOnClickListener(v -> dialog.dismiss());
+        delete.setOnClickListener(v -> {
+            if (savingApproval) return;
+            dialog.dismiss(); savingApproval = true; updateButtons();
+            pageRepository.deleteSavedPage(chapterRowId, page.getChapterPageRowId(),
+                    new SchoolBookChapterPageRepository.OperationCallback() {
+                        @Override public void onSuccess() {
+                            if (!canUpdateScreen()) return;
+                            savingApproval = false;
+                            loadPages();
+                            showMessage("Page deleted");
+                        }
+                        @Override public void onError(@NonNull Exception error) {
+                            if (!canUpdateScreen()) return;
+                            savingApproval = false; updateButtons();
+                            showMessage(readableMessage(error, "Page could not be deleted."));
+                        }
+                    });
+        });
+        ScanDialogs.show(dialog, this);
     }
 
     private static String digitizedTextForQuality(String text) {
@@ -723,6 +833,8 @@ public final class SchoolBookChapterPageReviewActivity
     private void updateButtons() {
         boolean hasPages = !pages.isEmpty();
 
+        binding.chapterReviewManagePages.setEnabled(hasPages && !savingApproval);
+        binding.chapterReviewAddPages.setEnabled(!savingApproval);
         binding.chapterPageReviewPreviousButton
                 .setEnabled(
                         hasPages

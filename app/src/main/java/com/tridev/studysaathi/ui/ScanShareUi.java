@@ -37,18 +37,53 @@ public final class ScanShareUi {
             scopes.add("Complete chapter");
             scopes.add("Complete subject");
         } else if (previews.size() > 1) scopes.add("All scanned pages");
-        new MaterialAlertDialogBuilder(activity)
-                .setTitle("Share content")
-                .setItems(scopes.toArray(new String[0]), (dialog, scope) -> {
-                    List<String> formats = new ArrayList<>();
-                    formats.add(scope == 0 ? "Share as image" : "Share as images");
-                    formats.add("Share scanned PDF");
-                    if (chapterId > 0) formats.add("Share digital content as PDF");
-                    new MaterialAlertDialogBuilder(activity).setTitle(scopes.get(scope))
-                            .setItems(formats.toArray(new String[0]), (d, format) ->
-                                    export(activity, new ArrayList<>(previews), selected, chapterId, approvedOnly, scope, format))
-                            .setNegativeButton(android.R.string.cancel, null).show();
-                }).setNegativeButton(android.R.string.cancel, null).show();
+        android.widget.LinearLayout body = ScanDialogs.body(activity);
+        ScanDialogs.heading(body, "Share content", "Select pages and file format");
+        android.widget.RadioGroup scopeGroup = new android.widget.RadioGroup(activity);
+        int[] scopeIds = new int[scopes.size()];
+        for (int i = 0; i < scopes.size(); i++) {
+            com.google.android.material.radiobutton.MaterialRadioButton radio =
+                    new com.google.android.material.radiobutton.MaterialRadioButton(activity);
+            scopeIds[i] = android.view.View.generateViewId();
+            radio.setId(scopeIds[i]);
+            radio.setText(scopes.get(i) + (i == 0 ? "  ·  1 page" :
+                    i == 1 && chapterId <= 0 ? "  ·  " + previews.size() + " pages" : ""));
+            scopeGroup.addView(radio);
+        }
+        scopeGroup.check(scopeIds[0]);
+        body.addView(scopeGroup);
+        ScanDialogs.divider(body);
+        body.addView(ScanDialogs.label(activity, "File format", 13, true));
+        android.widget.RadioGroup formats = new android.widget.RadioGroup(activity);
+        String[] titles = chapterId > 0 ? new String[]{"Image", "Scanned PDF", "Digital PDF"}
+                : new String[]{"Image", "Scanned PDF"};
+        int[] formatIds = new int[titles.length];
+        for (int i = 0; i < titles.length; i++) {
+            com.google.android.material.radiobutton.MaterialRadioButton radio =
+                    new com.google.android.material.radiobutton.MaterialRadioButton(activity);
+            formatIds[i] = android.view.View.generateViewId();
+            radio.setId(formatIds[i]); radio.setText(titles[i]);
+            formats.addView(radio);
+        }
+        formats.check(formatIds[1]);
+        body.addView(formats);
+        AlertDialog dialog = ScanDialogs.create(activity, body);
+        android.widget.LinearLayout actions = new android.widget.LinearLayout(activity);
+        com.google.android.material.button.MaterialButton cancel = ScanDialogs.button(activity, "Cancel", false);
+        com.google.android.material.button.MaterialButton share = ScanDialogs.button(activity, "Share", true);
+        actions.addView(cancel, new android.widget.LinearLayout.LayoutParams(0, -2, 1));
+        android.widget.LinearLayout.LayoutParams right = new android.widget.LinearLayout.LayoutParams(0, -2, 1);
+        right.setMarginStart(ScanPageUi.dp(activity, 8));
+        actions.addView(share, right); body.addView(actions);
+        cancel.setOnClickListener(v -> dialog.dismiss());
+        share.setOnClickListener(v -> {
+            int scope = 0, format = 1;
+            for (int i = 0; i < scopeIds.length; i++) if (scopeGroup.getCheckedRadioButtonId() == scopeIds[i]) scope = i;
+            for (int i = 0; i < formatIds.length; i++) if (formats.getCheckedRadioButtonId() == formatIds[i]) format = i;
+            dialog.dismiss();
+            export(activity, new ArrayList<>(previews), selected, chapterId, approvedOnly, scope, format);
+        });
+        ScanDialogs.show(dialog, activity);
     }
 
     private static List<SchoolBookChapterPageEntity> pages(StudySaathiDatabase db, long id, boolean approved) {

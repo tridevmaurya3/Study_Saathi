@@ -61,6 +61,49 @@
                     android:text="Page 0 of 0"
                     android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
 
+                <com.google.android.material.button.MaterialButtonToggleGroup
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    app:singleSelection="true"
+                    app:selectionRequired="true"
+                    app:checkedButton="@id/chapterReviewOriginalTab">
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/chapterReviewOriginalTab"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:layout_height="wrap_content"
+                        android:text="Original scan" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/chapterReviewOcrTab"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:layout_height="wrap_content"
+                        android:text="OCR Text" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/chapterReviewManagePages"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:layout_height="wrap_content"
+                        android:text="Manage Pages" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/chapterReviewAddPages"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:text="+ Add Missing Pages" />
+                </LinearLayout>
+
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/chapterPageReviewSourceCard"
                     android:layout_width="match_parent"

@@ -113,10 +113,14 @@ public final class ScanPageUi {
         TextView header = new TextView(activity);
         header.setTextColor(ContextCompat.getColor(activity, R.color.ss_text_primary));
         header.setPadding(dp(activity, 16), dp(activity, 12), dp(activity, 8), dp(activity, 12));
-        header.setTextSize(15);
+        header.setTextSize(14);
+        header.setSingleLine(true);
+        header.setTypeface(null, android.graphics.Typeface.BOLD);
         LinearLayout actions = new LinearLayout(activity);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setGravity(android.view.Gravity.CENTER);
+        actions.setPadding(dp(activity, 6), dp(activity, 5), dp(activity, 6), dp(activity, 5));
+        actions.setBackgroundColor(ContextCompat.getColor(activity, R.color.ss_surface));
         ImageView image = new ImageView(activity);
         image.setScaleType(ImageView.ScaleType.MATRIX);
         image.setContentDescription("Original scanned page");
@@ -130,8 +134,11 @@ public final class ScanPageUi {
         share.setContentDescription("Share scanned content");
         TypedValue ripple = new TypedValue();
         activity.getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, ripple, true);
-        share.setBackgroundResource(ripple.resourceId);
-        top.addView(share, new LinearLayout.LayoutParams(dp(activity, 48), dp(activity, 48)));
+        share.setBackground(rounded(activity, true));
+        share.setPadding(dp(activity, 12), dp(activity, 12), dp(activity, 12), dp(activity, 12));
+        LinearLayout.LayoutParams shareParams = new LinearLayout.LayoutParams(dp(activity, 44), dp(activity, 44));
+        shareParams.setMarginEnd(dp(activity, 5));
+        top.addView(share, shareParams);
         layout.addView(top, new LinearLayout.LayoutParams(-1, -2));
         layout.addView(image, new LinearLayout.LayoutParams(-1, 0, 1));
         layout.addView(actions, new LinearLayout.LayoutParams(-1, -2));
@@ -157,7 +164,7 @@ public final class ScanPageUi {
             bitmap[0] = decode(activity, uri);
             image.setImageBitmap(bitmap[0]);
             if (previous != null) previous.recycle();
-            header.setText("Page " + (index[0]+1) + " / " + uris.size() + "  ·  " + size(activity, uri));
+            header.setText("Page " + (index[0]+1) + " of " + uris.size());
             if (bitmap[0] == null) Toast.makeText(activity, "Original scan unavailable", Toast.LENGTH_SHORT).show();
             image.post(reset);
         };
@@ -197,17 +204,45 @@ public final class ScanPageUi {
         dialog.setOnDismissListener(d -> { image.setImageDrawable(null); if (bitmap[0]!=null) bitmap[0].recycle(); });
         dialog.show();
         Window window = dialog.getWindow();
-        if (window != null) window.setLayout(-1,-1);
+        if (window != null) {
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN
+                    | android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
+            window.setBackgroundDrawableResource(android.R.color.transparent);
+            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false);
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(layout, (v, insets) -> {
+                androidx.core.graphics.Insets safe = insets.getInsets(
+                        androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                                | androidx.core.view.WindowInsetsCompat.Type.displayCutout());
+                v.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+                return insets;
+            });
+            window.setLayout(-1,-1);
+            androidx.core.view.ViewCompat.requestApplyInsets(layout);
+        }
+        image.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
+            if (r-l != or-ol || b-t != ob-ot) reset.run();
+        });
         load.run();
     }
     private static void addAction(LinearLayout container, String title, Runnable action) {
         TextView button = new TextView(container.getContext());
         button.setText(title); button.setTextColor(ContextCompat.getColor(container.getContext(), R.color.ss_primary)); button.setTextSize(14);
-        button.setGravity(android.view.Gravity.CENTER); button.setPadding(dp(container.getContext(), 4),dp(container.getContext(), 12),dp(container.getContext(), 4),dp(container.getContext(), 12));
+        button.setGravity(android.view.Gravity.CENTER); button.setSingleLine(true);
+        button.setBackground(rounded(container.getContext(), "Fit".equals(title)));
+        button.setContentDescription("‹".equals(title) ? "Previous page" : "›".equals(title) ? "Next page" : "−".equals(title) ? "Zoom out" : "+".equals(title) ? "Zoom in" : title);
         button.setOnClickListener(v -> action.run());
-        container.addView(button, new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,dp(container.getContext(), 44), "Close".equals(title) ? 1.6f : 1f);
+        params.setMargins(dp(container.getContext(), 2), 0, dp(container.getContext(), 2), 0);
+        container.addView(button, params);
     }
-    private static int dp(Context context, int value) {
+    static android.graphics.drawable.GradientDrawable rounded(Context context, boolean selected) {
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(ContextCompat.getColor(context, selected ? R.color.ss_surface_muted : R.color.ss_surface));
+        bg.setCornerRadius(dp(context, 18));
+        bg.setStroke(dp(context, 1), ContextCompat.getColor(context, R.color.ss_outline));
+        return bg;
+    }
+    public static int dp(Context context, int value) {
         return (int) (context.getResources().getDisplayMetrics().density * value + .5f);
     }
     private static Bitmap decode(Context context, Uri uri) {
