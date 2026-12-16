@@ -158,6 +158,7 @@ android {
 
 dependencies {
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
+    implementation("com.google.mlkit:digital-ink-recognition:19.0.0")
 
     implementation(
         "androidx.appcompat:appcompat:1.7.0"

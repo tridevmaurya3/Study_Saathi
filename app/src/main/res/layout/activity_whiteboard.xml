@@ -13,81 +13,111 @@
             android:layout_marginStart="8dp" android:layout_weight="1" android:orientation="vertical">
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:text="Interactive Whiteboard" android:textColor="@color/ss_text_primary"
-                android:textSize="19sp" android:textStyle="bold" />
+                android:textSize="17sp" android:textStyle="bold" />
             <TextView android:id="@+id/textWhiteboardMode" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:text="Pen mode • लिखना शुरू करें"
                 android:textColor="@color/ss_text_secondary" android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="48dp"
-        android:layout_marginTop="4dp" android:orientation="horizontal">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="7dp" android:orientation="horizontal" android:gravity="center_vertical">
         <com.google.android.material.button.MaterialButton android:id="@+id/buttonPen"
-            style="@style/Widget.StudySaathi.Button.Outlined" android:layout_width="0dp"
-            android:layout_height="44dp" android:layout_weight="1" android:minWidth="0dp" android:text="" android:contentDescription="Pen" android:tooltipText="Pen" app:cornerRadius="14dp" app:icon="@drawable/ic_whiteboard_pen" app:iconGravity="textStart" app:iconSize="21dp" app:iconTint="@color/ss_primary" />
+            style="@style/Widget.Material3.Button.TextButton" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="52dp" android:layout_marginEnd="3dp" android:minWidth="0dp" android:minHeight="0dp"
+            android:padding="2dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="Pen" android:textSize="10sp"
+            android:textAllCaps="false" android:singleLine="true" android:textColor="@color/ss_primary"
+            android:contentDescription="Pen" app:backgroundTint="#E5EEFF" app:cornerRadius="11dp"
+            app:icon="@drawable/ic_whiteboard_pen" app:iconGravity="textTop" app:iconPadding="2dp" app:iconSize="20dp" app:iconTint="@color/ss_primary" />
         <com.google.android.material.button.MaterialButton android:id="@+id/buttonEraser"
-            style="@style/Widget.StudySaathi.Button.Outlined" android:layout_width="0dp"
-            android:layout_height="44dp" android:layout_marginStart="3dp" android:layout_weight="1" android:minWidth="0dp" android:text="" android:contentDescription="Eraser" android:tooltipText="Eraser" app:cornerRadius="14dp" app:icon="@drawable/ic_whiteboard_eraser" app:iconGravity="textStart" app:iconSize="21dp" app:iconTint="@color/ss_primary" />
+            style="@style/Widget.Material3.Button.TextButton" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="52dp" android:layout_marginEnd="3dp" android:minWidth="0dp" android:minHeight="0dp"
+            android:padding="2dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="Eraser" android:textSize="10sp"
+            android:textAllCaps="false" android:singleLine="true" android:textColor="@color/ss_primary"
+            android:contentDescription="Eraser" app:backgroundTint="#FBEAF0" app:cornerRadius="11dp"
+            app:icon="@drawable/ic_whiteboard_eraser" app:iconGravity="textTop" app:iconPadding="2dp" app:iconSize="20dp" app:iconTint="@color/ss_primary" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/buttonShapes"
+            style="@style/Widget.Material3.Button.TextButton" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="52dp" android:layout_marginEnd="3dp" android:minWidth="0dp" android:minHeight="0dp"
+            android:padding="2dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="Shapes" android:textSize="10sp"
+            android:textAllCaps="false" android:singleLine="true" android:textColor="@color/ss_primary"
+            android:contentDescription="Shapes" app:backgroundTint="#E8F7EF" app:cornerRadius="11dp"
+            app:icon="@drawable/ic_whiteboard_shapes" app:iconGravity="textTop" app:iconPadding="2dp" app:iconSize="20dp" app:iconTint="@color/ss_primary" />
         <com.google.android.material.button.MaterialButton android:id="@+id/buttonUndo"
-            style="@style/Widget.StudySaathi.Button.Outlined" android:layout_width="0dp"
-            android:layout_height="44dp" android:layout_marginStart="3dp" android:layout_weight="1" android:minWidth="0dp" android:text="" android:contentDescription="Undo" android:tooltipText="Undo" app:cornerRadius="14dp" app:icon="@drawable/ic_whiteboard_undo" app:iconGravity="textStart" app:iconSize="21dp" app:iconTint="@color/ss_primary" />
+            style="@style/Widget.Material3.Button.TextButton" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="52dp" android:layout_marginEnd="3dp" android:minWidth="0dp" android:minHeight="0dp"
+            android:padding="2dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="Undo" android:textSize="10sp"
+            android:textAllCaps="false" android:singleLine="true" android:textColor="@color/ss_primary"
+            android:contentDescription="Undo" app:backgroundTint="#FFF1DB" app:cornerRadius="11dp"
+            app:icon="@drawable/ic_whiteboard_undo" app:iconGravity="textTop" app:iconPadding="2dp" app:iconSize="20dp" app:iconTint="@color/ss_primary" />
         <com.google.android.material.button.MaterialButton android:id="@+id/buttonRedo"
-            style="@style/Widget.StudySaathi.Button.Outlined" android:layout_width="0dp"
-            android:layout_height="44dp" android:layout_weight="1" android:minWidth="0dp"
-            android:paddingStart="0dp" android:paddingEnd="0dp" android:text=""
-            android:contentDescription="Redo" android:tooltipText="Redo"
-            app:icon="@drawable/ic_whiteboard_undo" app:iconGravity="textStart"
-            app:iconSize="21dp" app:iconTint="@color/ss_primary" android:scaleX="-1" />
-    </LinearLayout>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="48dp"
-        android:orientation="horizontal">
+            style="@style/Widget.Material3.Button.TextButton" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="52dp" android:layout_marginEnd="3dp" android:minWidth="0dp" android:minHeight="0dp"
+            android:padding="2dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="Redo" android:textSize="10sp"
+            android:textAllCaps="false" android:singleLine="true" android:textColor="@color/ss_primary"
+            android:contentDescription="Redo" app:backgroundTint="#EDE9FA" app:cornerRadius="11dp"
+            app:icon="@drawable/ic_whiteboard_redo" app:iconGravity="textTop" app:iconPadding="2dp" app:iconSize="20dp" app:iconTint="@color/ss_primary" />
         <com.google.android.material.button.MaterialButton android:id="@+id/buttonBoardTools"
-            style="@style/Widget.StudySaathi.Button.Outlined" android:layout_width="0dp"
-            android:layout_height="44dp" android:layout_weight="1" android:minWidth="0dp"
-            android:paddingStart="0dp" android:paddingEnd="0dp" android:text="⋯"
-            android:contentDescription="Whiteboard tools" android:tooltipText="Whiteboard tools" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/buttonClear"
-            style="@style/Widget.StudySaathi.Button.Outlined" android:layout_width="0dp"
-            android:layout_height="44dp" android:layout_marginStart="3dp" android:layout_weight="1" android:minWidth="0dp" android:text="" android:contentDescription="Clear" android:tooltipText="Clear" app:cornerRadius="14dp" app:icon="@drawable/ic_whiteboard_clear" app:iconGravity="textStart" app:iconSize="20dp" app:iconTint="@color/ss_primary" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/buttonRecognize"
-            style="@style/Widget.StudySaathi.Button.Outlined" android:layout_width="0dp"
-            android:layout_height="44dp" android:layout_marginStart="3dp" android:layout_weight="1" android:minWidth="0dp"
-            android:text="" android:contentDescription="Recognize handwriting" android:tooltipText="Recognize"
-            app:backgroundTint="@color/ss_blue_soft" app:cornerRadius="14dp" app:icon="@drawable/ic_whiteboard_recognize" app:iconGravity="textStart" app:iconSize="21dp" app:iconTint="@color/ss_primary" app:strokeColor="@color/ss_blue_border" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/buttonSolve"
-            style="@style/Widget.StudySaathi.Button.Primary" android:layout_width="0dp"
-            android:layout_height="44dp" android:layout_marginStart="3dp" android:layout_weight="1"
-            android:minWidth="0dp" android:text="" android:contentDescription="Solve with Study Saathi AI" android:tooltipText="Solve with AI" app:cornerRadius="14dp" app:icon="@drawable/ic_whiteboard_spark" app:iconGravity="textStart" app:iconSize="21dp" app:iconTint="@color/white" />
+            style="@style/Widget.Material3.Button.TextButton" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="52dp" android:layout_marginEnd="0dp" android:minWidth="0dp" android:minHeight="0dp"
+            android:padding="2dp" android:insetTop="0dp" android:insetBottom="0dp" android:text="More" android:textSize="10sp"
+            android:textAllCaps="false" android:singleLine="true" android:textColor="@color/ss_primary"
+            android:contentDescription="More" app:backgroundTint="#E7F4F7" app:cornerRadius="11dp"
+            app:icon="@drawable/ic_whiteboard_more" app:iconGravity="textTop" app:iconPadding="2dp" app:iconSize="20dp" app:iconTint="@color/ss_primary" />
     </LinearLayout>
-
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal" android:gravity="center_vertical">
+        <com.google.android.material.button.MaterialButton android:id="@+id/buttonPenSettings" style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="0dp" android:layout_weight="1" android:layout_height="34dp" android:layout_marginEnd="4dp"
+            android:minWidth="0dp" android:minHeight="0dp" android:padding="2dp" android:insetTop="0dp" android:insetBottom="0dp"
+            android:text="4 dp ▾" android:textSize="11sp" android:singleLine="true" android:textAllCaps="false" android:textColor="@color/ss_primary"
+            app:cornerRadius="9dp" app:backgroundTint="#E8F0FF" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/buttonLanguage" style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="0dp" android:layout_weight="1.5" android:layout_height="34dp" android:layout_marginEnd="4dp"
+            android:minWidth="0dp" android:minHeight="0dp" android:padding="2dp" android:insetTop="0dp" android:insetBottom="0dp"
+            android:text="English ▾" android:textSize="11sp" android:singleLine="true" android:textAllCaps="false" android:textColor="@color/ss_primary"
+            app:cornerRadius="9dp" app:backgroundTint="#F2EAFB" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/buttonSolve" style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="0dp" android:layout_weight="0.9" android:layout_height="34dp" android:layout_marginEnd="4dp"
+            android:minWidth="0dp" android:minHeight="0dp" android:padding="2dp" android:insetTop="0dp" android:insetBottom="0dp"
+            android:text="✦ AI" android:textSize="11sp" android:singleLine="true" android:textAllCaps="false" android:textColor="@color/ss_primary"
+            app:cornerRadius="9dp" app:backgroundTint="#DFE9FF" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/buttonGrid" style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="0dp" android:layout_weight="1.15" android:layout_height="34dp" android:layout_marginEnd="0dp"
+            android:minWidth="0dp" android:minHeight="0dp" android:padding="2dp" android:insetTop="0dp" android:insetBottom="0dp"
+            android:text="Grid off ▾" android:textSize="11sp" android:singleLine="true" android:textAllCaps="false" android:textColor="@color/ss_primary"
+            app:cornerRadius="9dp" app:backgroundTint="#E7F6ED" />
+    </LinearLayout>
     <com.google.android.material.card.MaterialCardView android:layout_width="match_parent"
-        android:layout_height="0dp" android:layout_marginTop="5dp" android:layout_weight="1"
-        app:cardCornerRadius="20dp" app:cardElevation="0dp" app:strokeColor="@color/ss_blue_border" app:strokeWidth="1dp">
-        <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
+        android:layout_height="0dp" android:layout_marginTop="8dp" android:layout_weight="1"
+        app:cardCornerRadius="16dp" app:cardElevation="0dp" app:strokeColor="@color/ss_blue_border" app:strokeWidth="1dp">
+        <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:background="#FFFFFF">
             <com.tridev.studysaathi.view.StudyWhiteboardView android:id="@+id/studyWhiteboard"
-                android:layout_width="match_parent" android:layout_height="match_parent"
-                android:contentDescription="Touch drawing whiteboard" />
-            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_gravity="start|top" android:layout_margin="10dp"
-                android:background="@drawable/bg_whiteboard_status_chip" android:gravity="center_vertical"
-                android:orientation="horizontal" android:paddingStart="10dp" android:paddingTop="6dp"
-                android:paddingEnd="10dp" android:paddingBottom="6dp">
-                <com.google.android.material.progressindicator.CircularProgressIndicator
-                    android:id="@+id/progressWhiteboardRecognition" android:layout_width="20dp"
-                    android:layout_height="20dp" android:visibility="gone" app:indicatorSize="20dp"
-                    app:trackThickness="2dp" />
-                <TextView android:id="@+id/textRecognitionStatus" android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" android:layout_marginStart="5dp"
-                    android:maxWidth="260dp" android:text="लिखें • Auto recognition चालू"
-                    android:textColor="@color/ss_text_secondary" android:textSize="10sp" />
+                android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="Touch drawing whiteboard" />
+            <LinearLayout android:id="@+id/boardResult" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_gravity="top" android:layout_marginStart="12dp" android:layout_marginEnd="53dp" android:layout_marginTop="12dp"
+                android:orientation="vertical">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+                    <TextView android:id="@+id/textRecognitionStatus" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Write your question" android:textStyle="bold" android:textColor="#566273" android:textSize="11sp" android:maxLines="1"/>
+                    <View android:id="@+id/resultDivider" android:layout_width="1dp" android:layout_height="13dp" android:layout_marginHorizontal="6dp"
+                        android:background="#CBD8E8" android:visibility="gone"/>
+                    <TextView android:id="@+id/resultSource" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                        android:textColor="#135F46" android:textSize="10sp" android:maxLines="1" android:ellipsize="end" android:visibility="gone"/>
+                </LinearLayout>
+                <TextView android:id="@+id/textWhiteboardCanvasAnswer" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp" android:textColor="#1F3660" android:textSize="27sp" android:textStyle="bold" android:visibility="gone" />
             </LinearLayout>
-            <TextView android:id="@+id/textWhiteboardCanvasAnswer"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_gravity="end|bottom" android:layout_margin="12dp"
-                android:background="@drawable/bg_whiteboard_smart_answer"
-                android:elevation="6dp" android:maxWidth="300dp" android:maxLines="4" android:ellipsize="end" android:paddingStart="14dp"
-                android:paddingTop="9dp" android:paddingEnd="14dp" android:paddingBottom="9dp"
-                android:textColor="#135F46" android:textSize="16sp" android:textStyle="bold"
-                android:visibility="gone" />
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="top|end"
+                android:layout_marginTop="9dp" android:layout_marginEnd="10dp" android:gravity="center_vertical" android:orientation="horizontal">
+                <TextView android:id="@+id/countdown" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textSize="10sp" android:textColor="#8192A9" android:layout_marginEnd="4dp" android:visibility="gone"/>
+                <com.google.android.material.button.MaterialButton android:id="@+id/buttonHistory" style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="34dp" android:layout_height="36dp" android:minWidth="0dp" android:padding="0dp" android:insetTop="0dp" android:insetBottom="0dp"
+                    android:contentDescription="History" android:tooltipText="History" app:backgroundTint="#EDF3FB" app:cornerRadius="10dp"
+                    app:icon="@drawable/ic_whiteboard_history" app:iconSize="20dp" app:iconGravity="textStart" app:iconPadding="0dp" app:iconTint="@color/ss_primary" />
+            </LinearLayout>
+            <TextView android:id="@+id/boardFooter" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_gravity="bottom|start" android:layout_margin="12dp" android:textSize="10sp" android:textColor="#566273"
+                android:text="Automatic recognition on"/>
         </FrameLayout>
     </com.google.android.material.card.MaterialCardView>
 </LinearLayout>

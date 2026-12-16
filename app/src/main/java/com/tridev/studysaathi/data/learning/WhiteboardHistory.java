@@ -21,6 +21,8 @@ public final class WhiteboardHistory<T> {
         record(new Edit<>(Collections.singletonList(stroke), false));
     }
 
+    public void reset() { strokes.clear(); undo.clear(); redo.clear(); }
+
     public void clear() {
         if (strokes.isEmpty()) return;
         record(new Edit<>(new ArrayList<>(strokes), true));

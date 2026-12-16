@@ -1696,6 +1696,7 @@ public final class SmartAiCompanionController {
                 && !(activity instanceof StudentProfileActivity)
                 && !(activity instanceof StudentProfilesActivity)
                 && !(activity instanceof AskStudySaathiActivity)
+                && !(activity instanceof com.tridev.studysaathi.WhiteboardActivity)
                 && !(activity instanceof DoubtHistoryActivity)
                 && !(activity instanceof ParentDashboardActivity)
                 && !(activity instanceof SchoolCurriculumSetupActivity)
