@@ -79,39 +79,59 @@ public final class StudyProfilePhoto {
         }
     }
 
-    static void refresh(AppCompatActivity activity, ImageView avatar, boolean parent) {
+    private static Object resetAvatar(AppCompatActivity activity, ImageView avatar) {
+        Object request = new Object();
+        avatar.setTag(request);
+        // The profile drawer has its own initial beneath the image.
+        boolean initialFallback = avatar.getId() == R.id.imageDrawerProfilePhoto;
+        avatar.setVisibility(initialFallback ? android.view.View.INVISIBLE : android.view.View.VISIBLE);
         avatar.setImageResource(R.drawable.ic_study_person);
         avatar.setImageTintList(ColorStateList.valueOf(activity.getColor(R.color.ss_primary)));
         avatar.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         int padding = StudyPageChrome.dp(activity, 8);
         avatar.setPadding(padding, padding, padding, padding);
-        if (parent) return;
+        return request;
+    }
 
-        Object request = new Object();
-        avatar.setTag(request);
+    static void refresh(AppCompatActivity activity, ImageView avatar, boolean parent) {
+        Object request = resetAvatar(activity, avatar);
+        if (parent) return;
         new StudentProfileRepository(activity).getActiveProfile(new StudentProfileRepository.SingleProfileCallback() {
             @Override
             public void onSuccess(StudentProfileEntity profile) {
-                if (profile == null || activity.isFinishing() || activity.isDestroyed()) return;
-                Context context = activity.getApplicationContext();
-                File file = photoFile(context, profile.getProfileId(), profile.getCreatedAt());
-                WORKER.execute(() -> {
-                    Bitmap image = readPhoto(file);
-                    if (image == null) return;
-                    activity.runOnUiThread(() -> {
-                        if (activity.isDestroyed() || activity.isFinishing() || avatar.getTag() != request) return;
-                        avatar.setImageTintList(null);
-                        avatar.setPadding(0, 0, 0, 0);
-                        avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                        avatar.setImageBitmap(image);
-                    });
-                });
+                if (profile != null && !activity.isFinishing() && !activity.isDestroyed()
+                        && avatar.getTag() == request) {
+                    loadPhoto(activity, avatar, profile, request);
+                }
             }
 
             @Override
             public void onError(@NonNull Exception exception) {
-                // Keep the default avatar while profile data is unavailable.
+                // Keep default avatar.
             }
+        });
+    }
+
+    public static void refreshForProfile(AppCompatActivity activity, ImageView avatar,
+                                         StudentProfileEntity profile) {
+        Object request = resetAvatar(activity, avatar);
+        if (profile != null) loadPhoto(activity, avatar, profile, request);
+    }
+
+    private static void loadPhoto(AppCompatActivity activity, ImageView avatar,
+                                  StudentProfileEntity profile, Object request) {
+        File file = photoFile(activity.getApplicationContext(), profile.getProfileId(), profile.getCreatedAt());
+        WORKER.execute(() -> {
+            Bitmap image = readPhoto(file);
+            if (image == null) return;
+            activity.runOnUiThread(() -> {
+                if (activity.isDestroyed() || activity.isFinishing() || avatar.getTag() != request) return;
+                avatar.setImageTintList(null);
+                avatar.setPadding(0, 0, 0, 0);
+                avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                avatar.setImageBitmap(image);
+                avatar.setVisibility(android.view.View.VISIBLE);
+            });
         });
     }
 

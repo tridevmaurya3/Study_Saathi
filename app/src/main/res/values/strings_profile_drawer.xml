@@ -1,0 +1,15 @@
+<resources>
+    <string name="drawer_switch_student">Switch Student</string>
+    <string name="drawer_switch_account">Switch Account</string>
+    <string name="drawer_student_mode">Student Mode</string>
+    <string name="drawer_parent_mode">Parent Mode</string>
+    <string name="drawer_help">Help, Guide &amp; About</string>
+    <string name="drawer_parent_note">Profile, goals, reminders, curriculum and backup controls are available in Parent Mode.</string>
+    <string name="drawer_choose_student">Choose student</string>
+    <string name="drawer_use_another_account">Use another account</string>
+    <string name="drawer_no_account">No cloud account connected</string>
+    <string name="drawer_switch_account_title">Use another cloud account?</string>
+    <string name="drawer_switch_account_message">Switching signs out your current cloud account. Local study data stays on this device and is not automatically separated by cloud account. Before continuing, back up important data: creating a new cloud account can clear old local data.</string>
+    <string name="drawer_switch_account_continue">Sign out &amp; continue</string>
+    <string name="drawer_current_selection">Current selection</string>
+</resources>

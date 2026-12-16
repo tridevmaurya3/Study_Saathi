@@ -32,10 +32,12 @@ public final class StudyDrawerStyle {
     public static void apply(DrawerLayout host, ViewGroup drawer) {
         int surface = host.getContext().getColor(R.color.ss_surface);
         float radius = StudyPageChrome.dp(host.getContext(), 22);
-        boolean rtl = host.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        DrawerLayout.LayoutParams drawerParams = (DrawerLayout.LayoutParams) drawer.getLayoutParams();
+        boolean onLeft = (androidx.core.view.GravityCompat.getAbsoluteGravity(
+                drawerParams.gravity, host.getLayoutDirection()) & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.LEFT;
         GradientDrawable background = new GradientDrawable();
         background.setColor(surface);
-        background.setCornerRadii(rtl
+        background.setCornerRadii(!onLeft
                 ? new float[]{radius, radius, 0, 0, 0, 0, radius, radius}
                 : new float[]{0, 0, radius, radius, radius, radius, 0, 0});
         drawer.setBackground(background);

@@ -49,7 +49,7 @@
                     android:id="@+id/studyMenuAvatar"
                     android:layout_width="40dp"
                     android:layout_height="40dp"
-                    android:background="@drawable/bg_persistent_back"
+                    android:background="@drawable/bg_drawer_avatar"
                     android:clipToOutline="true"
                     android:contentDescription="@null"
                     android:padding="5dp"

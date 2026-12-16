@@ -59,6 +59,8 @@ public final class StudyPageChrome {
             if (home) {
                 ImageView drawerAvatar = activity.findViewById(R.id.studyMenuAvatar);
                 if (drawerAvatar != null) StudyProfilePhoto.refresh(activity, drawerAvatar, false);
+                ImageView profilePhoto = activity.findViewById(R.id.imageDrawerProfilePhoto);
+                if (profilePhoto != null) StudyProfilePhoto.refresh(activity, profilePhoto, false);
             }
         }
     }

@@ -51,6 +51,8 @@ import java.util.Map;
 public class CloudAccountActivity
         extends AppCompatActivity {
 
+    public static final String EXTRA_SWITCH_ACCOUNT = "extra_switch_cloud_account";
+
     public static final String EXTRA_REQUIRE_AUTHENTICATION =
             "extra_require_authentication";
 
@@ -156,6 +158,16 @@ public class CloudAccountActivity
         );
 
         showCurrentAccountState();
+        if (savedInstanceState == null && getIntent().getBooleanExtra(EXTRA_SWITCH_ACCOUNT, false)
+                && firebaseAuth.getCurrentUser() != null) {
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.drawer_switch_account_title)
+                    .setMessage(R.string.drawer_switch_account_message)
+                    .setNegativeButton(android.R.string.cancel, (dialog, which) -> finish())
+                    .setPositiveButton(R.string.drawer_switch_account_continue,
+                            (dialog, which) -> signOutAccount())
+                    .show();
+        }
     }
 
     @Override

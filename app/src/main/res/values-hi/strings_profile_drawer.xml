@@ -1,0 +1,15 @@
+<resources>
+    <string name="drawer_switch_student">विद्यार्थी बदलें</string>
+    <string name="drawer_switch_account">खाता बदलें</string>
+    <string name="drawer_student_mode">विद्यार्थी मोड</string>
+    <string name="drawer_parent_mode">अभिभावक मोड</string>
+    <string name="drawer_help">सहायता, गाइड और जानकारी</string>
+    <string name="drawer_parent_note">प्रोफाइल, लक्ष्य, रिमाइंडर, पाठ्यक्रम और बैकअप सेटिंग अभिभावक मोड में उपलब्ध हैं।</string>
+    <string name="drawer_choose_student">विद्यार्थी चुनें</string>
+    <string name="drawer_use_another_account">दूसरा खाता उपयोग करें</string>
+    <string name="drawer_no_account">कोई क्लाउड खाता कनेक्ट नहीं है</string>
+    <string name="drawer_switch_account_title">दूसरा क्लाउड खाता उपयोग करें?</string>
+    <string name="drawer_switch_account_message">खाता बदलने पर वर्तमान क्लाउड खाते से साइन आउट होगा। स्थानीय अध्ययन डेटा इस डिवाइस पर रहता है और क्लाउड खाते के अनुसार अपने आप अलग नहीं होता। आगे बढ़ने से पहले महत्वपूर्ण डेटा का बैकअप लें: नया क्लाउड खाता बनाने पर पुराना स्थानीय डेटा मिट सकता है।</string>
+    <string name="drawer_switch_account_continue">साइन आउट करके आगे बढ़ें</string>
+    <string name="drawer_current_selection">वर्तमान चयन</string>
+</resources>

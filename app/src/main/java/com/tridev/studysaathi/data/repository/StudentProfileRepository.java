@@ -90,11 +90,13 @@ public class StudentProfileRepository {
     ) {
         StudySaathiDatabase.databaseWriteExecutor.execute(() -> {
             try {
-                studentProfileDao.deactivateAllProfiles();
-                studentProfileDao.activateProfile(
-                        profileId,
-                        System.currentTimeMillis()
-                );
+                database.runInTransaction(() -> {
+                    if (studentProfileDao.getProfileById(profileId) == null) {
+                        throw new IllegalStateException("Student profile no longer exists");
+                    }
+                    studentProfileDao.deactivateAllProfiles();
+                    studentProfileDao.activateProfile(profileId, System.currentTimeMillis());
+                });
 
                 mainThreadHandler.post(callback::onSuccess);
             } catch (Exception exception) {
