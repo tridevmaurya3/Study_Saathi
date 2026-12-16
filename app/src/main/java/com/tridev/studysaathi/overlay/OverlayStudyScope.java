@@ -30,7 +30,7 @@ import java.util.List;
 import java.util.function.IntConsumer;
 import java.util.function.Consumer;
 
-final class OverlayStudyScope extends LinearLayout {
+public final class OverlayStudyScope extends LinearLayout {
     private final Spinner subjects;
     private final Spinner chapters;
     private final TextView coverage;
@@ -44,14 +44,16 @@ final class OverlayStudyScope extends LinearLayout {
     private long preferredChapter;
     private Consumer<Selection> onApply;
 
-    OverlayStudyScope(Context context) {
+    public OverlayStudyScope(Context context) {
         super(context);
         setOrientation(VERTICAL);
         setPadding(dp(9), dp(7), dp(9), dp(7));
         setBackground(shape(0xfff7fbff));
-        addView(label("पढ़ाई का संदर्भ", 14));
-        subjects = addDropdown("विषय");
-        chapters = addDropdown("चैप्टर");
+        LinearLayout filters = new LinearLayout(context);
+        filters.setOrientation(HORIZONTAL);
+        subjects = addDropdown(filters, "Subject");
+        chapters = addDropdown(filters, "Chapter");
+        addView(filters, new LayoutParams(-1, -2));
         coverage = label("", 11);
         addView(coverage);
 
@@ -62,20 +64,23 @@ final class OverlayStudyScope extends LinearLayout {
         apply.setTextColor(0xffffffff);
         actions.addView(cancel);
         actions.addView(apply);
+        // Both history drawers apply changes as soon as a dropdown changes.
+        // No second confirmation row is needed above Search.
         addView(actions);
+        actions.setVisibility(GONE);
         cancel.setOnClickListener(view -> close());
         apply.setOnClickListener(view -> apply());
         setVisibility(GONE);
     }
 
-    void open(Selection selection, Consumer<Selection> listener) {
+    public void open(Selection selection, Consumer<Selection> listener) {
         close();
         onApply = listener;
         setVisibility(VISIBLE);
         subjects.setEnabled(false);
         apply.setEnabled(false);
         subjects.setOnItemSelectedListener(null);
-        setOptions(subjects, Collections.singletonList("सामान्य सवाल"));
+        setOptions(subjects, Collections.singletonList("All"));
         resetChapters();
         coverage.setText("विषय लोड हो रहे हैं…");
         int request = generation;
@@ -112,14 +117,16 @@ final class OverlayStudyScope extends LinearLayout {
     }
 
     private void bindSubjects(List<SchoolSubjectEntity> items, Selection selected) {
-        subjectItems = items;
+        subjectItems = new ArrayList<>();
+        for (SchoolSubjectEntity item : items) if (item.isAiTutorEnabled()) subjectItems.add(item);
+        items = subjectItems;
         preferredChapter = selected.profileId == profileId ? selected.chapterId : 0;
         List<String> labels = new ArrayList<>();
-        labels.add("सामान्य सवाल");
+        labels.add("All");
         int position = 0;
         for (SchoolSubjectEntity subject : items) {
             labels.add(subject.getDisplayName(true));
-            if (selected.profileId == profileId && subject.getSubjectRowId() == selected.subjectId) {
+            if (selected.profileId == profileId && (subject.getSubjectRowId() == selected.subjectId || (selected.subjectId == 0 && subject.getDisplayName(true).equalsIgnoreCase(selected.subject)))) {
                 position = labels.size() - 1;
             }
         }
@@ -142,7 +149,7 @@ final class OverlayStudyScope extends LinearLayout {
         resetChapters();
         apply.setEnabled(id == 0);
         coverage.setText(id == 0 ? "" : "चैप्टर लोड हो रहे हैं…");
-        if (id == 0) return;
+        if (id == 0) { notifySelection(); return; }
         new ChildSchoolBookChapterRepository(getContext()).getChildChaptersForSubject(id,
                 new ChildSchoolBookChapterRepository.ChildChaptersCallback() {
                     @Override public void onSuccess(
@@ -150,7 +157,7 @@ final class OverlayStudyScope extends LinearLayout {
                         if (request != chapterGeneration) return;
                         chapterItems = result.isAvailable() ? result.getChapters() : Collections.emptyList();
                         List<String> labels = new ArrayList<>();
-                        labels.add("पूरा विषय");
+                        labels.add("All");
                         int selected = 0;
                         for (SchoolBookChapterEntity item : chapterItems) {
                             labels.add(item.getDisplayTitle());
@@ -161,14 +168,19 @@ final class OverlayStudyScope extends LinearLayout {
                         chapters.setEnabled(!chapterItems.isEmpty());
                         coverage.setText(chapterItems.isEmpty() ? "अभी कोई स्वीकृत चैप्टर उपलब्ध नहीं है।" : "");
                         apply.setEnabled(true);
-                        listen(chapters, OverlayStudyScope.this::showCoverage);
+                        listen(chapters, chapterPosition -> {
+                            showCoverage(chapterPosition);
+                            notifySelection();
+                        });
                         if (selected > 0) showCoverage(selected);
+                        notifySelection();
                     }
 
                     @Override public void onError(@NonNull Exception error) {
                         if (request != chapterGeneration) return;
                         coverage.setText("चैप्टर लोड नहीं हो सके।");
                         apply.setEnabled(true);
+                        notifySelection();
                     }
                 });
     }
@@ -203,14 +215,14 @@ final class OverlayStudyScope extends LinearLayout {
     private void resetChapters() {
         chapterItems = Collections.emptyList();
         chapters.setOnItemSelectedListener(null);
-        setOptions(chapters, Collections.singletonList("पूरा विषय"));
+        setOptions(chapters, Collections.singletonList("All"));
         chapters.setEnabled(false);
     }
 
-    private void apply() {
+    private Selection selection() {
         int subject = subjects.getSelectedItemPosition();
         int chapter = chapters.getSelectedItemPosition();
-        Selection selected = Selection.GENERAL;
+        Selection selected = new Selection(profileId, 0, "General Studies", 0, "");
         if (subject > 0 && subject <= subjectItems.size()) {
             SchoolSubjectEntity item = subjectItems.get(subject - 1);
             SchoolBookChapterEntity section = chapter > 0 && chapter <= chapterItems.size()
@@ -219,26 +231,36 @@ final class OverlayStudyScope extends LinearLayout {
                     section == null ? 0 : section.getChapterRowId(),
                     section == null ? "" : section.getDisplayTitle());
         }
-        Consumer<Selection> callback = onApply;
-        close();
-        if (callback != null) callback.accept(selected);
+        return selected;
     }
 
-    void close() {
+    private void notifySelection() {
+        if (onApply != null && subjects.isEnabled() && apply.isEnabled()) onApply.accept(selection());
+    }
+    private void apply() {
+        notifySelection();
+    }
+
+    public void close() {
         generation++;
         chapterGeneration++;
         onApply = null;
         setVisibility(GONE);
     }
 
-    private Spinner addDropdown(String name) {
+    private Spinner addDropdown(LinearLayout row, String name) {
+        LinearLayout group = new LinearLayout(getContext());
+        group.setOrientation(VERTICAL);
+        LayoutParams groupParams = new LayoutParams(0, -2, 1);
+        groupParams.setMarginEnd(dp(4));
+        row.addView(group, groupParams);
         TextView caption = label(name, 11);
-        addView(caption);
+        group.addView(caption);
         Spinner spinner = new Spinner(getContext(), Spinner.MODE_DROPDOWN);
         spinner.setContentDescription(name);
         spinner.setBackground(shape(0xffffffff));
         spinner.setPadding(dp(6), 0, dp(6), 0);
-        addView(spinner, new LayoutParams(-1, dp(34)));
+        group.addView(spinner, new LayoutParams(-1, dp(44)));
         return spinner;
     }
 
@@ -289,15 +311,15 @@ final class OverlayStudyScope extends LinearLayout {
         return Math.round(getResources().getDisplayMetrics().density * value);
     }
 
-    static final class Selection {
-        static final Selection GENERAL = new Selection(0, 0, "General Studies", 0, "");
-        final long profileId;
-        final long subjectId;
-        final String subject;
-        final long chapterId;
-        final String chapter;
+    public static final class Selection {
+        public static final Selection GENERAL = new Selection(0, 0, "General Studies", 0, "");
+        public final long profileId;
+        public final long subjectId;
+        public final String subject;
+        public final long chapterId;
+        public final String chapter;
 
-        Selection(long profileId, long subjectId, String subject, long chapterId, String chapter) {
+        public Selection(long profileId, long subjectId, String subject, long chapterId, String chapter) {
             this.profileId = profileId;
             this.subjectId = subjectId;
             this.subject = subject;
@@ -305,23 +327,23 @@ final class OverlayStudyScope extends LinearLayout {
             this.chapter = chapter;
         }
 
-        String label() {
+        public String label() {
             if (subjectId == 0) return "विषय / चैप्टर ▾";
             return subject + (chapterId > 0 ? " › " + chapter : "") + " ▾";
         }
 
-        boolean matches(Selection other) {
+        public boolean matches(Selection other) {
             return profileId == other.profileId && subjectId == other.subjectId
                     && chapterId == other.chapterId;
         }
 
-        JSONObject toJson() throws JSONException {
+        public JSONObject toJson() throws JSONException {
             return new JSONObject().put("profile", profileId).put("subjectId", subjectId)
                     .put("subject", subject).put("chapterId", chapterId).put("chapter", chapter);
         }
 
-        static Selection fromJson(@Nullable JSONObject json) {
-            if (json == null || json.optLong("subjectId") <= 0) return GENERAL;
+        public static Selection fromJson(@Nullable JSONObject json) {
+            if (json == null) return GENERAL;
             return new Selection(json.optLong("profile"), json.optLong("subjectId"),
                     json.optString("subject"), json.optLong("chapterId"), json.optString("chapter"));
         }

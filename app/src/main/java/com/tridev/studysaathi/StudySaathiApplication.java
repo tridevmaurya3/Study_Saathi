@@ -238,7 +238,8 @@ public final class StudySaathiApplication
     public void onActivityStopped(@NonNull Activity activity) {
         if (isOverlayAttachmentActivity(activity)) return;
         visibleActivityCount = Math.max(0, visibleActivityCount - 1);
-        if (visibleActivityCount == 0 && Settings.canDrawOverlays(this)) {
+        if (visibleActivityCount == 0 && com.tridev.studysaathi.overlay.FloatingAiPreference.enabled(this)
+                && Settings.canDrawOverlays(this)) {
             StudyOverlayBubbleService.start(this);
         }
     }

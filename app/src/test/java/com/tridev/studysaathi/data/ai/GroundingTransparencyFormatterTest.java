@@ -23,7 +23,7 @@ public class GroundingTransparencyFormatterTest {
         BookAnswerGroundingValidator.Result result =
                 BookAnswerGroundingValidator.validate("उत्तर", TWO_PAGES);
         String text = GroundingTransparencyFormatter.format(result, "Hindi");
-        assertTrue(text.contains("exact citation नहीं मिला"));
+        assertTrue(text.contains("सटीक पृष्ठ उद्धरण नहीं दिया गया"));
         assertTrue(text.contains("0/2"));
     }
 

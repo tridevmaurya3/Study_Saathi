@@ -78,7 +78,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 app:cardBackgroundColor="@color/ss_yellow_soft"
-                app:cardCornerRadius="22dp"
+                app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
                 app:strokeColor="@color/ss_yellow_border"
                 app:strokeWidth="1dp">
@@ -94,7 +94,7 @@
                         android:layout_width="57dp"
                         android:layout_height="57dp"
                         app:cardBackgroundColor="@color/ss_surface"
-                        app:cardCornerRadius="18dp"
+                        app:cardCornerRadius="16dp"
                         app:cardElevation="0dp"
                         app:strokeColor="@color/ss_yellow_border"
                         app:strokeWidth="1dp">
@@ -156,61 +156,76 @@
                 app:backgroundTint="@color/ss_surface"
                 app:strokeColor="@color/ss_yellow_border" />
 
-            <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:hint="@string/chapter_notes_subject_label"
-                app:boxBackgroundColor="@color/ss_surface"
-                app:boxCornerRadiusBottomEnd="17dp"
-                app:boxCornerRadiusBottomStart="17dp"
-                app:boxCornerRadiusTopEnd="17dp"
-                app:boxCornerRadiusTopStart="17dp"
-                app:boxStrokeColor="@color/ss_primary">
-
-                <com.google.android.material.textfield.MaterialAutoCompleteTextView
-                    android:id="@+id/dropdownNoteSubject"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:dropDownHeight="320dp"
-                    android:popupElevation="8dp"
-                    android:popupBackground="@drawable/bg_professional_dropdown_popup"
-                    android:dropDownVerticalOffset="6dp"
-                    android:fontFamily="sans-serif"
-                    android:inputType="none"
-                    android:textColor="@color/ss_text_primary"
-                    android:textSize="15sp" />
-
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.textfield.TextInputLayout
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="7dp"
-                android:hint="@string/chapter_notes_chapter_label"
-                app:boxBackgroundColor="@color/ss_surface"
-                app:boxCornerRadiusBottomEnd="17dp"
-                app:boxCornerRadiusBottomStart="17dp"
-                app:boxCornerRadiusTopEnd="17dp"
-                app:boxCornerRadiusTopStart="17dp"
-                app:boxStrokeColor="@color/ss_primary">
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
 
-                <com.google.android.material.textfield.MaterialAutoCompleteTextView
-                    android:id="@+id/dropdownNoteChapter"
-                    android:layout_width="match_parent"
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
                     android:layout_height="wrap_content"
-                    android:dropDownHeight="320dp"
-                    android:popupElevation="8dp"
-                    android:popupBackground="@drawable/bg_professional_dropdown_popup"
-                    android:dropDownVerticalOffset="6dp"
-                    android:fontFamily="sans-serif"
-                    android:inputType="none"
-                    android:textColor="@color/ss_text_primary"
-                    android:textSize="15sp" />
+                    android:layout_marginEnd="4dp"
+                    android:hint="@string/chapter_notes_subject_label"
+                    app:boxBackgroundColor="@color/ss_surface"
+                    app:boxCornerRadiusBottomEnd="17dp"
+                    app:boxCornerRadiusBottomStart="17dp"
+                    app:boxCornerRadiusTopEnd="17dp"
+                    app:boxCornerRadiusTopStart="17dp"
+                    app:boxStrokeColor="@color/ss_primary">
 
-            </com.google.android.material.textfield.TextInputLayout>
+                    <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                        android:id="@+id/dropdownNoteSubject"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:dropDownHeight="320dp"
+                        android:popupElevation="8dp"
+                        android:popupBackground="@drawable/bg_professional_dropdown_popup"
+                        android:dropDownVerticalOffset="6dp"
+                        android:fontFamily="sans-serif"
+                        android:inputType="none"
+                        android:singleLine="true"
+                        android:ellipsize="end"
+                        android:textColor="@color/ss_text_primary"
+                        android:textSize="15sp" />
+
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:hint="@string/chapter_notes_chapter_label"
+                    app:boxBackgroundColor="@color/ss_surface"
+                    app:boxCornerRadiusBottomEnd="17dp"
+                    app:boxCornerRadiusBottomStart="17dp"
+                    app:boxCornerRadiusTopEnd="17dp"
+                    app:boxCornerRadiusTopStart="17dp"
+                    app:boxStrokeColor="@color/ss_primary">
+
+                    <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                        android:id="@+id/dropdownNoteChapter"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:dropDownHeight="320dp"
+                        android:popupElevation="8dp"
+                        android:popupBackground="@drawable/bg_professional_dropdown_popup"
+                        android:dropDownVerticalOffset="6dp"
+                        android:fontFamily="sans-serif"
+                        android:inputType="none"
+                        android:singleLine="true"
+                        android:ellipsize="end"
+                        android:textColor="@color/ss_text_primary"
+                        android:textSize="15sp" />
+
+                </com.google.android.material.textfield.TextInputLayout>
+
+            </LinearLayout>
 
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardNoteEditor"
@@ -218,7 +233,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 app:cardBackgroundColor="@color/ss_surface"
-                app:cardCornerRadius="21dp"
+                app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
                 app:strokeColor="@color/ss_outline"
                 app:strokeWidth="1dp">
@@ -338,7 +353,7 @@
                 android:layout_marginTop="8dp"
                 android:visibility="gone"
                 app:cardBackgroundColor="@color/ss_surface"
-                app:cardCornerRadius="21dp"
+                app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
                 app:strokeColor="@color/ss_outline"
                 app:strokeWidth="1dp">

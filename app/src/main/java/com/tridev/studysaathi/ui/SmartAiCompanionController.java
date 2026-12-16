@@ -21,6 +21,10 @@ import android.text.TextWatcher;
 import com.tridev.studysaathi.overlay.InlineDictation;
 import com.tridev.studysaathi.overlay.CompanionVoiceNote;
 import com.tridev.studysaathi.overlay.OverlayComposerView;
+import com.tridev.studysaathi.overlay.OverlayStudyScope;
+import com.tridev.studysaathi.data.ai.SharedAiHistory;
+import org.json.JSONObject;
+import org.json.JSONException;
 import com.tridev.studysaathi.overlay.OverlayBubbleDrawable;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -292,13 +296,20 @@ public final class SmartAiCompanionController {
         private boolean profileContextInvalid;
         private boolean profileLoading;
 
+        private OverlayStudyScope.Selection selectedHistoryScope;
+        private String sharedSessionId = java.util.UUID.randomUUID().toString();
+        private SharedAiHistory historyStore() { return new SharedAiHistory(activity); }
+        private long exactSubjectId() {
+            return selectedHistoryScope != null ? selectedHistoryScope.subjectId :
+                    firstPositiveLongExtra(activity, "extra_subject_row_id", "extra_school_subject_row_id");
+        }
+        private OverlayStudyScope.Selection pageScope() {
+            return new OverlayStudyScope.Selection(profile == null ? 0 : profile.getProfileId(),
+                    exactSubjectId(), subjectName.isEmpty() ? "General Studies" : subjectName, exactChapterId(), chapterTitle);
+        }
         private String memoryScope(long profileId) {
             return com.tridev.studysaathi.data.ai.ConversationScopeKey.of(profileId,
-                    firstPositiveLongExtra(activity, "extra_subject_row_id", "extra_school_subject_row_id"),
-                    subjectName, firstPositiveLongExtra(activity,
-                            ExactSchoolBookLessonContract.EXTRA_EXACT_CHAPTER_ROW_ID,
-                            "extra_reader_chapter_row_id", "extra_chapter_row_id", "chapter_row_id"),
-                    chapterTitle);
+                    exactSubjectId(), subjectName, exactChapterId(), chapterTitle);
         }
         @Nullable
         private LessonContent approvedLessonContent;
@@ -334,9 +345,9 @@ public final class SmartAiCompanionController {
         }
 
         @NonNull
-        private final String subjectName;
+        private String subjectName;
         @NonNull
-        private final String chapterTitle;
+        private String chapterTitle;
 
         private boolean requestInProgress;
         private boolean closed;
@@ -481,7 +492,7 @@ public final class SmartAiCompanionController {
                                     "पिछले विषय पर विद्यार्थी की वर्तमान कक्षा के अनुसार एक छोटा सवाल पूछो। अभी उसका उत्तर मत बताना।"
                             ));
             companion.findViewById(R.id.buttonSmartAiMenu)
-                    .setOnClickListener(view -> showCompanionMenu());
+                    .setOnClickListener(view -> showScopedHistory());
 
             questionInput.setOnEditorActionListener(
                     (view, actionId, event) -> {
@@ -538,10 +549,7 @@ public final class SmartAiCompanionController {
             });
             card.setOnTouchListener((view, event) -> handleCornerResize(event));
 
-            aiButton.setOnLongClickListener(view -> {
-                requestOverlayPermission();
-                return true;
-            });
+
         }
 
         private void addCornerHint(@NonNull String symbol, int gravity) {
@@ -652,45 +660,200 @@ public final class SmartAiCompanionController {
         }
 
         private void showCompanionMenu() {
-            String[] options = {
-                    "＋  नई बातचीत शुरू करें",
-                    "◷  सवाल-जवाब इतिहास",
-                    "▣  Over-screen floating AI चालू करें",
-                    maximized ? "↙  सामान्य आकार" : "↗  पूरी स्क्रीन में फैलाएँ",
-                    "—  AI dialog छोटा करें"
-            };
-            new AlertDialog.Builder(activity)
-                    .setTitle("Study Saathi AI Menu")
-                    .setItems(options, (dialog, which) -> {
-                        if (which == 0) {
-                            clearConversation();
-                        } else if (which == 1) {
-                            activity.startActivity(new Intent(activity, DoubtHistoryActivity.class));
-                        } else if (which == 2) {
-                            requestOverlayPermission();
-                        } else if (which == 3) {
-                            toggleMaximize();
-                        } else if (which == 4) {
-                            collapseCard();
-                        }
-                    })
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .show();
+            View anchor = companion.findViewById(R.id.buttonSmartAiMenu);
+            if (anchor == null) anchor = card;
+            android.widget.PopupMenu menu = new android.widget.PopupMenu(activity, anchor);
+            menu.getMenu().add("नई बातचीत शुरू करें").setOnMenuItemClickListener(item -> {
+                clearConversation(); return true;
+            });
+            menu.getMenu().add("Chat History").setOnMenuItemClickListener(item -> {
+                showScopedHistory(); return true;
+            });
+            menu.getMenu().add(maximized ? "सामान्य आकार" : "पूरी स्क्रीन में फैलाएँ")
+                    .setOnMenuItemClickListener(item -> { toggleMaximize(); return true; });
+            menu.getMenu().add("Appearance Settings").setOnMenuItemClickListener(item -> {
+                StudyChatControls.showTextSize(card, this::refreshChatSize); return true;
+            });
+            menu.getMenu().add("AI छोटा करें").setOnMenuItemClickListener(item -> {
+                collapseCard(); return true;
+            });
+            menu.show();
         }
 
-        private void requestOverlayPermission() {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M
-                    || Settings.canDrawOverlays(activity)) {
-                com.tridev.studysaathi.overlay.StudyOverlayBubbleService.start(activity);
-                return;
+        private void showScopedHistory() {
+            if (profile == null || profileLoading || requestInProgress || chapterLoading) return;
+            long owner = profile.getProfileId();
+            LinearLayout content = new LinearLayout(activity);
+            content.setOrientation(LinearLayout.VERTICAL);
+            content.setPadding(dp(activity, 10), dp(activity, 8), dp(activity, 10), dp(activity, 8));
+            android.graphics.drawable.GradientDrawable background = new android.graphics.drawable.GradientDrawable();
+            background.setColor(0xfff8fbff); background.setCornerRadius(dp(activity, 18)); background.setStroke(dp(activity, 1), 0xffbcd0ec);
+            content.setBackground(background);
+            android.widget.PopupWindow popup = new android.widget.PopupWindow(content,
+                    Math.min(card.getWidth(), dp(activity, 340)), Math.min(card.getHeight(), dp(activity, 540)), true);
+            popup.setBackgroundDrawable(background); popup.setOutsideTouchable(true); popup.setElevation(dp(activity, 12));
+            LinearLayout header = new LinearLayout(activity); header.setGravity(Gravity.CENTER_VERTICAL);
+            TextView title = historyText("Chat History", 16); title.setTypeface(null, android.graphics.Typeface.BOLD);
+            header.addView(title, new LinearLayout.LayoutParams(0, dp(activity,42), 1));
+            TextView newChat = historyText("+ नई चैट", 13);
+            header.addView(newChat, new LinearLayout.LayoutParams(dp(activity, 82), dp(activity,42)));
+            TextView close = historyText("×", 21); header.addView(close, new LinearLayout.LayoutParams(dp(activity,32), dp(activity,42)));
+            content.addView(header);
+            OverlayStudyScope selector = new OverlayStudyScope(activity); content.addView(selector);
+            EditText search = new EditText(activity); search.setSingleLine(true); search.setTextSize(13);
+            search.setHint("बातचीत खोजें..."); content.addView(search, new LinearLayout.LayoutParams(-1, dp(activity,42)));
+            android.widget.ScrollView scroll = new android.widget.ScrollView(activity);
+            LinearLayout entries = new LinearLayout(activity); entries.setOrientation(LinearLayout.VERTICAL); scroll.addView(entries);
+            content.addView(scroll, new LinearLayout.LayoutParams(-1,0,1));
+            LinearLayout tools = new LinearLayout(activity);
+            tools.setGravity(Gravity.CENTER_VERTICAL);
+            TextView appearance = historyText("Appearance", 12);
+            TextView size = historyText(maximized ? "Normal size" : "Expand", 12);
+            TextView minimize = historyText("Minimize", 12);
+            for (TextView tool : new TextView[]{appearance, size, minimize}) {
+                tool.setGravity(Gravity.CENTER);
+                tools.addView(tool, new LinearLayout.LayoutParams(0, dp(activity, 44), 1));
             }
-            Intent intent = new Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:" + activity.getPackageName()));
-            activity.startActivity(intent);
-            Snackbar.make(companion,
-                    "Display over other apps अनुमति के बाद AI bubble हमेशा उपलब्ध रहेगा।",
-                    Snackbar.LENGTH_LONG).show();
+            content.addView(tools);
+            appearance.setOnClickListener(v -> { popup.dismiss(); StudyChatControls.showTextSize(card, this::refreshChatSize); });
+            size.setOnClickListener(v -> { popup.dismiss(); toggleMaximize(); });
+            minimize.setOnClickListener(v -> { popup.dismiss(); collapseCard(); });
+            final OverlayStudyScope.Selection[] filter = {pageScope()};
+            final boolean[] opened = {false};
+            final Runnable[] refresh = new Runnable[1];
+            refresh[0] = () -> {
+                entries.removeAllViews();
+                OverlayStudyScope.Selection f = filter[0];
+                java.util.List<JSONObject> list = historyStore().list(owner, f.subjectId, f.chapterId,
+                        f.subjectId > 0 || !f.subject.equals("General Studies") ? f.subject : "",
+                        f.chapter, search.getText().toString());
+                for (String group : new String[]{"आज","कल","पुरानी चैट"}) {
+                    boolean added = false;
+                    for (JSONObject data : list) {
+                        if (!group.equals(SharedAiHistory.dateGroup(data.optLong("updated")))) continue;
+                        if (!added) { entries.addView(historyText(group, 11)); added = true; }
+                        LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER_VERTICAL);
+                        TextView item = historyText((data.optBoolean("pinned") ? "📌 " : "") + data.optString("title") + "\n" + data.optString("subject")
+                                + (data.optString("chapter").isEmpty() ? "" : " · " + data.optString("chapter")), 13);
+                        item.setMaxLines(3); item.setPadding(dp(activity,8),dp(activity,7),dp(activity,6),dp(activity,7));
+                        android.graphics.drawable.GradientDrawable itemBackground = new android.graphics.drawable.GradientDrawable();
+                        itemBackground.setColor(0xffe9f1ff); itemBackground.setCornerRadius(dp(activity, 12));
+                        itemBackground.setStroke(dp(activity, 1), 0xffd5e0f4);
+                        item.setBackground(itemBackground);
+                        row.addView(item,new LinearLayout.LayoutParams(0,-2,1));
+                        TextView more = historyText("⋮",20); row.addView(more,new LinearLayout.LayoutParams(dp(activity,38),dp(activity,44)));
+                        entries.addView(row);
+                        item.setOnClickListener(v -> {
+                            opened[0] = true;
+                            openHistory(data); popup.dismiss();
+                        });
+                        more.setOnClickListener(v -> {
+                            android.widget.PopupMenu menu = new android.widget.PopupMenu(activity, more);
+                            menu.getMenu().add(data.optBoolean("pinned") ? "Unpin" : "Pin conversation").setOnMenuItemClickListener(i -> {
+                                try { data.put("pinned", !data.optBoolean("pinned")); historyStore().save(data); } catch (JSONException ignored) {}
+                                refresh[0].run(); return true;
+                            });
+                            menu.getMenu().add("Rename").setOnMenuItemClickListener(i -> {
+                                EditText input = new EditText(activity); input.setText(data.optString("title")); input.setSingleLine(true);
+                                new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity).setTitle("Rename").setView(input)
+                                        .setNegativeButton(android.R.string.cancel,null).setPositiveButton("Save",(d,w)->{
+                                            String name=input.getText().toString().trim();
+                                            if (!name.isEmpty()) try { data.put("title",name); historyStore().save(data); } catch(JSONException ignored){}
+                                            refresh[0].run();
+                                        }).show(); return true;
+                            });
+                            menu.getMenu().add("Delete").setOnMenuItemClickListener(i -> {
+                                new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity).setTitle("Delete conversation?")
+                                    .setNegativeButton(android.R.string.cancel,null).setPositiveButton("Delete",(d,w)->{
+                                        historyStore().delete(owner,data.optString("id"));
+                                        if (sharedSessionId.equals(data.optString("id"))) beginHistoryScope(pageScope());
+                                        refresh[0].run();
+                                    }).show(); return true;
+                            });
+                            menu.show();
+                        });
+                    }
+                }
+                if (list.isEmpty()) entries.addView(historyText("इस विषय या अध्याय की कोई बातचीत नहीं मिली।",12));
+            };
+            selector.open(filter[0], selection -> { if (selection.profileId == owner) { filter[0] = selection; refresh[0].run(); } });
+            search.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+                @Override public void onTextChanged(CharSequence s,int start,int before,int count){refresh[0].run();}
+                @Override public void afterTextChanged(Editable e){}
+            });
+            newChat.setOnClickListener(v -> { opened[0]=true; beginHistoryScope(filter[0]); popup.dismiss(); });
+            close.setOnClickListener(v -> popup.dismiss());
+            popup.setOnDismissListener(() -> {
+                selector.close();
+                if (!opened[0] && !filter[0].matches(pageScope())) beginHistoryScope(filter[0]);
+            });
+            refresh[0].run();
+            popup.showAsDropDown(companion.findViewById(R.id.buttonSmartAiMenu), 0, 0);
+        }
+
+        private TextView historyText(String value, int size) {
+            TextView text = new TextView(activity); text.setText(value); text.setTextColor(0xff203b69);
+            text.setTextSize(size); text.setGravity(Gravity.CENTER_VERTICAL); return text;
+        }
+
+        private void beginHistoryScope(OverlayStudyScope.Selection scope) {
+            if (profile == null || requestInProgress || scope.profileId != profile.getProfileId()) return;
+            selectedHistoryScope = scope; subjectName = scope.subject; chapterTitle = scope.chapter;
+            sharedSessionId = java.util.UUID.randomUUID().toString();
+            turns.clear(); currentChapterReference = null; approvedLessonContent = null;
+            chapterLoading = false; chapterUnavailable = false;
+            ((TextView) companion.findViewById(R.id.textSmartAiContext)).setText(scope.label());
+            renderAllTurns(); if (scope.chapterId > 0) loadApprovedChapterContent();
+        }
+
+        private void openHistory(JSONObject data) {
+            if (profile == null || data.optLong("owner") != profile.getProfileId()) return;
+            beginHistoryScope(new OverlayStudyScope.Selection(profile.getProfileId(), data.optLong("subjectId"),
+                    data.optString("subject"), data.optLong("chapterId"), data.optString("chapter")));
+            sharedSessionId = data.optString("id");
+            restoreSharedTurns(data);
+        }
+
+        private void restoreSharedTurns(JSONObject data) {
+            turns.clear();
+            String content = data.optString("content");
+            String[] items = content.split("\\n\\nआप: ");
+            for (int i = 1; i < items.length; i++) {
+                int split = items[i].indexOf("\n\nStudy Saathi\n");
+                if (split < 0) continue;
+                String q = items[i].substring(0, split);
+                String a = items[i].substring(split + "\n\nStudy Saathi\n".length());
+                int source = a.indexOf("\n\n[[CHAPTER_SOURCE]]");
+                if (source >= 0) a = a.substring(0, source);
+                turns.add(new SmartCompanionConversationStore.Turn(q,a,"History",false,data.optLong("updated")));
+            }
+            renderAllTurns();
+        }
+
+        private void saveSharedTurns() { saveSharedTurns(false); }
+
+        private void saveSharedTurns(boolean appendLatest) {
+            if (profile == null || turns.isEmpty()) return;
+            OverlayStudyScope.Selection scope = pageScope();
+            try {
+                JSONObject old = historyStore().get(sharedSessionId);
+                StringBuilder content = new StringBuilder(old != null && appendLatest ? old.optString("content") : "Study Saathi AI");
+                String memory = old != null && appendLatest ? old.optString("memory") : "";
+                List<SmartCompanionConversationStore.Turn> saving = old != null && appendLatest
+                        ? java.util.Collections.singletonList(turns.get(turns.size()-1)) : turns;
+                for (SmartCompanionConversationStore.Turn turn : saving) {
+                    content.append("\n\nआप: ").append(turn.getQuestion()).append("\n\nStudy Saathi\n").append(turn.getAnswer());
+                    memory = com.tridev.studysaathi.data.ai.ConversationContextBudget.append(memory, turn.getQuestion(), turn.getAnswer());
+                }
+                if (old != null && old.optLong("owner") != profile.getProfileId()) return;
+                JSONObject data = new JSONObject().put("id", sharedSessionId).put("owner", profile.getProfileId())
+                        .put("title", old != null ? old.optString("title") : turns.get(0).getQuestion())
+                        .put("subjectId",scope.subjectId).put("chapterId",scope.chapterId).put("subject",scope.subject).put("chapter",scope.chapter)
+                        .put("content",content.toString()).put("memory",memory).put("updated",System.currentTimeMillis())
+                        .put("pinned",old != null && old.optBoolean("pinned"));
+                historyStore().save(data);
+            } catch (JSONException ignored) {}
         }
 
         private void loadProfile() {
@@ -716,13 +879,26 @@ public final class SmartAiCompanionController {
                             if (loadedProfile == null) {
                                 return;
                             }
-                            turns.clear();
-                            turns.addAll(
-                                    conversationStore.load(
-                                            memoryScope(loadedProfile.getProfileId())
-                                    )
-                            );
-                            renderAllTurns();
+                            JSONObject active = historyStore().get(sharedSessionId);
+                            OverlayStudyScope.Selection scope = pageScope();
+                            if (active == null) {
+                                java.util.List<JSONObject> list = historyStore().list(loadedProfile.getProfileId(),
+                                        scope.subjectId, scope.chapterId, scope.subject, scope.chapter, "");
+                                for (JSONObject candidate : list) {
+                                    if (candidate.optLong("chapterId") == scope.chapterId
+                                            && candidate.optString("chapter").equals(scope.chapter)) {
+                                        active = candidate; sharedSessionId = active.optString("id"); break;
+                                    }
+                                }
+                            }
+                            if (active != null && active.optLong("owner") == loadedProfile.getProfileId()) {
+                                restoreSharedTurns(active);
+                            } else if (selectedHistoryScope == null) {
+                                turns.clear();
+                                turns.addAll(conversationStore.load(memoryScope(loadedProfile.getProfileId())));
+                                saveSharedTurns();
+                                renderAllTurns();
+                            }
                             if (currentChapterReference == null && !chapterLoading) loadApprovedChapterContent();
                             if (!turns.isEmpty()) {
                                 showTemporaryStatus(
@@ -760,6 +936,7 @@ public final class SmartAiCompanionController {
         private boolean chapterUnavailable;
 
         private long exactChapterId() {
+            if (selectedHistoryScope != null) return selectedHistoryScope.chapterId;
             return firstPositiveLongExtra(activity,
                     ExactSchoolBookLessonContract.EXTRA_EXACT_CHAPTER_ROW_ID,
                     "extra_reader_chapter_row_id", "extra_chapter_row_id", "chapter_row_id");
@@ -792,7 +969,7 @@ public final class SmartAiCompanionController {
 
                             private boolean currentOwner() {
                                 return !closed && !profileContextInvalid && profile != null
-                                        && profile.getProfileId() == owner.getProfileId();
+                                        && profile.getProfileId() == owner.getProfileId() && exactChapterId() == chapterId;
                             }
 
                             private void unavailable() {
@@ -870,16 +1047,6 @@ public final class SmartAiCompanionController {
                     .scaleY(1f)
                     .setDuration(180L)
                     .start();
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
-                    && !Settings.canDrawOverlays(activity)) {
-                Snackbar.make(
-                                companion,
-                                "दूसरी apps पर AI bubble दिखाने की अनुमति दें।",
-                                Snackbar.LENGTH_LONG
-                        )
-                        .setAction("Allow", view -> requestOverlayPermission())
-                        .show();
-            }
             refreshChatSize();
         }
 
@@ -1126,8 +1293,8 @@ public final class SmartAiCompanionController {
             if (result.getAnswerSource() != SmartTutorAnswerResult.AnswerSource.LOCAL_FALLBACK) {
                 turns.add(turn);
                 // Match the persisted rolling history; the current UI may still display older turns.
-                if (turns.size() > 24) turns.remove(0);
-                conversationStore.append(memoryScope(profile.getProfileId()), turn);
+
+                saveSharedTurns(true);
             }
             new StudentKnowledgeGraphStore(activity).recordAnswer(
                     profile.getProfileId(),
@@ -1251,9 +1418,7 @@ public final class SmartAiCompanionController {
             if (activeProfile == null || requestInProgress || profileLoading) {
                 return;
             }
-            turns.clear();
-            conversationStore.clear(memoryScope(activeProfile.getProfileId()));
-            renderAllTurns();
+            beginHistoryScope(pageScope());
         }
 
         private void launchVoice() {

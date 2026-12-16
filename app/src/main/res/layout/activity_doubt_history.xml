@@ -98,7 +98,7 @@
             android:id="@+id/cardHistoryFilters"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="19dp"
+            android:layout_marginTop="8dp"
             android:visibility="gone"
             app:cardBackgroundColor="@android:color/transparent"
             app:cardCornerRadius="0dp"
@@ -230,7 +230,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="11dp"
+                    android:layout_marginTop="8dp"
                     android:fontFamily="sans-serif-rounded"
                     android:text="@string/recent_doubts"
                     android:textColor="@color/ss_text_primary"
@@ -267,7 +267,7 @@
                 android:layout_gravity="center"
                 android:visibility="gone"
                 app:cardBackgroundColor="@color/ss_surface"
-                app:cardCornerRadius="22dp"
+                app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
                 app:strokeColor="@color/ss_outline"
                 app:strokeWidth="1dp">

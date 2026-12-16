@@ -3800,12 +3800,12 @@ public class AskStudySaathiActivity
                         : "";
 
         String displayedAnswer =
-                "**Online Smart AI अभी उपलब्ध नहीं हुई**\n\n"
+                "**Online Smart AI अभी कनेक्ट नहीं हो सकी**\n\n"
                         + createReadableAiErrorMessage(
                         throwable
                 )
                         + imageNotice
-                        + "\n\n**Offline Answer**\n\n"
+                        + "\n\n**स्थानीय सहायता · सामान्य सुझाव (अध्याय का सत्यापित सारांश नहीं)**\n\n"
                         + localAnswer;
 
         showCompletedAnswer(
@@ -3827,11 +3827,9 @@ public class AskStudySaathiActivity
 
         Snackbar.make(
                 binding.getRoot(),
-                createReadableAiErrorMessage(
-                        throwable
-                ),
+                "Online AI उपलब्ध नहीं है। प्रश्न सुरक्षित है।",
                 Snackbar.LENGTH_LONG
-        ).show();
+        ).setAction("Retry online", view -> submitQuestion(question)).show();
     }
 
     @NonNull
@@ -3877,20 +3875,12 @@ public class AskStudySaathiActivity
                                 Locale.ROOT
                         );
 
-        if (completeMessage.contains(
-                "app check"
-        )
-                || completeMessage.contains(
-                "permission_denied"
-        )
-                || completeMessage.contains(
-                "permission denied"
-        )
-                || completeMessage.contains(
-                "403"
-        )) {
-
-            return "App Check verification स्वीकार नहीं हुई। Debug token और Firebase App Check setup जाँचें।";
+        if (completeMessage.contains("app check") || completeMessage.contains("appcheck")) {
+            return "App Check verification असफल हुई। Firebase App Check setup जाँचें।";
+        }
+        if (completeMessage.contains("permission_denied") || completeMessage.contains("permission denied")
+                || completeMessage.contains("403")) {
+            return "Online AI अनुरोध की अनुमति नहीं मिली (403)। API और Firebase configuration जाँचें।";
         }
 
         if (completeMessage.contains(
@@ -4320,6 +4310,7 @@ public class AskStudySaathiActivity
         binding.textSaathiAnswer.setVisibility(
                 visibility
         );
+        binding.textSaathiAnswer.refreshAnswerActions();
     }
 
     @NonNull

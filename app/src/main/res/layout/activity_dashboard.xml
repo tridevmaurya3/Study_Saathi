@@ -86,8 +86,8 @@
                             android:id="@+id/dashboardClock"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:format12Hour="EEE, d MMM • h:mm:ss a"
-                            android:format24Hour="EEE, d MMM • HH:mm:ss"
+                            android:format12Hour="d MMM yyyy • h:mm:ss a"
+                            android:format24Hour="d MMM yyyy • HH:mm:ss"
                             android:textColor="@color/ss_primary"
                             android:textSize="11sp" />
                     </LinearLayout>

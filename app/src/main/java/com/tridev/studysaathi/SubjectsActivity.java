@@ -39,6 +39,7 @@ public final class SubjectsActivity
     private SchoolSubjectRepository schoolSubjectRepository;
 
     private SubjectAdapter subjectAdapter;
+    private com.tridev.studysaathi.ui.widget.CompactListFilters<SubjectItem> listFilters;
 
     @NonNull
     private List<SchoolSubjectEntity> visibleSchoolSubjects =
@@ -83,6 +84,9 @@ public final class SubjectsActivity
                 );
 
         setupRecyclerView();
+        listFilters = new com.tridev.studysaathi.ui.widget.CompactListFilters<>(
+                binding.compactListFilterRow, "All subjects", SubjectItem::getSubjectName,
+                items -> { subjectAdapter.submitList(items); updateSubjectListState(items.size()); });
         setupClickListeners();
         loadActiveStudentProfile();
     }
@@ -285,13 +289,7 @@ public final class SubjectsActivity
                                         filteredSubjects
                                 );
 
-                        subjectAdapter.submitList(
-                                subjectItems
-                        );
-
-                        updateSubjectListState(
-                                subjectItems.size()
-                        );
+                        listFilters.submit(subjectItems);
 
                         showLoadingState(
                                 false
@@ -319,9 +317,7 @@ public final class SubjectsActivity
                         visibleSchoolSubjects =
                                 new ArrayList<>();
 
-                        subjectAdapter.submitList(
-                                new ArrayList<>()
-                        );
+                        listFilters.submit(new ArrayList<>());
 
                         updateSubjectListState(
                                 0
@@ -712,9 +708,7 @@ public final class SubjectsActivity
         visibleSchoolSubjects =
                 new ArrayList<>();
 
-        subjectAdapter.submitList(
-                new ArrayList<>()
-        );
+        listFilters.submit(new ArrayList<>());
 
         binding.textSubjectProfile.setText(
                 R.string.no_active_profile

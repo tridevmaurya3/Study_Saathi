@@ -237,8 +237,7 @@ public final class StudyMarkdownTextView
             return;
         }
 
-        View rootView =
-                getRootView();
+        View rootView = getParent() instanceof View ? (View) getParent() : this;
 
         speechControlsLayout =
                 rootView.findViewById(
@@ -1647,8 +1646,12 @@ public final class StudyMarkdownTextView
         );
     }
 
+    public void refreshAnswerActions() {
+        post(this::updateAnswerControlsForCurrentText);
+    }
+
     private boolean isFinalAnswerAvailable() {
-        if (currentAnswerText.isEmpty()) {
+        if (getVisibility() != View.VISIBLE || currentAnswerText.isEmpty()) {
             return false;
         }
 
@@ -1665,10 +1668,7 @@ public final class StudyMarkdownTextView
                         R.id.buttonAskSaathi
                 );
 
-        boolean answerCardVisible =
-                answerCard != null
-                        && answerCard.getVisibility()
-                        == View.VISIBLE;
+        boolean answerCardVisible = answerCard == null || answerCard.getVisibility() == View.VISIBLE;
 
         boolean aiRequestFinished =
                 askButton == null

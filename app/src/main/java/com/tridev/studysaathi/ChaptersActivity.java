@@ -67,6 +67,8 @@ public class ChaptersActivity
     private ChapterAdapter genericChapterAdapter;
 
     private ChildSchoolBookChapterAdapter exactChapterAdapter;
+    private com.tridev.studysaathi.ui.widget.CompactListFilters<ChapterItem> genericFilters;
+    private com.tridev.studysaathi.ui.widget.CompactListFilters<SchoolBookChapterEntity> exactFilters;
 
     private StudentProfileRepository studentProfileRepository;
 
@@ -133,6 +135,15 @@ public class ChaptersActivity
 
         readScreenArguments();
         setupRecyclerView();
+        if (isExactSchoolBookMode()) {
+            exactFilters = new com.tridev.studysaathi.ui.widget.CompactListFilters<>(
+                    binding.compactListFilterRow, "All chapters", SchoolBookChapterEntity::getDisplayTitle,
+                    this::renderExactChapterList);
+        } else {
+            genericFilters = new com.tridev.studysaathi.ui.widget.CompactListFilters<>(
+                    binding.compactListFilterRow, "All chapters", ChapterItem::getChapterTitle,
+                    this::renderGenericChapterList);
+        }
         setupClickListeners();
         prepareChapterSource();
     }
@@ -386,7 +397,7 @@ public class ChaptersActivity
                     .ChildChapterResult result
     ) {
         if (exactChapterAdapter != null) {
-            exactChapterAdapter.clearChapters();
+            exactFilters.submit(new ArrayList<>());
         }
 
         binding.textChapterCount.setText(
@@ -410,7 +421,11 @@ public class ChaptersActivity
         }
     }
 
-    private void showExactChapterList(
+    private void showExactChapterList(@NonNull List<SchoolBookChapterEntity> chapters) {
+        exactFilters.submit(chapters);
+    }
+
+    private void renderExactChapterList(
             @NonNull List<SchoolBookChapterEntity> chapters
     ) {
         if (exactChapterAdapter == null) {
@@ -633,7 +648,11 @@ public class ChaptersActivity
         );
     }
 
-    private void showGenericChapterList(
+    private void showGenericChapterList(@NonNull List<ChapterItem> chapters) {
+        genericFilters.submit(chapters);
+    }
+
+    private void renderGenericChapterList(
             @NonNull List<ChapterItem> chapters
     ) {
         if (genericChapterAdapter == null) {

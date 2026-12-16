@@ -201,6 +201,34 @@
 
             </com.google.android.material.card.MaterialCardView>
 
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="8dp" app:cardCornerRadius="16dp"
+                app:cardBackgroundColor="@color/ss_blue_soft" app:strokeColor="@color/ss_blue_border"
+                app:strokeWidth="1dp" app:cardElevation="0dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" android:padding="10dp">
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:text="AI &amp; Learning Tools" android:textStyle="bold" android:textSize="16sp"
+                        android:textColor="@color/ss_text_primary"/>
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:gravity="center_vertical" android:orientation="horizontal" android:layout_marginTop="6dp">
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                            android:orientation="vertical">
+                            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                                android:text="Universal Floating AI" android:textColor="@color/ss_text_primary" android:textStyle="bold" android:textSize="14sp"/>
+                            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                                android:text="सभी Android स्क्रीन पर AI उपलब्ध करें" android:textSize="12sp" android:textColor="@color/ss_text_secondary"/>
+                        </LinearLayout>
+                        <androidx.appcompat.widget.SwitchCompat android:id="@+id/switchUniversalFloatingAi"
+                            android:layout_width="wrap_content" android:layout_height="48dp"
+                            android:contentDescription="Universal Floating AI" app:switchMinWidth="48dp"
+                            android:thumb="@drawable/ss_ai_toggle_thumb" app:track="@drawable/ss_ai_toggle_track"
+                            app:showText="false"/>
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

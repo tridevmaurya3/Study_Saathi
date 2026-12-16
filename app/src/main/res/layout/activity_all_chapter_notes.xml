@@ -71,7 +71,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             app:cardBackgroundColor="@color/ss_yellow_soft"
-            app:cardCornerRadius="21dp"
+            app:cardCornerRadius="16dp"
             app:cardElevation="0dp"
             app:strokeColor="@color/ss_yellow_border"
             app:strokeWidth="1dp">
@@ -155,7 +155,7 @@
                 android:layout_gravity="center"
                 android:visibility="gone"
                 app:cardBackgroundColor="@color/ss_surface"
-                app:cardCornerRadius="22dp"
+                app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
                 app:strokeColor="@color/ss_outline"
                 app:strokeWidth="1dp">

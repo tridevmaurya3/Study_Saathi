@@ -71,7 +71,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             app:cardBackgroundColor="@color/ss_purple_soft"
-            app:cardCornerRadius="22dp"
+            app:cardCornerRadius="16dp"
             app:cardElevation="0dp"
             app:strokeColor="@color/ss_purple_border"
             app:strokeWidth="1dp">
@@ -100,61 +100,76 @@
                     android:textColor="@color/ss_text_secondary"
                     android:textSize="13sp" />
 
-                <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:hint="@string/bookmarks_subject_label"
-                    app:boxBackgroundColor="@color/ss_surface"
-                    app:boxCornerRadiusBottomEnd="16dp"
-                    app:boxCornerRadiusBottomStart="16dp"
-                    app:boxCornerRadiusTopEnd="16dp"
-                    app:boxCornerRadiusTopStart="16dp"
-                    app:boxStrokeColor="@color/ss_primary">
-
-                    <com.google.android.material.textfield.MaterialAutoCompleteTextView
-                        android:id="@+id/dropdownBookmarkSubject"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                    android:dropDownHeight="320dp"
-                    android:popupElevation="8dp"
-                    android:popupBackground="@drawable/bg_professional_dropdown_popup"
-                    android:dropDownVerticalOffset="6dp"
-                        android:fontFamily="sans-serif"
-                        android:inputType="none"
-                        android:textColor="@color/ss_text_primary"
-                        android:textSize="14sp" />
-
-                </com.google.android.material.textfield.TextInputLayout>
-
-                <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="7dp"
-                    android:hint="@string/bookmarks_chapter_label"
-                    app:boxBackgroundColor="@color/ss_surface"
-                    app:boxCornerRadiusBottomEnd="16dp"
-                    app:boxCornerRadiusBottomStart="16dp"
-                    app:boxCornerRadiusTopEnd="16dp"
-                    app:boxCornerRadiusTopStart="16dp"
-                    app:boxStrokeColor="@color/ss_primary">
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
 
-                    <com.google.android.material.textfield.MaterialAutoCompleteTextView
-                        android:id="@+id/dropdownBookmarkChapter"
-                        android:layout_width="match_parent"
+                    <com.google.android.material.textfield.TextInputLayout
+                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
                         android:layout_height="wrap_content"
-                    android:dropDownHeight="320dp"
-                    android:popupElevation="8dp"
-                    android:popupBackground="@drawable/bg_professional_dropdown_popup"
-                    android:dropDownVerticalOffset="6dp"
-                        android:fontFamily="sans-serif"
-                        android:inputType="none"
-                        android:textColor="@color/ss_text_primary"
-                        android:textSize="14sp" />
+                        android:layout_marginEnd="4dp"
+                        android:hint="@string/bookmarks_subject_label"
+                        app:boxBackgroundColor="@color/ss_surface"
+                        app:boxCornerRadiusBottomEnd="16dp"
+                        app:boxCornerRadiusBottomStart="16dp"
+                        app:boxCornerRadiusTopEnd="16dp"
+                        app:boxCornerRadiusTopStart="16dp"
+                        app:boxStrokeColor="@color/ss_primary">
 
-                </com.google.android.material.textfield.TextInputLayout>
+                        <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                            android:id="@+id/dropdownBookmarkSubject"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                        android:dropDownHeight="320dp"
+                        android:popupElevation="8dp"
+                        android:popupBackground="@drawable/bg_professional_dropdown_popup"
+                        android:dropDownVerticalOffset="6dp"
+                            android:fontFamily="sans-serif"
+                            android:inputType="none"
+                            android:singleLine="true"
+                            android:ellipsize="end"
+                            android:textColor="@color/ss_text_primary"
+                            android:textSize="14sp" />
+
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:hint="@string/bookmarks_chapter_label"
+                        app:boxBackgroundColor="@color/ss_surface"
+                        app:boxCornerRadiusBottomEnd="16dp"
+                        app:boxCornerRadiusBottomStart="16dp"
+                        app:boxCornerRadiusTopEnd="16dp"
+                        app:boxCornerRadiusTopStart="16dp"
+                        app:boxStrokeColor="@color/ss_primary">
+
+                        <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                            android:id="@+id/dropdownBookmarkChapter"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                        android:dropDownHeight="320dp"
+                        android:popupElevation="8dp"
+                        android:popupBackground="@drawable/bg_professional_dropdown_popup"
+                        android:dropDownVerticalOffset="6dp"
+                            android:fontFamily="sans-serif"
+                            android:inputType="none"
+                            android:singleLine="true"
+                            android:ellipsize="end"
+                            android:textColor="@color/ss_text_primary"
+                            android:textSize="14sp" />
+
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                </LinearLayout>
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/buttonAddBookmark"
@@ -229,7 +244,7 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
                 app:cardBackgroundColor="@color/ss_surface"
-                app:cardCornerRadius="22dp"
+                app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
                 app:strokeColor="@color/ss_outline"
                 app:strokeWidth="1dp">

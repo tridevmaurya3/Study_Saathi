@@ -73,7 +73,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="7dp"
             app:cardBackgroundColor="@color/ss_blue_soft"
-            app:cardCornerRadius="24dp"
+            app:cardCornerRadius="16dp"
             app:cardElevation="0dp"
             app:strokeColor="@color/ss_blue_border"
             app:strokeWidth="1dp">
@@ -150,7 +150,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             app:cardBackgroundColor="@color/ss_surface"
-            app:cardCornerRadius="20dp"
+            app:cardCornerRadius="16dp"
             app:cardElevation="0dp"
             app:strokeColor="@color/ss_outline"
             app:strokeWidth="1dp">
@@ -281,7 +281,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="7dp"
             app:cardBackgroundColor="@color/ss_surface"
-            app:cardCornerRadius="21dp"
+            app:cardCornerRadius="16dp"
             app:cardElevation="0dp"
             app:strokeColor="@color/ss_outline"
             app:strokeWidth="1dp">
@@ -313,7 +313,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="7dp"
             app:cardBackgroundColor="@color/ss_green_soft"
-            app:cardCornerRadius="21dp"
+            app:cardCornerRadius="16dp"
             app:cardElevation="0dp"
             app:strokeColor="@color/ss_green_border"
             app:strokeWidth="1dp">
@@ -345,7 +345,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="7dp"
             app:cardBackgroundColor="@color/ss_yellow_soft"
-            app:cardCornerRadius="21dp"
+            app:cardCornerRadius="16dp"
             app:cardElevation="0dp"
             app:strokeColor="@color/ss_yellow_border"
             app:strokeWidth="1dp">
@@ -377,7 +377,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="7dp"
             app:cardBackgroundColor="@color/ss_purple_soft"
-            app:cardCornerRadius="21dp"
+            app:cardCornerRadius="16dp"
             app:cardElevation="0dp"
             app:strokeColor="@color/ss_purple_border"
             app:strokeWidth="1dp">
@@ -407,7 +407,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="7dp"
             app:cardBackgroundColor="@color/ss_teal_soft"
-            app:cardCornerRadius="21dp"
+            app:cardCornerRadius="16dp"
             app:cardElevation="0dp"
             app:strokeColor="@color/ss_teal_border"
             app:strokeWidth="1dp">

@@ -57,6 +57,7 @@ public class SettingsActivity extends AppCompatActivity {
         setupClickListeners();
         setupAppearanceControls();
         setupDailyGoalControls();
+        setupFloatingAiSetting();
     }
 
     @Override
@@ -64,6 +65,34 @@ public class SettingsActivity extends AppCompatActivity {
         super.onResume();
 
         loadActiveProfile();
+        if (binding != null) {
+            if (awaitingOverlayPermission) {
+                awaitingOverlayPermission = false;
+                com.tridev.studysaathi.overlay.FloatingAiPreference.setEnabled(this,
+                        com.tridev.studysaathi.overlay.FloatingAiPreference.hasPermission(this));
+            }
+            updatingOverlaySwitch = true;
+            binding.switchUniversalFloatingAi.setChecked(
+                    com.tridev.studysaathi.overlay.FloatingAiPreference.enabled(this)
+                    && com.tridev.studysaathi.overlay.FloatingAiPreference.hasPermission(this));
+            updatingOverlaySwitch = false;
+        }
+    }
+
+    private boolean awaitingOverlayPermission;
+    private boolean updatingOverlaySwitch;
+
+    private void setupFloatingAiSetting() {
+        binding.switchUniversalFloatingAi.setOnCheckedChangeListener((view, enabled) -> {
+            if (updatingOverlaySwitch) return;
+            if (enabled && !com.tridev.studysaathi.overlay.FloatingAiPreference.hasPermission(this)) {
+                awaitingOverlayPermission = true;
+                startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        android.net.Uri.parse("package:" + getPackageName())));
+                return;
+            }
+            com.tridev.studysaathi.overlay.FloatingAiPreference.setEnabled(this, enabled);
+        });
     }
 
     private void setupClickListeners() {

@@ -78,7 +78,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 app:cardBackgroundColor="@color/ss_teal_soft"
-                app:cardCornerRadius="22dp"
+                app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
                 app:strokeColor="@color/ss_teal_border"
                 app:strokeWidth="1dp">
@@ -99,7 +99,7 @@
                             android:layout_width="54dp"
                             android:layout_height="54dp"
                             app:cardBackgroundColor="@color/ss_surface"
-                            app:cardCornerRadius="17dp"
+                            app:cardCornerRadius="16dp"
                             app:cardElevation="0dp"
                             app:strokeColor="@color/ss_teal_border"
                             app:strokeWidth="1dp">
@@ -187,7 +187,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="8dp"
                 android:fontFamily="sans-serif-rounded"
                 android:text="@string/smart_plan_recommendation_heading"
                 android:textColor="@color/ss_text_primary"
@@ -209,7 +209,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 app:cardBackgroundColor="@color/ss_purple_soft"
-                app:cardCornerRadius="23dp"
+                app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
                 app:strokeColor="@color/ss_purple_border"
                 app:strokeWidth="1dp">
@@ -310,7 +310,7 @@
                 android:layout_marginTop="8dp"
                 android:visibility="gone"
                 app:cardBackgroundColor="@color/ss_surface"
-                app:cardCornerRadius="22dp"
+                app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
                 app:strokeColor="@color/ss_outline"
                 app:strokeWidth="1dp">

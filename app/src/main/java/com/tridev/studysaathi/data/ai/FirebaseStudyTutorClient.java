@@ -399,7 +399,7 @@ public final class FirebaseStudyTutorClient {
             }
         }
 
-        if (floatingText && CloudflareStudyTutor.isConfigured()) {
+        if (!mediaAttached && CloudflareStudyTutor.isConfigured()) {
             StringBuilder contextPrompt = new StringBuilder("Class: ")
                     .append(request.getStudentClass())
                     .append("\nSubject: ").append(request.getSubjectName())

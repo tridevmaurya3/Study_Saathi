@@ -23,7 +23,7 @@
 
         <com.google.android.material.card.MaterialCardView android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginTop="7dp"
-            app:cardBackgroundColor="@color/ss_purple_soft" app:cardCornerRadius="24dp"
+            app:cardBackgroundColor="@color/ss_purple_soft" app:cardCornerRadius="16dp"
             app:cardElevation="0dp" app:strokeColor="@color/ss_purple_border" app:strokeWidth="1dp">
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:padding="8dp" android:text="आज का लक्ष्य चुनें—revise, practise, create या progress review करें।"
