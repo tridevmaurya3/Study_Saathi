@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/chapterItemRoot"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginStart="12dp"
-    android:layout_marginTop="8dp"
+    android:layout_marginTop="4dp"
     android:layout_marginEnd="12dp"
-    android:layout_marginBottom="8dp"
-    android:background="#FFFFFF"
-    android:elevation="2dp"
+    android:layout_marginBottom="4dp"
+    android:background="@drawable/bg_curriculum_compact_field"
+    android:elevation="0dp"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:padding="10dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -24,7 +24,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="Chapter 1"
-            android:textColor="#3157C8"
+            android:textColor="@color/ss_primary"
             android:textSize="13sp"
             android:textStyle="bold" />
 
@@ -48,10 +48,10 @@
         android:id="@+id/chapterTitleEnglishTextView"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="4dp"
         android:text="Knowing Our Numbers"
-        android:textColor="#152238"
-        android:textSize="18sp"
+        android:textColor="@color/ss_text_primary"
+        android:textSize="16sp"
         android:textStyle="bold" />
 
     <TextView
@@ -60,7 +60,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
         android:text="अपनी संख्याओं की जानकारी"
-        android:textColor="#536174"
+        android:textColor="@color/ss_text_secondary"
         android:textSize="15sp"
         android:visibility="gone" />
 
@@ -77,7 +77,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="4dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -87,7 +87,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="Pages 1–24"
-            android:textColor="#536174"
+            android:textColor="@color/ss_text_secondary"
             android:textSize="13sp" />
 
 
@@ -97,7 +97,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="CONFIRMED"
-            android:textColor="#536174"
+            android:textColor="@color/ss_text_secondary"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -115,9 +115,9 @@
         android:id="@+id/chapterProgressTextView"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="4dp"
         android:text="Lessons pending"
-        android:textColor="#536174"
+        android:textColor="@color/ss_text_secondary"
         android:textSize="13sp" />
 
     <ProgressBar
@@ -134,7 +134,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="4dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -156,13 +156,31 @@
             android:text="@string/study_scan_chapter"
             android:textAllCaps="false" />
 
-        <Button
+    </LinearLayout>
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical">
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/viewChapterButton"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="44dp" android:layout_marginEnd="6dp"
+            android:text="View" android:textAllCaps="false" android:textColor="@color/ss_primary"/>
+        <com.google.android.material.button.MaterialButton
+            style="@style/Widget.Material3.Button.OutlinedButton"
             android:id="@+id/editChapterButton"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="44dp"
             android:minWidth="88dp"
             android:text="Edit"
-            android:textAllCaps="false" />
+            android:textColor="@color/ss_primary" android:textAllCaps="false" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/chapterMoreButton"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="44dp" android:layout_height="44dp"
+            android:minWidth="0dp" android:padding="0dp"
+            android:contentDescription="Chapter options" android:text="⋮"
+            android:textSize="22sp" android:textColor="@color/ss_text_primary"/>
 
     </LinearLayout>
 

@@ -513,9 +513,11 @@ public final class SchoolCurriculumSubjectAdapter
                                         );
 
                         try {
-                            activity.startActivity(
-                                    chapterIntent
-                            );
+                            if (contentImportLauncher != null) {
+                                contentImportLauncher.launch(chapterIntent);
+                            } else {
+                                activity.startActivity(chapterIntent);
+                            }
 
                         } catch (RuntimeException exception) {
                             showHostMessage(
@@ -920,6 +922,7 @@ public final class SchoolCurriculumSubjectAdapter
             });
             boundPrimaryBook = null;
             binding.buttonAddCurriculumSubjectChapter.setVisibility(View.GONE);
+            binding.buttonViewCurriculumSubjectChapters.setVisibility(View.GONE);
             boundSetupStatus = null;
 
             String englishSubjectName =
@@ -1011,6 +1014,9 @@ public final class SchoolCurriculumSubjectAdapter
                     activity.startActivity(intent);
                 }
             });
+
+            binding.buttonViewCurriculumSubjectChapters.setOnClickListener(
+                    view -> openManageChapters(schoolSubject, false));
 
             binding.buttonManageCurriculumSubjectChapters
                     .setOnClickListener(view ->
@@ -1165,6 +1171,10 @@ public final class SchoolCurriculumSubjectAdapter
                             }
 
                             boundPrimaryBook = schoolBook;
+                            binding.buttonViewCurriculumSubjectChapters.setVisibility(
+                                    schoolBook.getBookRowId() > 0L ? View.VISIBLE : View.GONE);
+                            binding.buttonViewCurriculumSubjectChapters.setText(
+                                    "View Chapters (" + Math.max(0, schoolSubject.getChapterCount()) + ")");
                             if (schoolBook.getBookRowId() > 0 && !safeText(schoolSubject.getBookName()).isEmpty()) {
                                 binding.buttonAddCurriculumSubjectChapter.setVisibility(View.VISIBLE);
                             }
@@ -1210,6 +1220,8 @@ public final class SchoolCurriculumSubjectAdapter
                                 return;
                             }
 
+                            binding.buttonViewCurriculumSubjectChapters.setText(
+                                    "View Chapters (" + chapterCount + ")");
                             applyContentSetupStatus(
                                     SubjectContentSetupStatus
                                             .resolveBookProgress(
@@ -1323,3 +1335,4 @@ public final class SchoolCurriculumSubjectAdapter
         }
     }
 }
+

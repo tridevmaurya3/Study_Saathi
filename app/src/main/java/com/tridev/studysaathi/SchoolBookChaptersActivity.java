@@ -271,7 +271,21 @@ public final class SchoolBookChaptersActivity
                 );
     }
 
+    private void updateSearchEmpty() {
+        binding.chapterSearchEmpty.setVisibility(
+                !binding.chapterSearchInput.getText().toString().trim().isEmpty()
+                        && chapterAdapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
+    }
+
     private void configureButtons() {
+        binding.chapterSearchInput.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                chapterAdapter.setSearchQuery(s.toString());
+                updateSearchEmpty();
+            }
+            public void afterTextChanged(android.text.Editable s) {}
+        });
         binding.backButton
                 .setOnClickListener(view ->
                         finish()
@@ -323,7 +337,7 @@ public final class SchoolBookChaptersActivity
                 .setText(
                         focusedContentReview
                                 ? "Step 3 • Review Saved Chapters"
-                                : "School Book Chapters"
+                                : (bookTitle.isEmpty() ? "School Book Chapters" : bookTitle + " Chapters")
                 );
 
         binding.bookTitleTextView
@@ -386,6 +400,7 @@ public final class SchoolBookChaptersActivity
                                 safeChapters
                         );
 
+                        updateSearchEmpty();
                         loadContentReviewStatuses();
 
                         updateSummary(
@@ -413,6 +428,7 @@ public final class SchoolBookChaptersActivity
                                 false;
 
                         chapterAdapter.clearChapters();
+                        updateSearchEmpty();
 
                         updateSummary(
                                 Collections.emptyList()
@@ -979,6 +995,36 @@ public final class SchoolBookChaptersActivity
     }
 
     @Override
+    public void onRemoveChapter(@NonNull SchoolBookChapterEntity chapter) {
+        if (changingChapterState || loading || chapter.getBookRowId() != bookRowId
+                || chapter.getChapterRowId() <= 0L) return;
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle("Remove chapter?")
+                .setMessage(getChapterReviewTitle(chapter) + "\nThis permanently removes this chapter and its saved material. This cannot be undone.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Remove", (dialog, which) -> {
+                    if (changingChapterState || loading) return;
+                    changingChapterState = true;
+                    setActionsEnabled(false);
+                    chapterRepository.deleteChapterByRowId(chapter.getChapterRowId(),
+                            new SchoolBookChapterRepository.OperationCallback() {
+                                public void onSuccess() {
+                                    if (!canUpdateScreen()) return;
+                                    changingChapterState = false;
+                                    setResult(Activity.RESULT_OK);
+                                    loadChapters();
+                                }
+                                public void onError(@NonNull Exception error) {
+                                    if (!canUpdateScreen()) return;
+                                    changingChapterState = false;
+                                    setActionsEnabled(true);
+                                    showError(getErrorMessage(error, "Chapter could not be removed."));
+                                }
+                            });
+                }).show();
+    }
+
+    @Override
     public void onScanChapter(@NonNull SchoolBookChapterEntity chapter) {
         if (!hasValidBook() || changingChapterState || chapter.getChapterRowId() <= 0L) return;
         startActivity(BookLearningImportActivity.createChapterIntent(this, bookRowId, chapter));
@@ -1307,3 +1353,4 @@ public final class SchoolBookChaptersActivity
         }
     }
 }
+

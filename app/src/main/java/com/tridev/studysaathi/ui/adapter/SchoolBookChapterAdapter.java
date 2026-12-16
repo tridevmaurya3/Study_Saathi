@@ -29,6 +29,9 @@ public final class SchoolBookChapterAdapter
     private final List<SchoolBookChapterEntity> chapters =
             new ArrayList<>();
 
+    private final List<SchoolBookChapterEntity> allChapters = new ArrayList<>();
+    private String searchQuery = "";
+
     @NonNull
     private final Map<Long, String> contentReviewStatuses =
             new HashMap<>();
@@ -110,25 +113,32 @@ public final class SchoolBookChapterAdapter
     public void submitChapters(
             @NonNull List<SchoolBookChapterEntity> newChapters
     ) {
-        chapters.clear();
-
-        chapters.addAll(
-                newChapters
-        );
-
-        notifyDataSetChanged();
+        allChapters.clear();
+        allChapters.addAll(newChapters);
+        applySearch();
     }
 
     /**
      * Adapter को empty करता है।
      */
     public void clearChapters() {
-        if (chapters.isEmpty()) {
-            return;
-        }
+        allChapters.clear();
+        applySearch();
+    }
 
+    public void setSearchQuery(String query) {
+        searchQuery = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
+        applySearch();
+    }
+
+    private void applySearch() {
         chapters.clear();
-
+        for (SchoolBookChapterEntity chapter : allChapters) {
+            String searchable = (chapter.getChapterNumber() + " "
+                    + chapter.getChapterTitleEnglish() + " " + chapter.getChapterTitleHindi())
+                    .toLowerCase(java.util.Locale.ROOT);
+            if (searchQuery.isEmpty() || searchable.contains(searchQuery)) chapters.add(chapter);
+        }
         notifyDataSetChanged();
     }
 
@@ -147,7 +157,7 @@ public final class SchoolBookChapterAdapter
     public List<SchoolBookChapterEntity> getCurrentChapters() {
         return Collections.unmodifiableList(
                 new ArrayList<>(
-                        chapters
+                        allChapters
                 )
         );
     }
@@ -478,6 +488,14 @@ public final class SchoolBookChapterAdapter
                             }
                     );
 
+            binding.viewChapterButton.setOnClickListener(view -> actionListener.onOpenChapter(chapter));
+            binding.chapterMoreButton.setOnClickListener(view -> {
+                androidx.appcompat.widget.PopupMenu menu = new androidx.appcompat.widget.PopupMenu(view.getContext(), view);
+                menu.getMenu().add("View Chapter").setOnMenuItemClickListener(item -> { actionListener.onOpenChapter(chapter); return true; });
+                menu.getMenu().add("Edit Chapter").setOnMenuItemClickListener(item -> { actionListener.onEditChapter(chapter); return true; });
+                menu.getMenu().add("Remove Chapter").setOnMenuItemClickListener(item -> { actionListener.onRemoveChapter(chapter); return true; });
+                menu.show();
+            });
             binding.scanChapterButton.setText("+ Add Pages");
             binding.scanChapterButton.setOnClickListener(view -> actionListener.onScanChapter(chapter));
             binding.editChapterButton
@@ -524,6 +542,7 @@ public final class SchoolBookChapterAdapter
     }
 
     public interface ChapterActionListener {
+        void onRemoveChapter(@NonNull SchoolBookChapterEntity chapter);
         void onScanChapter(@NonNull SchoolBookChapterEntity chapter);
 
         /**
@@ -549,3 +568,4 @@ public final class SchoolBookChapterAdapter
         );
     }
 }
+

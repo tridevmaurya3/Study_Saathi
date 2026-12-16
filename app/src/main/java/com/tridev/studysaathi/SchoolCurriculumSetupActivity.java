@@ -1545,14 +1545,28 @@ public final class SchoolCurriculumSetupActivity extends AppCompatActivity imple
             return;
         }
         String existingBookName = safeText(schoolSubject.getBookName());
-        String[] options = new String[]{"Scan / Search Book Online", "Add Book Manually"};
-        new MaterialAlertDialogBuilder(this).setTitle(existingBookName.isEmpty() ? "Add Exact School Book" : "Change Book · " + existingBookName + "\nCurrent book remains safe until confirmed").setItems(options, (dialog, selectedOption) -> {
-            if (selectedOption == 0) {
-                launchOnlineBookScan(schoolSubject);
-            } else {
-                launchManualBookEntry(schoolSubject);
-            }
-        }).setNegativeButton("Cancel", null).show();
+        View content = getLayoutInflater().inflate(R.layout.dialog_curriculum_book_method, null);
+        android.widget.TextView title = content.findViewById(R.id.bookMethodTitle);
+        android.widget.TextView message = content.findViewById(R.id.bookMethodMessage);
+        title.setText(existingBookName.isEmpty() ? "Add Exact School Book" : "Change Book · " + existingBookName);
+        message.setText(existingBookName.isEmpty()
+                ? "Choose how to add the school's exact book."
+                : "Your current book and chapters remain safe until the new book is confirmed.");
+        android.graphics.drawable.GradientDrawable background = new android.graphics.drawable.GradientDrawable();
+        background.setColor(androidx.core.content.ContextCompat.getColor(this, R.color.ss_surface));
+        background.setCornerRadius(20 * getResources().getDisplayMetrics().density);
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setBackground(background).setView(content).create();
+        content.findViewById(R.id.bookMethodScan).setOnClickListener(view -> {
+            dialog.dismiss();
+            launchOnlineBookScan(schoolSubject);
+        });
+        content.findViewById(R.id.bookMethodManual).setOnClickListener(view -> {
+            dialog.dismiss();
+            launchManualBookEntry(schoolSubject);
+        });
+        content.findViewById(R.id.bookMethodCancel).setOnClickListener(view -> dialog.dismiss());
+        dialog.show();
     }
 
     private void launchOnlineBookScan(@NonNull SchoolSubjectEntity schoolSubject) {
@@ -2101,3 +2115,4 @@ public final class SchoolCurriculumSetupActivity extends AppCompatActivity imple
         super.onDestroy();
     }
 }
+

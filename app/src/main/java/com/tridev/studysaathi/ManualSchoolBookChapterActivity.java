@@ -309,10 +309,41 @@ public final class ManualSchoolBookChapterActivity
         );
     }
 
+    private void openChapterMaterial() {
+        if (saving || chapterBeingEdited == null) return;
+        new com.tridev.studysaathi.data.repository.SchoolBookChapterPageRepository(this)
+                .getPagesForChapter(chapterRowId, new com.tridev.studysaathi.data.repository.SchoolBookChapterPageRepository.PagesCallback() {
+                    public void onSuccess(@NonNull List<com.tridev.studysaathi.data.local.entity.SchoolBookChapterPageEntity> pages) {
+                        if (isFinishing() || isDestroyed() || saving) return;
+                        Intent intent;
+                        if (pages.isEmpty()) {
+                            intent = new Intent(ManualSchoolBookChapterActivity.this, SchoolBookChapterContentEditorActivity.class);
+                            intent.putExtra(SchoolBookChapterContentEditorActivity.EXTRA_CHAPTER_ROW_ID, chapterRowId);
+                        } else {
+                            intent = SchoolBookChapterPageReviewActivity.createIntent(
+                                    ManualSchoolBookChapterActivity.this, chapterRowId,
+                                    android.text.TextUtils.isEmpty(chapterBeingEdited.getChapterTitleEnglish())
+                                            ? chapterBeingEdited.getChapterTitleHindi() : chapterBeingEdited.getChapterTitleEnglish());
+                        }
+                        startActivity(intent);
+                    }
+                    public void onError(@NonNull Exception error) {
+                        if (!isFinishing() && !isDestroyed()) showFormError("Chapter pages could not be loaded.");
+                    }
+                });
+    }
+
     private void configureEditMode() {
+        binding.chapterMaterialActions.setVisibility(View.VISIBLE);
+        binding.viewChapterMaterialButton.setOnClickListener(view -> openChapterMaterial());
+        binding.addChapterMaterialButton.setOnClickListener(view -> {
+            if (!saving && chapterBeingEdited != null) {
+                startActivity(BookLearningImportActivity.createChapterIntent(this, bookRowId, chapterBeingEdited));
+            }
+        });
         binding.chapterFormTitleTextView
                 .setText(
-                        "Edit School Book Chapter"
+                        "Edit Chapter"
                 );
 
         binding.chapterFormSubtitleTextView
@@ -323,7 +354,7 @@ public final class ManualSchoolBookChapterActivity
 
         binding.saveChapterButton
                 .setText(
-                        "Update Chapter"
+                        "Save Changes"
                 );
     }
 

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F5F7FB"
+    android:background="@color/ss_surface"
     android:orientation="vertical"
     android:paddingStart="12dp"
     android:paddingTop="6dp"
@@ -58,13 +58,13 @@
                 android:layout_width="32dp"
                 android:layout_height="32dp"
                 android:layout_gravity="center_horizontal"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="6dp"
                 android:visibility="gone" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="6dp"
                 android:text="Chapter identity"
                 android:textColor="#152238"
                 android:textSize="17sp"
@@ -74,39 +74,39 @@
                 android:id="@+id/chapterNumberEditText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@android:drawable/edit_text"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_curriculum_compact_field"
                 android:hint="Chapter number, e.g. 1 or 1.2"
                 android:inputType="text"
                 android:maxLength="40"
-                android:minHeight="52dp"
-                android:padding="12dp"
+                android:minHeight="44dp"
+                android:padding="10dp"
                 android:singleLine="true" />
 
             <EditText
                 android:id="@+id/chapterTitleEnglishEditText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@android:drawable/edit_text"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_curriculum_compact_field"
                 android:hint="Chapter title in English"
                 android:inputType="textCapSentences"
                 android:maxLength="200"
-                android:minHeight="52dp"
-                android:padding="12dp"
+                android:minHeight="44dp"
+                android:padding="10dp"
                 android:singleLine="true" />
 
             <EditText
                 android:id="@+id/chapterTitleHindiEditText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@android:drawable/edit_text"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_curriculum_compact_field"
                 android:hint="Chapter title in Hindi"
                 android:inputType="textCapSentences"
                 android:maxLength="200"
-                android:minHeight="52dp"
-                android:padding="12dp"
+                android:minHeight="44dp"
+                android:padding="10dp"
                 android:singleLine="true" />
 
             <TextView
@@ -122,33 +122,33 @@
                 android:id="@+id/chapterSubtitleEditText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@android:drawable/edit_text"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_curriculum_compact_field"
                 android:hint="Chapter subtitle (optional)"
                 android:inputType="textCapSentences"
                 android:maxLength="250"
-                android:minHeight="52dp"
-                android:padding="12dp"
+                android:minHeight="44dp"
+                android:padding="10dp"
                 android:singleLine="true" />
 
             <EditText
                 android:id="@+id/unitNameEditText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@android:drawable/edit_text"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_curriculum_compact_field"
                 android:hint="Unit name (optional)"
                 android:inputType="textCapSentences"
                 android:maxLength="150"
-                android:minHeight="52dp"
-                android:padding="12dp"
+                android:minHeight="44dp"
+                android:padding="10dp"
                 android:singleLine="true" />
 
             <TextView
                 android:id="@+id/chapterTypeLabelTextView"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="6dp"
                 android:text="Chapter type"
                 android:textColor="#354052"
                 android:textSize="14sp"
@@ -157,7 +157,7 @@
             <Spinner
                 android:id="@+id/chapterTypeSpinner"
                 android:layout_width="match_parent"
-                android:layout_height="52dp"
+                android:layout_height="44dp"
                 android:layout_marginTop="6dp"
                 android:background="@android:drawable/editbox_dropdown_light_frame"
                 android:paddingStart="12dp"
@@ -167,7 +167,7 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="6dp"
                 android:orientation="horizontal">
 
                 <EditText
@@ -175,13 +175,13 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:background="@android:drawable/edit_text"
+                    android:background="@drawable/bg_curriculum_compact_field"
                     android:digits="0123456789"
                     android:hint="Start page"
                     android:inputType="number"
                     android:maxLength="6"
-                    android:minHeight="52dp"
-                    android:padding="12dp"
+                    android:minHeight="44dp"
+                    android:padding="10dp"
                     android:singleLine="true" />
 
                 <Space
@@ -193,17 +193,35 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:background="@android:drawable/edit_text"
+                    android:background="@drawable/bg_curriculum_compact_field"
                     android:digits="0123456789"
                     android:hint="End page"
                     android:inputType="number"
                     android:maxLength="6"
-                    android:minHeight="52dp"
-                    android:padding="12dp"
+                    android:minHeight="44dp"
+                    android:padding="10dp"
                     android:singleLine="true" />
 
             </LinearLayout>
 
+            <LinearLayout android:id="@+id/chapterMaterialActions"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="8dp" android:orientation="vertical"
+                android:padding="10dp" android:background="@drawable/bg_curriculum_compact_field"
+                android:visibility="gone">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="Chapter Material" android:textStyle="bold" android:textColor="@color/ss_text_primary" android:textSize="16sp"/>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                    <com.google.android.material.button.MaterialButton android:id="@+id/viewChapterMaterialButton"
+                        style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_weight="1"
+                        android:layout_height="44dp" android:layout_marginEnd="6dp" android:text="View pages" android:textAllCaps="false" android:textColor="@color/ss_primary"/>
+                    <com.google.android.material.button.MaterialButton android:id="@+id/addChapterMaterialButton"
+                        android:layout_width="0dp" android:layout_weight="1" android:layout_height="44dp"
+                        android:text="+ Add pages" android:textAllCaps="false" app:backgroundTint="@color/ss_primary"/>
+                </LinearLayout>
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="Existing material stays saved" android:textColor="@color/ss_text_secondary" android:textSize="12sp"/>
+            </LinearLayout>
             <CheckBox
                 android:id="@+id/optionalChapterCheckBox"
                 android:layout_width="match_parent"
@@ -224,7 +242,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="6dp"
                 android:text="Learning information"
                 android:textColor="#152238"
                 android:textSize="17sp"
@@ -234,19 +252,19 @@
                 android:id="@+id/chapterDescriptionEditText"
                 android:layout_width="match_parent"
                 android:layout_height="120dp"
-                android:layout_marginTop="12dp"
-                android:background="@android:drawable/edit_text"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_curriculum_compact_field"
                 android:gravity="top|start"
                 android:hint="Chapter description (optional)"
                 android:inputType="textCapSentences|textMultiLine"
                 android:maxLength="3000"
-                android:padding="12dp"
+                android:padding="10dp"
                 android:scrollbars="vertical" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="6dp"
                 android:labelFor="@+id/learningObjectivesEditText"
                 android:text="Learning objectives, one per line (optional)"
                 android:textColor="#152238"
@@ -258,17 +276,17 @@
                 android:layout_width="match_parent"
                 android:layout_height="96dp"
                 android:layout_marginTop="4dp"
-                android:background="@android:drawable/edit_text"
+                android:background="@drawable/bg_curriculum_compact_field"
                 android:gravity="top|start"
                 android:inputType="textCapSentences|textMultiLine"
                 android:maxLength="3000"
-                android:padding="12dp"
+                android:padding="10dp"
                 android:scrollbars="vertical" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="6dp"
                 android:labelFor="@+id/importantTopicsEditText"
                 android:text="Important topics, one per line (optional)"
                 android:textColor="#152238"
@@ -280,20 +298,20 @@
                 android:layout_width="match_parent"
                 android:layout_height="96dp"
                 android:layout_marginTop="4dp"
-                android:background="@android:drawable/edit_text"
+                android:background="@drawable/bg_curriculum_compact_field"
                 android:gravity="top|start"
                 android:inputType="textCapSentences|textMultiLine"
                 android:maxLength="3000"
-                android:padding="12dp"
+                android:padding="10dp"
                 android:scrollbars="vertical" />
 
             <TextView
                 android:id="@+id/chapterFormErrorTextView"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="6dp"
                 android:background="#FFF1F0"
-                android:padding="12dp"
+                android:padding="10dp"
                 android:textColor="#B42318"
                 android:textSize="14sp"
                 android:visibility="gone" />
@@ -311,7 +329,7 @@
         <Button
             android:id="@+id/cancelChapterButton"
             android:layout_width="0dp"
-            android:layout_height="52dp"
+            android:layout_height="44dp"
             android:layout_weight="1"
             android:text="Cancel"
             android:textAllCaps="false" />
@@ -323,7 +341,7 @@
         <Button
             android:id="@+id/saveChapterButton"
             android:layout_width="0dp"
-            android:layout_height="52dp"
+            android:layout_height="44dp"
             android:layout_weight="1"
             android:text="Save Chapter"
             android:textAllCaps="false" />
@@ -331,3 +349,4 @@
     </LinearLayout>
 
 </LinearLayout>
+
