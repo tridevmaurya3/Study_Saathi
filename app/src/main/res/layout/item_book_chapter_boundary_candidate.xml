@@ -54,7 +54,7 @@
 
         </LinearLayout>
 
-        <TextView
+        <com.tridev.studysaathi.ui.widget.StructuredOcrView
             android:id="@+id/detectedChapterHeadingTextView"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

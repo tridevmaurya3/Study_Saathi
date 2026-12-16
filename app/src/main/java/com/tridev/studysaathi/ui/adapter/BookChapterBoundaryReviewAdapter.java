@@ -380,11 +380,8 @@ public final class BookChapterBoundaryReviewAdapter
                                     + input.detectedOrder
                     );
 
-            binding.detectedChapterHeadingTextView
-                    .setText(
-                            "OCR: "
-                                    + input.detectedHeading
-                    );
+            binding.detectedChapterHeadingTextView.setText("OCR: " + input.detectedHeading);
+            binding.detectedChapterHeadingTextView.setTextSize(14f);
 
             binding.includeChapterBoundaryCheckBox
                     .setChecked(

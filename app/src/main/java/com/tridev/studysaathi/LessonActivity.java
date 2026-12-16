@@ -81,6 +81,7 @@ public class LessonActivity extends AppCompatActivity {
             exactLessonProgressCoordinator;
 
     private SmartLessonSource source;
+    private int readingPageIndex;
     private int sourceGeneration;
     private int reviewGeneration;
     private boolean chapterOpened;
@@ -238,6 +239,7 @@ public class LessonActivity extends AppCompatActivity {
         binding.buttonRetrySource.setVisibility(retryable ? View.VISIBLE : View.GONE);
         binding.buttonRetrySource.setText("Retry");
         binding.textExplanationHeading.setVisibility(View.GONE);
+        binding.structuredPageNavigation.setVisibility(View.GONE);
         binding.cardExplanation.setVisibility(View.GONE);
         setOptionalLessonSectionsVisible(false);
         binding.buttonPractice.setVisibility(View.GONE);
@@ -268,6 +270,7 @@ public class LessonActivity extends AppCompatActivity {
         binding.textExplanationHeading.setVisibility(source.hasReadableText() ? View.VISIBLE : View.GONE);
         binding.cardExplanation.setVisibility(source.hasReadableText() ? View.VISIBLE : View.GONE);
         setOptionalLessonSectionsVisible(source.approvedSummary != null);
+        binding.structuredPageNavigation.setVisibility(source.approvedSummary == null && !source.readingPages.isEmpty() ? View.VISIBLE : View.GONE);
         binding.buttonPractice.setVisibility(source.hasReadableText() ? View.VISIBLE : View.GONE);
         binding.buttonCompleteLesson.setVisibility(source.hasReadableText() ? View.VISIBLE : View.GONE);
         if (source.approvedSummary != null) {
@@ -275,10 +278,32 @@ public class LessonActivity extends AppCompatActivity {
             showLessonContent();
         } else if (source.hasReadableText()) {
             binding.textExplanationHeading.setText("Saved digital chapter text");
-            binding.textExplanation.setVisibility(View.GONE);
-            binding.ocrReadingContent.setVisibility(View.VISIBLE);
+            showReadingPage();
             applyReadingTextSize();
         }
+    }
+
+    private void showReadingPage() {
+        if (source == null || source.readingPages.isEmpty()) return;
+        readingPageIndex = Math.max(0, Math.min(readingPageIndex, source.readingPages.size() - 1));
+        SmartLessonSource.ReadingPage page = source.readingPages.get(readingPageIndex);
+        binding.textExplanation.setText(page.text);
+        binding.structuredPageIndex.setText("Page " + (readingPageIndex + 1) + " / " + source.readingPages.size());
+        binding.textExplanationHeading.setText("Saved page " + page.order + " · Digital text");
+        binding.structuredPrevious.setEnabled(readingPageIndex > 0);
+        binding.structuredNext.setEnabled(readingPageIndex + 1 < source.readingPages.size());
+    }
+
+    private void openReadingPageIndex() {
+        if (source == null || source.readingPages.isEmpty()) return;
+        String[] labels = new String[source.readingPages.size()];
+        for (int i = 0; i < labels.length; i++) labels[i] = "Saved page " + source.readingPages.get(i).order;
+        new MaterialAlertDialogBuilder(this).setTitle("Chapter pages")
+                .setSingleChoiceItems(labels, readingPageIndex, (dialog, which) -> {
+                    readingPageIndex = which;
+                    showReadingPage();
+                    dialog.dismiss();
+                }).setNegativeButton(android.R.string.cancel, null).show();
     }
 
     private void openOriginalPages() {
@@ -407,6 +432,7 @@ public class LessonActivity extends AppCompatActivity {
         binding.buttonOriginalPage.setVisibility(View.GONE);
         binding.buttonRetrySource.setVisibility(View.GONE);
         binding.textExplanationHeading.setVisibility(View.GONE);
+        binding.structuredPageNavigation.setVisibility(View.GONE);
         binding.cardExplanation.setVisibility(View.GONE);
         binding.cardSmartReview.setVisibility(View.GONE);
         setOptionalLessonSectionsVisible(false);
@@ -465,6 +491,9 @@ public class LessonActivity extends AppCompatActivity {
         );
 
         binding.buttonPractice.setOnClickListener(view -> generateSmartReview());
+        binding.structuredPrevious.setOnClickListener(view -> { readingPageIndex--; showReadingPage(); });
+        binding.structuredNext.setOnClickListener(view -> { readingPageIndex++; showReadingPage(); });
+        binding.structuredPageIndex.setOnClickListener(view -> openReadingPageIndex());
         binding.buttonOriginalPage.setOnClickListener(view -> openOriginalPages());
         binding.buttonRetrySource.setOnClickListener(view -> refreshSource());
 
@@ -867,8 +896,6 @@ public class LessonActivity extends AppCompatActivity {
     }
 
     private void showLessonContent() {
-        binding.ocrReadingContent.setVisibility(View.GONE);
-        binding.textExplanation.setVisibility(View.VISIBLE);
         switch (selectedLanguageMode) {
             case HINDI:
                 showHindiContent();
@@ -1582,11 +1609,6 @@ public class LessonActivity extends AppCompatActivity {
     }
 
     private void applyReadingTextSize() {
-        if (source != null && source.approvedSummary == null && source.hasReadableText()
-                && binding.ocrReadingContent.getVisibility() == View.VISIBLE) {
-            com.tridev.studysaathi.ui.OcrReadingView.render(binding.ocrReadingContent,
-                    source.savedText, readingSizeSp);
-        }
         binding.textSmartReview.setTextSize(TypedValue.COMPLEX_UNIT_SP, readingSizeSp);
         binding.textExplanation.setTextSize(
                 TypedValue.COMPLEX_UNIT_SP,
@@ -1691,4 +1713,3 @@ public class LessonActivity extends AppCompatActivity {
         ENGLISH
     }
 }
-

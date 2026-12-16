@@ -178,7 +178,7 @@
                             android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
                             android:textStyle="bold" />
 
-                        <TextView
+                        <com.tridev.studysaathi.ui.widget.StructuredOcrView
                             android:id="@+id/chapterPageReviewExplanationTextView"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"

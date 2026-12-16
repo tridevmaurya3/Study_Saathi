@@ -841,7 +841,7 @@ public class AskStudySaathiActivity
                     review.setMaxLines(9);
                     review.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
                     new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-                            .setTitle(doc.name).setView(review)
+                            .setTitle(doc.name).setView(com.tridev.studysaathi.ui.widget.StructuredOcrEditor.wrap(this, review))
                             .setMessage("Review extracted text before adding it to your question. Only readable text is attached.")
                             .setNegativeButton(android.R.string.cancel, null)
                             .setPositiveButton("Attach text", (d,w) -> {
@@ -1600,7 +1600,7 @@ public class AskStudySaathiActivity
         recognizedText.setMaxLines(6);
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                 .setTitle("फोटो से पढ़ा सवाल")
-                .setView(recognizedText)
+                .setView(com.tridev.studysaathi.ui.widget.StructuredOcrEditor.wrap(this, recognizedText))
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton("सवाल में रखें", (dialog, which) -> {
                     String editedText = safeText(recognizedText.getText().toString());

@@ -28,9 +28,7 @@ final class OcrReadingOrder {
         }
         accepted.sort(BY_POSITION);
         if (!contents) {
-            List<String> lines = new ArrayList<>();
-            for (Span span : accepted) lines.add(span.text);
-            return String.join("\n", lines);
+            return structuredChapterLines(accepted);
         }
 
         double skew = estimateSkew(accepted);
@@ -58,6 +56,49 @@ final class OcrReadingOrder {
             lines.add(String.join("  ", cells));
         }
         return String.join("\n", lines);
+    }
+
+    // Accept table-like alignment only when three consecutive rows have matching column starts.
+    // All unconfirmed spans remain separate and no text is synthesized.
+    private static String structuredChapterLines(List<Span> spans) {
+        List<List<Span>> rows = new ArrayList<>();
+        double skew = estimateSkew(spans);
+        List<Span> ordered = new ArrayList<>(spans);
+        ordered.sort(Comparator.comparingDouble(span -> span.centerY() - skew * span.centerX()));
+        for (Span span : ordered) {
+            if (rows.isEmpty() || !sameProjectedRow(rows.get(rows.size() - 1).get(0), span, skew)) rows.add(new ArrayList<>());
+            rows.get(rows.size() - 1).add(span);
+        }
+        for (List<Span> row : rows) row.sort(Comparator.comparingInt(span -> span.left));
+        List<String> lines = new ArrayList<>();
+        for (int i = 0; i < rows.size();) {
+            List<Span> row = rows.get(i);
+            int end = i + 1;
+            while (end < rows.size() && sameColumns(row, rows.get(end))) end++;
+            if (row.size() >= 2 && end - i >= 3) {
+                for (int j = i; j < end; j++) {
+                    List<String> cells = new ArrayList<>();
+                    for (Span cell : rows.get(j)) cells.add(cell.text);
+                    lines.add(String.join("\t", cells));
+                }
+                i = end;
+            } else {
+                for (Span cell : row) lines.add(cell.text);
+                i++;
+            }
+        }
+        return String.join("\n", lines);
+    }
+
+    private static boolean sameColumns(List<Span> a, List<Span> b) {
+        if (a.size() < 2 || a.size() != b.size() || a.size() > 12) return false;
+        for (int i = 0; i < a.size(); i++) {
+            Span x = a.get(i), y = b.get(i);
+            if (x.text.length() > 48 || y.text.length() > 48) return false;
+            if (Math.abs(x.left - y.left) > Math.max(x.height(), y.height()) * .65) return false;
+            if (i > 0 && (x.left <= a.get(i - 1).right || y.left <= b.get(i - 1).right)) return false;
+        }
+        return true;
     }
 
     private static double estimateSkew(List<Span> spans) {

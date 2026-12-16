@@ -335,7 +335,7 @@ public final class SchoolBookChapterPageReviewActivity
         binding.chapterPageReviewExplanationTextView
                 .setText(page.getRawOcrText().trim().isEmpty()
                         ? getString(R.string.study_scan_no_text) + "\n\n" + createPageMatter(page)
-                        : styledOcr(page.getRawOcrText()));
+                        : page.getRawOcrText());
 
         showOptionalSection(
                 binding.chapterPageReviewExamplesHeadingTextView,
@@ -400,6 +400,15 @@ public final class SchoolBookChapterPageReviewActivity
             warning[i] = normalized.length() >= 24 && !seen.add(normalized);
         }
         androidx.appcompat.app.AlertDialog dialog = ScanDialogs.create(this, body);
+        com.google.android.material.button.MaterialButton improve = ScanDialogs.button(this, "Improve chapter OCR", false);
+        body.addView(improve, new LinearLayout.LayoutParams(-1, -2));
+        improve.setOnClickListener(v -> {
+            dialog.dismiss();
+            new MaterialAlertDialogBuilder(this).setTitle("Improve all chapter pages")
+                    .setMessage("Re-read each original scan offline. Review every page before saving; existing text is not automatically replaced.")
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton("Start", (d, w) -> { moveToPage(0); editPageText(true, true); }).show();
+        });
         for (int i = 0; i < pages.size(); i++) {
             SchoolBookChapterPageEntity page = pages.get(i);
             final int index = i;
@@ -514,7 +523,9 @@ public final class SchoolBookChapterPageReviewActivity
         return text.trim().replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT);
     }
 
-    private void editPageText() {
+    private void editPageText() { editPageText(false, false); }
+
+    private void editPageText(boolean autoReprocess, boolean chapterSequence) {
         SchoolBookChapterPageEntity page = getCurrentPage();
         if (page == null || savingApproval) return;
         android.app.Dialog dialog = new android.app.Dialog(this, R.style.Theme_StudySaathi);
@@ -597,7 +608,25 @@ public final class SchoolBookChapterPageReviewActivity
         textBox.addView(input, new LinearLayout.LayoutParams(-1, -1));
         LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(-1, 0, 1f);
         textParams.topMargin = ScanPageUi.dp(this, 12);
+        LinearLayout tools = new LinearLayout(this);
+        com.google.android.material.button.MaterialButton reread = ScanDialogs.button(this, "Re-read scan", false);
+        com.google.android.material.button.MaterialButton previewButton = ScanDialogs.button(this, "Preview", false);
+        tools.addView(reread, new LinearLayout.LayoutParams(0, -2, 1f));
+        tools.addView(previewButton, new LinearLayout.LayoutParams(0, -2, 1f));
+        root.addView(tools, new LinearLayout.LayoutParams(-1, -2));
         root.addView(textBox, textParams);
+        android.widget.ScrollView previewScroll = new android.widget.ScrollView(this);
+        com.tridev.studysaathi.ui.widget.StructuredOcrView preview = new com.tridev.studysaathi.ui.widget.StructuredOcrView(this);
+        previewScroll.addView(preview);
+        root.addView(previewScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        previewScroll.setVisibility(View.GONE);
+        previewButton.setOnClickListener(v -> {
+            boolean opening = previewScroll.getVisibility() != View.VISIBLE;
+            if (opening) preview.setText(input.getText());
+            previewScroll.setVisibility(opening ? View.VISIBLE : View.GONE);
+            textBox.setVisibility(opening ? View.GONE : View.VISIBLE);
+            previewButton.setText(opening ? "Edit text" : "Preview");
+        });
 
         LinearLayout actions = new LinearLayout(this);
         com.google.android.material.button.MaterialButton cancel = ScanDialogs.button(this, "Cancel", false);
@@ -611,6 +640,49 @@ public final class SchoolBookChapterPageReviewActivity
         LinearLayout.LayoutParams buttons = new LinearLayout.LayoutParams(-1, -2);
         buttons.topMargin = pad;
         root.addView(actions, buttons);
+        if (chapterSequence) {
+            com.google.android.material.button.MaterialButton skip = ScanDialogs.button(this, "Skip page", false);
+            root.addView(skip, new LinearLayout.LayoutParams(-1, -2));
+            skip.setOnClickListener(v -> {
+                if (savingApproval) return;
+                dialog.dismiss();
+                advanceOcrReview();
+            });
+        }
+        reread.setOnClickListener(v -> {
+            if (savingApproval || !reread.isEnabled()) return;
+            String previous = input.getText().toString();
+            reread.setEnabled(false);
+            save.setEnabled(false);
+            input.setEnabled(false);
+            reread.setText("Reading…");
+            DigitalChapterFiles.EXECUTOR.execute(() -> {
+                try {
+                    String improved = com.tridev.studysaathi.data.content.scanner.StructuredPageRecognizer
+                            .recognizeFile(page.getPersistentPageImagePath());
+                    runOnUiThread(() -> {
+                        if (!canUpdateScreen() || !dialog.isShowing()) return;
+                        reread.setEnabled(true); save.setEnabled(true); input.setEnabled(true);
+                        reread.setText("Re-read scan");
+                        new MaterialAlertDialogBuilder(this).setTitle("Review new OCR")
+                                .setMessage("The original scan and saved text are unchanged. Load the new OCR into the editor to compare, edit and save.")
+                                .setNegativeButton("Keep current", null)
+                                .setPositiveButton("Load draft", (d, w) -> {
+                                    if (!dialog.isShowing() || savingApproval || !input.getText().toString().equals(previous)) return;
+                                    input.setText(improved);
+                                    if (previewScroll.getVisibility() == View.VISIBLE) preview.setText(improved);
+                                }).show();
+                    });
+                } catch (Exception error) {
+                    runOnUiThread(() -> {
+                        if (!canUpdateScreen() || !dialog.isShowing()) return;
+                        reread.setEnabled(true); save.setEnabled(true); input.setEnabled(true);
+                        reread.setText("Re-read scan");
+                        textBox.setError(readableMessage(error, "Original scan could not be read."));
+                    });
+                }
+            });
+        });
 
         root.setFocusableInTouchMode(true);
         root.requestFocus();
@@ -647,6 +719,7 @@ public final class SchoolBookChapterPageReviewActivity
                             dialog.dismiss();
                             showCurrentPage();
                             showMessage(getString(R.string.study_scan_text_saved));
+                            if (chapterSequence) advanceOcrReview();
                         }
                         @Override public void onError(@NonNull Exception error) {
                             if (!canUpdateScreen()) return;
@@ -685,6 +758,15 @@ public final class SchoolBookChapterPageReviewActivity
             }
         });
         dialog.show();
+        if (autoReprocess) reread.performClick();
+    }
+
+    private void advanceOcrReview() {
+        if (!canUpdateScreen() || savingApproval) return;
+        if (currentPageIndex + 1 < pages.size()) {
+            moveToPage(currentPageIndex + 1);
+            editPageText(true, true);
+        } else showMessage("Chapter OCR review finished.");
     }
 
     private com.google.android.material.textfield.TextInputLayout ocrField(String hint) {
@@ -1328,4 +1410,3 @@ public final class SchoolBookChapterPageReviewActivity
                 : value.trim();
     }
 }
-

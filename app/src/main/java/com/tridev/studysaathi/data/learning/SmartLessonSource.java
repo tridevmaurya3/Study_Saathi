@@ -17,16 +17,23 @@ public final class SmartLessonSource {
     public final int pendingCount;
     public final SchoolBookChapterContentEntity approvedSummary;
     public final String savedText;
+    public final List<ReadingPage> readingPages;
+    public static final class ReadingPage {
+        public final int order;
+        public final String text;
+        ReadingPage(int order, String text) { this.order = order; this.text = text; }
+    }
     private final List<ExactBookPageCitationBuilder.PageReference> references;
 
     private SmartLessonSource(Status status, int approvedPageCount, int pendingCount,
                               SchoolBookChapterContentEntity approvedSummary, String savedText,
-                              List<ExactBookPageCitationBuilder.PageReference> references) {
+                              List<ExactBookPageCitationBuilder.PageReference> references, List<ReadingPage> readingPages) {
         this.status = status;
         this.approvedPageCount = approvedPageCount;
         this.pendingCount = pendingCount;
         this.approvedSummary = approvedSummary;
         this.savedText = savedText;
+        this.readingPages = Collections.unmodifiableList(new ArrayList<>(readingPages));
         this.references = Collections.unmodifiableList(new ArrayList<>(references));
     }
 
@@ -38,6 +45,7 @@ public final class SmartLessonSource {
         boolean hasApprovedRecord = false;
         StringBuilder text = new StringBuilder();
         List<ExactBookPageCitationBuilder.PageReference> refs = new ArrayList<>();
+        List<ReadingPage> readingPages = new ArrayList<>();
         for (SchoolBookChapterPageEntity page : pages) {
             if (!page.isParentApproved()) {
                 pending++;
@@ -49,6 +57,7 @@ public final class SmartLessonSource {
             String readable = DigitalChapterFiles.readableText(page).trim();
             if (readable.isEmpty()) continue;
             refs.add(DigitalChapterReference.fromPage(page));
+            readingPages.add(new ReadingPage(page.getPageOrder(), readable));
             if (text.length() < 24000) {
                 String label = "Saved chapter page " + page.getPageOrder()
                         + " (printed page not verified)";
@@ -62,7 +71,7 @@ public final class SmartLessonSource {
         Status state = approved != null || !refs.isEmpty() ? Status.AVAILABLE
                 : hasApprovedRecord ? Status.OCR_PENDING
                 : pending > 0 ? Status.APPROVAL_PENDING : Status.EMPTY;
-        return new SmartLessonSource(state, available, pending, approved, text.toString().trim(), refs);
+        return new SmartLessonSource(state, available, pending, approved, text.toString().trim(), refs, readingPages);
     }
 
     public boolean hasReadableText() {

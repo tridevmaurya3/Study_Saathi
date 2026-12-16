@@ -267,6 +267,7 @@ public final class SmartAiCompanionController {
         private final CompanionVoiceNote voiceNote;
         private final StudyChatControls.Attachments attachments;
         private final StudyChatControls.PhotoPreview photoPreview;
+        private final com.tridev.studysaathi.ui.widget.StructuredOcrAttachmentPreview documentPreview;
         private InlineDictation dictation;
         private String voiceDraft = "";
         @NonNull
@@ -389,6 +390,8 @@ public final class SmartAiCompanionController {
                     }, this::clearComposerAttachment);
             photoPreview = new StudyChatControls.PhotoPreview(activity, this::clearComposerAttachment);
             composerHost.addView(photoPreview);
+            documentPreview = new com.tridev.studysaathi.ui.widget.StructuredOcrAttachmentPreview(activity);
+            composerHost.addView(documentPreview);
             composerHost.addView(attachments);
             composerHost.addView(composer);
             composerHost.addView(voiceNote.view());
@@ -1379,6 +1382,7 @@ public final class SmartAiCompanionController {
 
         private void refreshComposer() {
             photoPreview.show(pendingQuestionImage, requestInProgress || dictation != null);
+            documentPreview.show(pendingDocument == null ? null : pendingDocument.name, pendingDocument == null ? null : pendingDocument.text, requestInProgress || dictation != null);
             composer.render(dictation != null, questionInput.length() > 0 || pendingQuestionImage != null
                     || pendingDocument != null, requestInProgress);
         }

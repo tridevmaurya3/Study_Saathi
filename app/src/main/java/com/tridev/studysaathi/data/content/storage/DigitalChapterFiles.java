@@ -74,7 +74,7 @@ public final class DigitalChapterFiles {
                         + "</title><style>body{font:1.05rem/1.6 system-ui;margin:auto;max-width:45rem;"
                         + "padding:1rem;color:#182230;background:#f7f9fc}article{background:white;"
                         + "padding:1rem;margin:1rem 0;border:1px solid #d6dee9;border-radius:1rem}"
-                        + "p{white-space:pre-wrap}img{max-width:100%}a{color:#2457c5}</style><h1>"
+                        + "p{white-space:pre-wrap}.ocr-table{overflow:auto}table{border-collapse:collapse;width:100%}td{border:1px solid #d6dee9;padding:.6rem}.ocr-verse,.ocr-equation{background:#edf4ff;padding:.6rem}img{max-width:100%}a{color:#2457c5}</style><h1>"
                         + TextUtils.htmlEncode(title) + "</h1><nav><ol>");
                 for (SchoolBookChapterPageEntity page : pages) {
                     write(out, "<li><a href=\"#page-" + page.getChapterPageRowId() + "\">"
@@ -85,8 +85,8 @@ public final class DigitalChapterFiles {
                 for (SchoolBookChapterPageEntity page : pages) {
                     write(out, "<article id=\"page-" + page.getChapterPageRowId() + "\"><small>"
                             + page.getSourceDocumentPageNumber() + "</small><h2>"
-                            + TextUtils.htmlEncode(page.getPageTitle()) + "</h2><p>"
-                            + TextUtils.htmlEncode(readableText(page)) + "</p>");
+                            + TextUtils.htmlEncode(page.getPageTitle()) + "</h2>"
+                            + com.tridev.studysaathi.data.content.structured.StructuredOcr.html(readableText(page)));
                     File figure;
                     try {
                         figure = diagram(context, page.getPersistentPageImagePath());

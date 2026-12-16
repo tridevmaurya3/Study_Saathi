@@ -50,9 +50,6 @@ public final class OverlayDocumentText {
         String extension = name.toLowerCase(Locale.ROOT);
         String content;
         if ("application/pdf".equals(mime) || extension.endsWith(".pdf")) {
-            if (Build.VERSION.SDK_INT < 35) {
-                throw new IOException("PDF text requires Android 15 or later. Select TXT or DOCX instead.");
-            }
             if (size > 25L * 1024 * 1024) throw new IOException("Choose a smaller PDF.");
             content = readPdf(resolver, uri);
         } else {
@@ -135,22 +132,42 @@ public final class OverlayDocumentText {
         return out.toByteArray();
     }
 
-    @RequiresApi(35)
-    private static String readPdf(ContentResolver resolver, Uri uri) throws IOException {
+    private static String readPdf(ContentResolver resolver, Uri uri) throws Exception {
         ParcelFileDescriptor file = resolver.openFileDescriptor(uri, "r");
         if (file == null) throw new IOException("The PDF could not be opened.");
         StringBuilder text = new StringBuilder();
-        try (ParcelFileDescriptor descriptor = file;
-             PdfRenderer pdf = new PdfRenderer(descriptor)) {
-            for (int i = 0; i < Math.min(20, pdf.getPageCount()) && text.length() < MAX_CHARACTERS; i++) {
+        try (ParcelFileDescriptor descriptor = file; PdfRenderer pdf = new PdfRenderer(descriptor)) {
+            if (pdf.getPageCount() > 20) throw new IOException("Select a PDF with at most 20 pages for Floating AI.");
+            for (int i = 0; i < pdf.getPageCount(); i++) {
+                if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
                 try (PdfRenderer.Page page = pdf.openPage(i)) {
-                    for (android.graphics.pdf.content.PdfPageTextContent item : page.getTextContents()) {
-                        append(text, item.getText());
-                        append(text, "\n");
-                        if (text.length() >= MAX_CHARACTERS) break;
+                    String source = Build.VERSION.SDK_INT >= 35 ? textLayer(page) : "";
+                    if (source.trim().isEmpty()) {
+                        float factor = Math.min(2f, 1800f / Math.max(page.getWidth(), page.getHeight()));
+                        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(
+                                Math.max(1, Math.round(page.getWidth() * factor)),
+                                Math.max(1, Math.round(page.getHeight() * factor)), android.graphics.Bitmap.Config.ARGB_8888);
+                        try {
+                            bitmap.eraseColor(android.graphics.Color.WHITE);
+                            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                            source = com.tridev.studysaathi.data.content.scanner.StructuredPageRecognizer.recognize(bitmap);
+                        } finally { bitmap.recycle(); }
                     }
+                    String block = "Saved chapter page " + (i + 1) + "\n" + source + "\n\n";
+                    if (text.length() + block.length() > MAX_CHARACTERS)
+                        throw new IOException("PDF text exceeds the AI attachment limit. Split it into smaller files.");
+                    text.append(block);
                 }
             }
+        }
+        return text.toString();
+    }
+
+    @RequiresApi(35)
+    private static String textLayer(PdfRenderer.Page page) {
+        StringBuilder text = new StringBuilder();
+        for (android.graphics.pdf.content.PdfPageTextContent item : page.getTextContents()) {
+            if (item.getText() != null) text.append(item.getText()).append('\n');
         }
         return text.toString();
     }

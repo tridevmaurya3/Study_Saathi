@@ -89,7 +89,7 @@ public final class PdfOcrReview {
         review.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         review.setHint("इस पेज का डिजिटल टेक्स्ट");review.setMinLines(4);
         review.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(MAX_PAGE_TEXT)});
-        layout.addView(review,new LinearLayout.LayoutParams(-1,dp(155)));
+        layout.addView(StructuredOcrEditor.wrap(activity, review),new LinearLayout.LayoutParams(-1,-2));
         LinearLayout navigation=row(layout);
         previous=button("पिछला",navigation);next=button("अगला",navigation);
         LinearLayout footer=row(layout);
@@ -242,6 +242,7 @@ public final class PdfOcrReview {
         catch(RuntimeException e){image.recycle();throw e;}
     }
     private static String recognize(Bitmap image,int language) throws Exception{
+        if (language == 0) return com.tridev.studysaathi.data.content.scanner.StructuredPageRecognizer.recognize(image);
         InputImage input=InputImage.fromBitmap(image,0);
         String latin="",dev="";
         if(language!=1){

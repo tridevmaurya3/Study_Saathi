@@ -10,6 +10,7 @@ import android.net.Uri;
 import android.text.Layout;
 import android.text.StaticLayout;
 import android.text.TextPaint;
+import com.tridev.studysaathi.data.content.structured.StructuredOcr;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -134,27 +135,24 @@ public final class ScanShareFiles {
         PdfDocument document = new PdfDocument();
         try {
             for (DigitalSection item : sections) {
-                String section = item.text;
-                if (section != null && !section.trim().isEmpty()) {
-                    StaticLayout layout = StaticLayout.Builder.obtain(section, 0, section.length(), paint, WIDTH - 2 * MARGIN)
-                            .setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(3, 1).build();
-                    int line = 0;
-                    while (line < layout.getLineCount()) {
-                        int top = layout.getLineTop(line), end = line + 1;
-                        while (end < layout.getLineCount() && layout.getLineBottom(end) - top <= HEIGHT - 2 * MARGIN) end++;
-                        int bottom = layout.getLineBottom(end - 1);
-                        PdfDocument.Page page = document.startPage(new PdfDocument.PageInfo.Builder(WIDTH, HEIGHT, ++pageNumber).create());
-                        try {
-                            page.getCanvas().drawColor(Color.WHITE);
-                            page.getCanvas().save();
-                            page.getCanvas().clipRect(MARGIN, MARGIN, WIDTH - MARGIN, MARGIN + bottom - top);
-                            page.getCanvas().translate(MARGIN, MARGIN - top);
-                            layout.draw(page.getCanvas());
-                            page.getCanvas().restore();
-                        } finally { document.finishPage(page); }
-                        line = end;
+                android.text.SpannableStringBuilder prose = new android.text.SpannableStringBuilder();
+                for (StructuredOcr.Block block : StructuredOcr.parse(item.text).blocks) {
+                    if (block.kind == StructuredOcr.Kind.TABLE) {
+                        if (prose.length() > 0) {
+                            pageNumber = writeTextPages(document, prose, paint, pageNumber);
+                            prose.clear();
+                        }
+                        pageNumber = writeTablePages(document, block, paint, pageNumber);
+                    } else {
+                        int begin = prose.length();
+                        prose.append(block.text).append("\n\n");
+                        if (block.kind == StructuredOcr.Kind.HEADING) {
+                            prose.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), begin, prose.length(), 0);
+                            prose.setSpan(new android.text.style.RelativeSizeSpan(1.2f), begin, prose.length(), 0);
+                        }
                     }
                 }
+                if (prose.length() > 0) pageNumber = writeTextPages(document, prose, paint, pageNumber);
                 if (item.diagram != null) {
                     Bitmap bitmap = decode(context, item.diagram);
                     try { drawImage(document, bitmap, ++pageNumber); }
@@ -166,4 +164,74 @@ public final class ScanShareFiles {
         } finally { document.close(); }
         return target;
     }
+    private static int writeTextPages(PdfDocument document, CharSequence text, TextPaint paint, int number) {
+        StaticLayout layout = StaticLayout.Builder.obtain(text, 0, text.length(), paint, WIDTH - 2 * MARGIN)
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(3, 1).build();
+        int line = 0;
+        while (line < layout.getLineCount()) {
+            int top = layout.getLineTop(line), end = line + 1;
+            while (end < layout.getLineCount() && layout.getLineBottom(end) - top <= HEIGHT - 2 * MARGIN) end++;
+            int bottom = layout.getLineBottom(end - 1);
+            PdfDocument.Page page = document.startPage(new PdfDocument.PageInfo.Builder(WIDTH, HEIGHT, ++number).create());
+            try {
+                page.getCanvas().drawColor(Color.WHITE);
+                page.getCanvas().save();
+                page.getCanvas().clipRect(MARGIN, MARGIN, WIDTH - MARGIN, MARGIN + bottom - top);
+                page.getCanvas().translate(MARGIN, MARGIN - top);
+                layout.draw(page.getCanvas());
+                page.getCanvas().restore();
+            } finally { document.finishPage(page); }
+            line = end;
+        }
+        return number;
+    }
+
+    private static int writeTablePages(PdfDocument document, StructuredOcr.Block block, TextPaint paint, int number) {
+        int cols = block.rows.get(0).size(), cellWidth = (WIDTH - 2 * MARGIN) / cols;
+        List<List<StaticLayout>> rows = new ArrayList<>();
+        List<Integer> heights = new ArrayList<>();
+        for (List<String> row : block.rows) {
+            List<StaticLayout> cells = new ArrayList<>();
+            int height = 28;
+            for (String value : row) {
+                StaticLayout layout = StaticLayout.Builder.obtain(value, 0, value.length(), paint, cellWidth - 12)
+                        .setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(2, 1).build();
+                cells.add(layout);
+                height = Math.max(height, layout.getHeight() + 12);
+            }
+            // Do not clip exceptionally long cells; fall back to paginated source text.
+            if (height > HEIGHT - 2 * MARGIN) return writeTextPages(document, block.text, paint, number);
+            rows.add(cells); heights.add(height);
+        }
+        android.graphics.Paint border = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        int rowIndex = 0;
+        while (rowIndex < rows.size()) {
+            PdfDocument.Page page = document.startPage(new PdfDocument.PageInfo.Builder(WIDTH, HEIGHT, ++number).create());
+            try {
+                android.graphics.Canvas canvas = page.getCanvas();
+                canvas.drawColor(Color.WHITE);
+                int y = MARGIN;
+                while (rowIndex < rows.size() && y + heights.get(rowIndex) <= HEIGHT - MARGIN) {
+                    int height = heights.get(rowIndex);
+                    for (int c = 0; c < cols; c++) {
+                        int x = MARGIN + c * cellWidth;
+                        border.setStyle(android.graphics.Paint.Style.FILL);
+                        border.setColor(rowIndex % 2 == 0 ? 0xffedf3fc : Color.WHITE);
+                        canvas.drawRect(x, y, x + cellWidth, y + height, border);
+                        border.setStyle(android.graphics.Paint.Style.STROKE);
+                        border.setColor(0xffaabbd0);
+                        canvas.drawRect(x, y, x + cellWidth, y + height, border);
+                        canvas.save();
+                        canvas.translate(x + 6, y + 6);
+                        rows.get(rowIndex).get(c).draw(canvas);
+                        canvas.restore();
+                    }
+                    y += height;
+                    rowIndex++;
+                }
+            } finally { document.finishPage(page); }
+        }
+        return number;
+    }
+
 }

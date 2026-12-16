@@ -137,6 +137,7 @@ public final class StudyOverlayBubbleService extends Service {
     private FirebaseStudyTutorClient tutorClient;
     private QuestionImageBitmapLoader questionImageBitmapLoader;
     private StudyChatControls.PhotoPreview photoPreview;
+    private com.tridev.studysaathi.ui.widget.StructuredOcrAttachmentPreview documentPreview;
     private boolean attachmentPickerOpen;
     @Nullable private Bitmap pendingQuestionImage;
     @Nullable private OverlayDocumentText pendingDocument;
@@ -325,6 +326,8 @@ public final class StudyOverlayBubbleService extends Service {
                 this::removeComposerAttachment);
         photoPreview = new StudyChatControls.PhotoPreview(this, this::removeComposerAttachment);
         body.addView(photoPreview, matchWrap());
+        documentPreview = new com.tridev.studysaathi.ui.widget.StructuredOcrAttachmentPreview(this);
+        body.addView(documentPreview, matchWrap());
         body.addView(attachments, matchWrap());
         attachments.setVisibilityListener(visible -> tools.setVisibility(visible ? View.GONE : View.VISIBLE));
         body.addView(composer, matchWrap());
@@ -527,6 +530,7 @@ public final class StudyOverlayBubbleService extends Service {
         boolean hasMessage = !question.getText().toString().trim().isEmpty()
                 || pendingQuestionImage != null || pendingDocument != null;
         photoPreview.show(pendingQuestionImage, asking || dictating);
+        if (documentPreview != null) documentPreview.show(pendingDocument == null ? null : pendingDocument.name, pendingDocument == null ? null : pendingDocument.text, asking || dictating);
         if (scopeSheet != null) scopeSheet.setInteractionEnabled(canSelectScope());
         composer.render(dictating, hasMessage, asking || attachmentLoading || !hasReadyScope());
     }

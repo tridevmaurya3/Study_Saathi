@@ -336,6 +336,35 @@
             android:textSize="21sp"
             android:textStyle="bold" />
 
+        <LinearLayout
+            android:id="@+id/structuredPageNavigation"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:visibility="gone">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/structuredPrevious"
+                style="@style/Widget.StudySaathi.Button.Outlined"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="48dp"
+                android:text="‹ Previous" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/structuredPageIndex"
+                style="@style/Widget.StudySaathi.Button.Outlined"
+                android:layout_width="0dp"
+                android:layout_weight="1.4"
+                android:layout_height="48dp"
+                android:text="Page" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/structuredNext"
+                style="@style/Widget.StudySaathi.Button.Outlined"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="48dp"
+                android:text="Next ›" />
+        </LinearLayout>
+
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardExplanation"
             android:layout_width="match_parent"
@@ -347,25 +376,13 @@
             app:strokeColor="@color/ss_outline"
             app:strokeWidth="1dp">
 
-            <LinearLayout
+            <com.tridev.studysaathi.ui.widget.StructuredOcrView
+                android:id="@+id/textExplanation"
+                style="@style/TextAppearance.StudySaathi.Reading"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical">
-                <TextView
-                    android:id="@+id/textExplanation"
-                    style="@style/TextAppearance.StudySaathi.Reading"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:padding="8dp"
-                    android:textIsSelectable="true" />
-                <LinearLayout
-                    android:id="@+id/ocrReadingContent"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="6dp"
-                    android:visibility="gone" />
-            </LinearLayout>
+                android:padding="8dp"
+                android:textIsSelectable="true" />
 
         </com.google.android.material.card.MaterialCardView>
 
@@ -486,7 +503,7 @@
             app:cardElevation="0dp"
             app:strokeColor="@color/ss_outline"
             app:strokeWidth="1dp">
-            <TextView
+            <com.tridev.studysaathi.ui.widget.StructuredOcrView
                 android:id="@+id/textSmartReview"
                 style="@style/TextAppearance.StudySaathi.Reading"
                 android:layout_width="match_parent"
@@ -553,4 +570,3 @@
     </LinearLayout>
 
 </androidx.core.widget.NestedScrollView>
-

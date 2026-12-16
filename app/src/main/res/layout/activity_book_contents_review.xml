@@ -244,7 +244,7 @@
             android:background="#F5F7FB"
             android:visibility="gone">
 
-            <TextView
+            <com.tridev.studysaathi.ui.widget.StructuredOcrView
                 android:id="@+id/rawOcrTextView"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
