@@ -1,0 +1,8 @@
+<resources>
+    <string name="cloud_account_details_show">Account details</string>
+    <string name="cloud_account_details_hide">Hide details</string>
+    <string name="cloud_backup_details_show">Backup details</string>
+    <string name="cloud_backup_details_hide">Hide details</string>
+    <string name="cloud_refresh_compact">Refresh Status</string>
+    <string name="cloud_diagnostics_compact">Diagnostics</string>
+</resources>

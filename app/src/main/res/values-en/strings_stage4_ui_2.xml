@@ -128,7 +128,7 @@
     <string name="cloud_diagnostic_reports_clear_failed">Diagnostic reports could not be cleared.</string>
     <string name="cloud_diagnostic_already_running">A cloud diagnostic test is already running.</string>
     <string name="cloud_status_signed_out_description">Sign in or create a new account. Your local Study Saathi data will not be uploaded or replaced without permission.</string>
-    <string name="cloud_status_verified_description">The account is ready for client-side encrypted cloud backup and restore.</string>
+    <string name="cloud_status_verified_description">Ready for secure backup and restore.</string>
     <string name="cloud_status_verification_description">Open the verification link in your email inbox, then tap Refresh Account Status.</string>
     <string name="cloud_sign_in_description">Use the email and password for your existing cloud account.</string>
     <string name="cloud_create_account_description">Use an email address controlled by a parent or family member. Keep the password at least 8 characters long.</string>

@@ -218,6 +218,15 @@ public class CloudAccountActivity
     }
 
     private void setupClickListeners() {
+        binding.buttonCloudAccountDetails.setOnClickListener(view ->
+                setDetailsExpanded(binding.buttonCloudAccountDetails, binding.textCloudAccountUid,
+                        R.string.cloud_account_details_show, R.string.cloud_account_details_hide,
+                        binding.textCloudAccountUid.getVisibility() != View.VISIBLE));
+        binding.buttonCloudBackupDetails.setOnClickListener(view ->
+                setDetailsExpanded(binding.buttonCloudBackupDetails, binding.textCloudBackupId,
+                        R.string.cloud_backup_details_show, R.string.cloud_backup_details_hide,
+                        binding.textCloudBackupId.getVisibility() != View.VISIBLE));
+
         binding.buttonBack.setOnClickListener(view ->
                 getOnBackPressedDispatcher()
                         .onBackPressed()
@@ -2005,6 +2014,14 @@ public class CloudAccountActivity
         );
     }
 
+    private void setDetailsExpanded(
+            com.google.android.material.button.MaterialButton button,
+            View details, int showLabel, int hideLabel, boolean expanded) {
+        details.setVisibility(expanded ? View.VISIBLE : View.GONE);
+        button.setText(expanded ? hideLabel : showLabel);
+        button.setIconResource(expanded ? R.drawable.ic_cloud_chevron_up : R.drawable.ic_cloud_chevron_down);
+    }
+
     private void showCurrentAccountState() {
         handlePossibleAccountChange();
 
@@ -2033,6 +2050,7 @@ public class CloudAccountActivity
         );
 
         if (!signedIn) {
+            binding.imageCloudStatus.setImageResource(R.drawable.ic_study_cloud);
             currentCloudBackupMetadata = null;
 
             binding.textCloudHeaderStatus.setText(
@@ -2051,6 +2069,10 @@ public class CloudAccountActivity
         boolean emailVerified =
                 firebaseUser.isEmailVerified();
 
+        binding.imageCloudStatus.setImageResource(emailVerified
+                ? R.drawable.ic_cloud_status_shield : R.drawable.ic_study_cloud);
+        binding.textCloudVerificationStatus.setBackgroundResource(emailVerified
+                ? R.drawable.bg_cloud_stat_green : R.drawable.bg_cloud_stat_yellow);
         binding.textCloudHeaderStatus.setText(
                 emailVerified
                         ? R.string.cloud_status_verified
@@ -2499,6 +2521,10 @@ public class CloudAccountActivity
         }
 
         clearSensitiveStateForAccountChange();
+        setDetailsExpanded(binding.buttonCloudAccountDetails, binding.textCloudAccountUid,
+                R.string.cloud_account_details_show, R.string.cloud_account_details_hide, false);
+        setDetailsExpanded(binding.buttonCloudBackupDetails, binding.textCloudBackupId,
+                R.string.cloud_backup_details_show, R.string.cloud_backup_details_hide, false);
 
         observedFirebaseUserId =
                 currentFirebaseUserId;

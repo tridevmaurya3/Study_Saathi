@@ -9,9 +9,7 @@
         Cloud Account &amp; Sync
     </string>
 
-    <string name="cloud_account_subtitle">
-        Encrypted manual backup and secure restore
-    </string>
+    <string name="cloud_account_subtitle">Encrypted backup &amp; secure restore</string>
 
     <string name="cloud_status_signed_out">
         Cloud Account Not Connected
@@ -25,9 +23,7 @@
         Cloud Account Verified
     </string>
 
-    <string name="cloud_status_verified_description">
-        Account client-side encrypted cloud backup और restore के लिए तैयार है।
-    </string>
+    <string name="cloud_status_verified_description">Ready for secure backup and restore.</string>
 
     <string name="cloud_status_verification_required">
         Email Verification Required
@@ -229,9 +225,7 @@
         Encrypted Cloud Backup
     </string>
 
-    <string name="cloud_backup_section_description">
-        Profiles, progress, quizzes, doubts, notes, bookmarks और Study Saathi settings को private passphrase से encrypt करके Firebase account में save या restore करें।
-    </string>
+    <string name="cloud_backup_section_description">Protect and restore your Study Saathi data.</string>
 
     <string name="cloud_backup_checking_status">
         Checking Cloud Backup…
@@ -253,9 +247,7 @@
         Legacy Cloud Backup Available
     </string>
 
-    <string name="cloud_backup_available_description">
-        यह पुराना compressed cloud backup है। इसे restore किया जा सकता है या नए encrypted backup से replace किया जा सकता है।
-    </string>
+    <string name="cloud_backup_available_description">Older compressed backup • Restore or replace with encrypted backup.</string>
 
     <string name="cloud_backup_available_encrypted_status">
         AES-256 Encrypted Backup
@@ -521,9 +513,7 @@
         Client-side encryption
     </string>
 
-    <string name="cloud_privacy_description_updated">
-        New cloud backups device पर AES-256-GCM से encrypt होते हैं। Passphrase Firebase, Room या SharedPreferences में save नहीं होती। Restore के समय passphrase केवल temporary memory में उपयोग होती है। Passphrase भूल जाने पर encrypted backup recover नहीं किया जा सकेगा।
-    </string>
+    <string name="cloud_privacy_description_updated">AES-256-GCM • Passphrase is used on-device only and is not saved. If forgotten, the encrypted backup cannot be recovered.</string>
 
     <string name="cloud_error_format">
         %1$s\n%2$s

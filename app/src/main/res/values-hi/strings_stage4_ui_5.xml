@@ -5,11 +5,11 @@
     <string name="cloud_diagnostic_error_format">%1$s\n%2$s</string>
     <string name="settings_cloud_account_button">क्लाउड खाता और सिंक</string>
     <string name="cloud_account_title">क्लाउड खाता और सिंक</string>
-    <string name="cloud_account_subtitle">एन्क्रिप्टेड मैनुअल बैकअप और सुरक्षित वापसी</string>
+    <string name="cloud_account_subtitle">एन्क्रिप्टेड बैकअप और सुरक्षित वापसी</string>
     <string name="cloud_status_signed_out">क्लाउड खाता जुड़ा नहीं है</string>
     <string name="cloud_status_signed_out_description">साइन इन करें या नया खाता बनाएँ। आपका स्थानीय Study Saathi डेटा बिना अनुमति अपलोड या बदला नहीं जाएगा।</string>
     <string name="cloud_status_verified">क्लाउड खाता सत्यापित</string>
-    <string name="cloud_status_verified_description">खाता डिवाइस पर एन्क्रिप्ट होने वाले क्लाउड बैकअप और वापसी के लिए तैयार है।</string>
+    <string name="cloud_status_verified_description">सुरक्षित बैकअप और वापसी के लिए तैयार।</string>
     <string name="cloud_status_verification_required">ईमेल सत्यापन आवश्यक</string>
     <string name="cloud_status_verification_description">ईमेल इनबॉक्स में सत्यापन लिंक खोलें और फिर खाता स्थिति ताज़ा करें।</string>
     <string name="cloud_sign_in_mode">साइन इन</string>
@@ -60,13 +60,13 @@
     <string name="cloud_sign_out">साइन आउट</string>
     <string name="cloud_sign_out_success">क्लाउड खाते से साइन आउट हो गया।</string>
     <string name="cloud_backup_section_title">एन्क्रिप्टेड क्लाउड बैकअप</string>
-    <string name="cloud_backup_section_description">विद्यार्थी विवरण, प्रगति, प्रश्नोत्तरी, सवाल, नोट्स, बुकमार्क और Study Saathi सेटिंग को निजी पासफ्रेज़ से एन्क्रिप्ट करके Firebase खाते में सुरक्षित या वापस करें।</string>
+    <string name="cloud_backup_section_description">अपने Study Saathi डेटा को सुरक्षित रखें और वापस पाएँ।</string>
     <string name="cloud_backup_checking_status">क्लाउड बैकअप जाँचा जा रहा है…</string>
     <string name="cloud_backup_checking_description">Firebase सर्वर से नवीनतम बैकअप स्थिति पढ़ी जा रही है।</string>
     <string name="cloud_backup_none_status">कोई क्लाउड बैकअप नहीं मिला</string>
     <string name="cloud_backup_none_description">इस खाते पर अभी कोई Study Saathi क्लाउड बैकअप मौजूद नहीं है।</string>
     <string name="cloud_backup_available_status">पुराना क्लाउड बैकअप उपलब्ध</string>
-    <string name="cloud_backup_available_description">यह पुराना संपीड़ित क्लाउड बैकअप है। इसे वापस किया जा सकता है या नए एन्क्रिप्टेड बैकअप से बदला जा सकता है।</string>
+    <string name="cloud_backup_available_description">पुराना संपीड़ित बैकअप • वापस पाएँ या एन्क्रिप्टेड बैकअप से बदलें।</string>
     <string name="cloud_backup_available_encrypted_status">AES-256 एन्क्रिप्टेड बैकअप</string>
     <string name="cloud_backup_available_encrypted_description">यह बैकअप डिवाइस पर एन्क्रिप्ट होने के बाद Firebase में अपलोड हुआ है। वापस करने के लिए वही निजी पासफ्रेज़ आवश्यक होगा।</string>
     <string name="cloud_backup_incomplete_status">क्लाउड बैकअप स्थिति अमान्य</string>
@@ -133,6 +133,6 @@
     <string name="cloud_backup_encrypted_restore_prepare_failed">एन्क्रिप्टेड क्लाउड बैकअप खुल या सत्यापित नहीं हो सका।</string>
     <string name="cloud_backup_encrypted_restore_invalid_result">डाउनलोड किया बैकअप एन्क्रिप्टेड रिस्टोर परिणाम से मेल नहीं खाता।</string>
     <string name="cloud_privacy_title">डिवाइस पर एन्क्रिप्शन</string>
-    <string name="cloud_privacy_description_updated">नए क्लाउड बैकअप डिवाइस पर AES-256-GCM से एन्क्रिप्ट होते हैं। पासफ्रेज़ Firebase, Room या SharedPreferences में सुरक्षित नहीं होता। वापस करते समय पासफ्रेज़ केवल अस्थायी मेमोरी में उपयोग होता है। पासफ्रेज़ भूल जाने पर एन्क्रिप्टेड बैकअप वापस नहीं पाया जा सकेगा।</string>
+    <string name="cloud_privacy_description_updated">AES-256-GCM • पासफ्रेज़ केवल डिवाइस पर उपयोग होता है, सेव नहीं होता। भूल जाने पर एन्क्रिप्टेड बैकअप वापस नहीं पाया जा सकेगा।</string>
     <string name="cloud_error_format">%1$s\n%2$s</string>
 </resources>

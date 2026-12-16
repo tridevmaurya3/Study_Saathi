@@ -1,0 +1,8 @@
+<resources>
+    <string name="cloud_account_details_show">खाते का विवरण</string>
+    <string name="cloud_account_details_hide">विवरण छिपाएँ</string>
+    <string name="cloud_backup_details_show">बैकअप का विवरण</string>
+    <string name="cloud_backup_details_hide">विवरण छिपाएँ</string>
+    <string name="cloud_refresh_compact">स्थिति जाँचें</string>
+    <string name="cloud_diagnostics_compact">निदान</string>
+</resources>

@@ -22,10 +22,10 @@
     <string name="cloud_email_not_verified_yet">The email is not verified yet. Open the verification link in your inbox.</string>
     <string name="cloud_account_required">Sign in to a cloud account first.</string>
     <string name="cloud_sign_out_success">Signed out of the cloud account.</string>
-    <string name="cloud_backup_section_description">Encrypt profiles, progress, quizzes, doubts, notes, bookmarks and Study Saathi settings with a private passphrase, then save or restore them through your Firebase account.</string>
+    <string name="cloud_backup_section_description">Protect and restore your Study Saathi data.</string>
     <string name="cloud_backup_checking_description">Reading the latest backup status from Firebase.</string>
     <string name="cloud_backup_none_description">There is no Study Saathi cloud backup on this account yet.</string>
-    <string name="cloud_backup_available_description">This is an older compressed cloud backup. It can be restored or replaced with a new encrypted backup.</string>
+    <string name="cloud_backup_available_description">Older compressed backup • Restore or replace with encrypted backup.</string>
     <string name="cloud_backup_available_encrypted_description">This backup was encrypted on the device before it was uploaded to Firebase. The same private passphrase is required to restore it.</string>
     <string name="cloud_backup_incomplete_description">The existing backup is not in a complete state. Upload a new encrypted backup to replace it.</string>
     <string name="cloud_backup_blocked_description">Verify the account email before creating or restoring an encrypted cloud backup.</string>
@@ -55,5 +55,5 @@
     <string name="cloud_backup_encrypted_downloading_description">Encrypted chunks are downloading. The ciphertext checksum is being validated before AES-256-GCM decryption with the private passphrase.</string>
     <string name="cloud_backup_encrypted_restore_prepare_failed">The encrypted cloud backup could not be unlocked or validated.</string>
     <string name="cloud_backup_encrypted_restore_invalid_result">The downloaded backup does not match the encrypted restore result.</string>
-    <string name="cloud_privacy_description_updated">New cloud backups are encrypted on the device with AES-256-GCM. The passphrase is not saved in Firebase, Room or SharedPreferences. During restore it is used only in temporary memory. If you forget the passphrase, the encrypted backup cannot be recovered.</string>
+    <string name="cloud_privacy_description_updated">AES-256-GCM • Passphrase is used on-device only and is not saved. If forgotten, the encrypted backup cannot be recovered.</string>
 </resources>
