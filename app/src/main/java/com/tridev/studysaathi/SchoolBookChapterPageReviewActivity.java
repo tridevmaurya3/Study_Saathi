@@ -4,7 +4,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.ClipData;
 import android.net.Uri;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.core.content.FileProvider;
@@ -518,62 +517,185 @@ public final class SchoolBookChapterPageReviewActivity
     private void editPageText() {
         SchoolBookChapterPageEntity page = getCurrentPage();
         if (page == null || savingApproval) return;
-        EditText input = new EditText(this);
-        input.setMinLines(5);
-        input.setMaxLines(10);
-        input.setGravity(android.view.Gravity.TOP);
+        android.app.Dialog dialog = new android.app.Dialog(this, R.style.Theme_StudySaathi);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.ss_surface));
+        int pad = ScanPageUi.dp(this, 10);
+        root.setPadding(pad, pad, pad, pad);
+
+        com.google.android.material.appbar.MaterialToolbar toolbar =
+                new com.google.android.material.appbar.MaterialToolbar(this);
+        toolbar.setNavigationIcon(R.drawable.ic_arrow_back);
+        toolbar.setTitle("Edit OCR Text");
+        toolbar.setTitleTextAppearance(this, R.style.TextAppearance_StudySaathi_Heading);
+        toolbar.setNavigationIconTint(androidx.core.content.ContextCompat.getColor(this, R.color.ss_primary));
+        toolbar.setNavigationContentDescription(R.string.study_header_back);
+        toolbar.setSubtitle("Review and correct scanned text");
+        toolbar.setTitleTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.ss_text_primary));
+        toolbar.setSubtitleTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.ss_text_secondary));
+        android.graphics.drawable.GradientDrawable header = new android.graphics.drawable.GradientDrawable();
+        header.setColor(androidx.core.content.ContextCompat.getColor(this, R.color.ss_surface));
+        header.setCornerRadius(ScanPageUi.dp(this, 16));
+        header.setStroke(ScanPageUi.dp(this, 1), androidx.core.content.ContextCompat.getColor(this, R.color.ss_outline));
+        toolbar.setBackground(header);
+        android.widget.ImageView existingAvatar = findViewById(R.id.study_header_avatar);
+        if (existingAvatar != null && existingAvatar.getDrawable() != null) {
+            android.widget.ImageView avatar = new android.widget.ImageView(this);
+            android.graphics.drawable.Drawable original = existingAvatar.getDrawable();
+            android.graphics.drawable.Drawable.ConstantState state = original.getConstantState();
+            if (state != null) avatar.setImageDrawable(state.newDrawable(getResources()).mutate());
+            else avatar.setImageResource(R.drawable.ic_study_person);
+            avatar.setImageTintList(existingAvatar.getImageTintList());
+            avatar.setScaleType(existingAvatar.getScaleType());
+            android.graphics.drawable.GradientDrawable avatarShape = new android.graphics.drawable.GradientDrawable();
+            avatarShape.setColor(androidx.core.content.ContextCompat.getColor(this, R.color.ss_blue_soft));
+            avatarShape.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            avatar.setBackground(avatarShape);
+            avatar.setClipToOutline(true);
+            avatar.setContentDescription(getString(R.string.study_header_profile));
+            int avatarSize = ScanPageUi.dp(this, 40);
+            androidx.appcompat.widget.Toolbar.LayoutParams avatarParams =
+                    new androidx.appcompat.widget.Toolbar.LayoutParams(avatarSize, avatarSize,
+                            android.view.Gravity.END | android.view.Gravity.CENTER_VERTICAL);
+            avatarParams.setMarginEnd(pad);
+            toolbar.addView(avatar, avatarParams);
+        }
+        root.addView(toolbar, new LinearLayout.LayoutParams(-1, ScanPageUi.dp(this, 64)));
+
+        TextView pageLabel = ScanDialogs.label(this, "Page " + page.getPageOrder(), 14, true);
+        pageLabel.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.ss_primary));
+        android.graphics.drawable.GradientDrawable badge = new android.graphics.drawable.GradientDrawable();
+        badge.setColor(androidx.core.content.ContextCompat.getColor(this, R.color.ss_blue_soft));
+        badge.setCornerRadius(ScanPageUi.dp(this, 12));
+        pageLabel.setBackground(badge);
+        pageLabel.setPadding(pad, pad / 2, pad, pad / 2);
+        LinearLayout.LayoutParams badgeParams = new LinearLayout.LayoutParams(-2, -2);
+        badgeParams.topMargin = pad; badgeParams.bottomMargin = pad;
+        root.addView(pageLabel, badgeParams);
+
+        com.google.android.material.textfield.TextInputLayout titleBox = ocrField("Page title");
+        com.google.android.material.textfield.TextInputEditText titleInput =
+                new com.google.android.material.textfield.TextInputEditText(titleBox.getContext());
+        titleInput.setSingleLine(true);
+        titleInput.setText(page.getPageTitle());
+        titleInput.setTextSize(17);
+        titleBox.addView(titleInput, new LinearLayout.LayoutParams(-1, -2));
+        root.addView(titleBox, new LinearLayout.LayoutParams(-1, -2));
+
+        com.google.android.material.textfield.TextInputLayout textBox = ocrField("OCR Text");
+        com.google.android.material.textfield.TextInputEditText input =
+                new com.google.android.material.textfield.TextInputEditText(textBox.getContext());
+        input.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
         input.setInputType(android.text.InputType.TYPE_CLASS_TEXT
                 | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        input.setTextSize(18);
+        input.setLineSpacing(ScanPageUi.dp(this, 3), 1f);
+        input.setHorizontallyScrolling(false);
+        input.setVerticalScrollBarEnabled(true);
         input.setText(DigitalChapterFiles.readableText(page));
-        EditText titleInput = new EditText(this);
-        titleInput.setSingleLine(true);
-        titleInput.setHint(R.string.study_scan_section_title);
-        titleInput.setText(page.getPageTitle());
-        LinearLayout fields = new LinearLayout(this);
-        fields.setOrientation(LinearLayout.VERTICAL);
-        int inset = Math.round(18 * getResources().getDisplayMetrics().density);
-        fields.setPadding(inset, 0, inset, 0);
-        fields.addView(titleInput);
-        fields.addView(input);
-        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.study_scan_edit_text)
-                .setView(fields)
-                .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(android.R.string.ok, null).create();
-        dialog.setOnShowListener(ignored -> dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)
-                .setOnClickListener(view -> {
-                    String text = input.getText().toString().trim();
-                    String title = titleInput.getText().toString().trim();
-                    if (title.isEmpty()) {
-                        titleInput.setError(getString(R.string.study_scan_section_title));
-                        return;
-                    }
-                    if (text.isEmpty()) {
-                        input.setError(getString(R.string.study_scan_text_required));
-                        return;
-                    }
-                    dialog.dismiss();
-                    savingApproval = true;
-                    updateButtons();
-                    pageRepository.updateDigitalText(chapterRowId, page.getChapterPageRowId(), title, text,
-                            new SchoolBookChapterPageRepository.OperationCallback() {
-                                @Override public void onSuccess() {
-                                    if (!canUpdateScreen()) return;
-                                    savingApproval = false;
-                                    page.setRawOcrText(text);
-                                    page.setPageTitle(title);
-                                    showCurrentPage();
-                                    showMessage(getString(R.string.study_scan_text_saved));
-                                }
-                                @Override public void onError(@NonNull Exception error) {
-                                    if (!canUpdateScreen()) return;
-                                    savingApproval = false;
-                                    updateButtons();
-                                    showMessage(readableMessage(error, getString(R.string.study_scan_edit_failed)));
-                                }
-                            });
-                }));
+        textBox.addView(input, new LinearLayout.LayoutParams(-1, -1));
+        LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(-1, 0, 1f);
+        textParams.topMargin = ScanPageUi.dp(this, 12);
+        root.addView(textBox, textParams);
+
+        LinearLayout actions = new LinearLayout(this);
+        com.google.android.material.button.MaterialButton cancel = ScanDialogs.button(this, "Cancel", false);
+        com.google.android.material.button.MaterialButton save = ScanDialogs.button(this, "Save changes", true);
+        cancel.setCornerRadius(ScanPageUi.dp(this, 14));
+        save.setCornerRadius(ScanPageUi.dp(this, 14));
+        LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(0, ScanPageUi.dp(this, 52), 1f);
+        left.rightMargin = pad;
+        actions.addView(cancel, left);
+        actions.addView(save, new LinearLayout.LayoutParams(0, ScanPageUi.dp(this, 52), 1f));
+        LinearLayout.LayoutParams buttons = new LinearLayout.LayoutParams(-1, -2);
+        buttons.topMargin = pad;
+        root.addView(actions, buttons);
+
+        root.setFocusableInTouchMode(true);
+        root.requestFocus();
+        dialog.setContentView(root);
+        cancel.setOnClickListener(v -> dialog.dismiss());
+        toolbar.setNavigationOnClickListener(v -> { if (!savingApproval) dialog.dismiss(); });
+        save.setOnClickListener(view -> {
+            String text = input.getText().toString();
+            String title = titleInput.getText().toString().trim();
+            if (title.isEmpty()) {
+                titleBox.setError(getString(R.string.study_scan_section_title));
+                return;
+            }
+            if (text.trim().isEmpty()) {
+                textBox.setError(getString(R.string.study_scan_text_required));
+                return;
+            }
+            titleBox.setError(null);
+            textBox.setError(null);
+            savingApproval = true;
+            updateButtons();
+            dialog.setCancelable(false);
+            cancel.setEnabled(false);
+            save.setEnabled(false);
+            titleInput.setEnabled(false);
+            input.setEnabled(false);
+            pageRepository.updateDigitalText(chapterRowId, page.getChapterPageRowId(), title, text,
+                    new SchoolBookChapterPageRepository.OperationCallback() {
+                        @Override public void onSuccess() {
+                            if (!canUpdateScreen()) return;
+                            savingApproval = false;
+                            page.setRawOcrText(text);
+                            page.setPageTitle(title);
+                            dialog.dismiss();
+                            showCurrentPage();
+                            showMessage(getString(R.string.study_scan_text_saved));
+                        }
+                        @Override public void onError(@NonNull Exception error) {
+                            if (!canUpdateScreen()) return;
+                            savingApproval = false;
+                            updateButtons();
+                            dialog.setCancelable(true);
+                            cancel.setEnabled(true);
+                            save.setEnabled(true);
+                            titleInput.setEnabled(true);
+                            input.setEnabled(true);
+                            textBox.setError(readableMessage(error, getString(R.string.study_scan_edit_failed)));
+                        }
+                    });
+        });
+        dialog.setOnShowListener(d -> {
+            android.view.Window window = dialog.getWindow();
+            if (window != null) {
+                window.setLayout(-1, -1);
+                window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                        | android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+                androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false);
+                androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+                    androidx.core.graphics.Insets safe = insets.getInsets(
+                            androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                                    | androidx.core.view.WindowInsetsCompat.Type.displayCutout());
+                    androidx.core.graphics.Insets ime = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime());
+                    v.setPadding(pad + safe.left, pad + safe.top, pad + safe.right,
+                            pad + Math.max(safe.bottom, ime.bottom));
+                    boolean compactIme = ime.bottom > 0 && getResources().getConfiguration().orientation
+                            == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+                    toolbar.setVisibility(compactIme ? View.GONE : View.VISIBLE);
+                    pageLabel.setVisibility(compactIme ? View.GONE : View.VISIBLE);
+                    return insets;
+                });
+                androidx.core.view.ViewCompat.requestApplyInsets(root);
+            }
+        });
         dialog.show();
+    }
+
+    private com.google.android.material.textfield.TextInputLayout ocrField(String hint) {
+        com.google.android.material.textfield.TextInputLayout box =
+                new com.google.android.material.textfield.TextInputLayout(this, null,
+                        com.google.android.material.R.attr.textInputOutlinedStyle);
+        box.setBoxBackgroundMode(com.google.android.material.textfield.TextInputLayout.BOX_BACKGROUND_OUTLINE);
+        float radius = ScanPageUi.dp(this, 10);
+        box.setBoxCornerRadii(radius, radius, radius, radius);
+        box.setHint(hint);
+        return box;
     }
 
     private void cropDiagram() {
@@ -1206,3 +1328,4 @@ public final class SchoolBookChapterPageReviewActivity
                 : value.trim();
     }
 }
+

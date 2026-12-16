@@ -275,7 +275,8 @@ public class LessonActivity extends AppCompatActivity {
             showLessonContent();
         } else if (source.hasReadableText()) {
             binding.textExplanationHeading.setText("Saved digital chapter text");
-            binding.textExplanation.setText(source.savedText);
+            binding.textExplanation.setVisibility(View.GONE);
+            binding.ocrReadingContent.setVisibility(View.VISIBLE);
             applyReadingTextSize();
         }
     }
@@ -866,6 +867,8 @@ public class LessonActivity extends AppCompatActivity {
     }
 
     private void showLessonContent() {
+        binding.ocrReadingContent.setVisibility(View.GONE);
+        binding.textExplanation.setVisibility(View.VISIBLE);
         switch (selectedLanguageMode) {
             case HINDI:
                 showHindiContent();
@@ -1579,6 +1582,11 @@ public class LessonActivity extends AppCompatActivity {
     }
 
     private void applyReadingTextSize() {
+        if (source != null && source.approvedSummary == null && source.hasReadableText()
+                && binding.ocrReadingContent.getVisibility() == View.VISIBLE) {
+            com.tridev.studysaathi.ui.OcrReadingView.render(binding.ocrReadingContent,
+                    source.savedText, readingSizeSp);
+        }
         binding.textSmartReview.setTextSize(TypedValue.COMPLEX_UNIT_SP, readingSizeSp);
         binding.textExplanation.setTextSize(
                 TypedValue.COMPLEX_UNIT_SP,
@@ -1683,3 +1691,4 @@ public class LessonActivity extends AppCompatActivity {
         ENGLISH
     }
 }
+

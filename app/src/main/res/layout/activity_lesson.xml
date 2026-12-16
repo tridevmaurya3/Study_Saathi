@@ -347,13 +347,25 @@
             app:strokeColor="@color/ss_outline"
             app:strokeWidth="1dp">
 
-            <TextView
-                android:id="@+id/textExplanation"
-                style="@style/TextAppearance.StudySaathi.Reading"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:padding="8dp"
-                android:textIsSelectable="true" />
+                android:orientation="vertical">
+                <TextView
+                    android:id="@+id/textExplanation"
+                    style="@style/TextAppearance.StudySaathi.Reading"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:padding="8dp"
+                    android:textIsSelectable="true" />
+                <LinearLayout
+                    android:id="@+id/ocrReadingContent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="6dp"
+                    android:visibility="gone" />
+            </LinearLayout>
 
         </com.google.android.material.card.MaterialCardView>
 
@@ -541,3 +553,4 @@
     </LinearLayout>
 
 </androidx.core.widget.NestedScrollView>
+
