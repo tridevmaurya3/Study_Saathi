@@ -93,8 +93,8 @@
                     android:padding="8dp">
 
                     <com.google.android.material.card.MaterialCardView
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
                         app:cardBackgroundColor="@color/ss_surface"
                         app:cardCornerRadius="16dp"
                         app:cardElevation="0dp"
@@ -116,7 +116,7 @@
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="14dp"
+                        android:layout_marginStart="10dp"
                         android:layout_weight="1"
                         android:orientation="vertical">
 
@@ -126,19 +126,19 @@
                             android:fontFamily="sans-serif-rounded"
                             android:text="@string/smart_coach_insight"
                             android:textColor="@color/ss_text_primary"
-                            android:textSize="17sp"
+                            android:textSize="16sp"
                             android:textStyle="bold" />
 
                         <TextView
                             android:id="@+id/textCoachInsight"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
+                            android:layout_marginTop="3dp"
                             android:fontFamily="sans-serif"
-                            android:lineSpacingExtra="2dp"
+                            android:lineSpacingExtra="1dp"
                             android:text="@string/learning_progress_default_insight"
                             android:textColor="@color/ss_text_secondary"
-                            android:textSize="13sp" />
+                            android:textSize="12sp" />
 
                     </LinearLayout>
 
@@ -155,8 +155,9 @@
 
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="0dp"
-                    android:layout_height="112dp"
-                    android:layout_marginEnd="6dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="68dp"
+                    android:layout_marginEnd="4dp"
                     android:layout_weight="1"
                     app:cardBackgroundColor="@color/ss_green_soft"
                     app:cardCornerRadius="16dp"
@@ -166,29 +167,32 @@
 
                     <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:gravity="center_vertical"
+                        android:layout_height="wrap_content"
+                        android:minHeight="68dp"
+                        android:gravity="center"
                         android:orientation="vertical"
-                        android:padding="8dp">
+                        android:padding="5dp">
 
                         <TextView
                             android:id="@+id/textCompletedLessonsValue"
-                            android:layout_width="wrap_content"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:gravity="center"
                             android:fontFamily="sans-serif-rounded"
                             android:text="0"
                             android:textColor="@color/ss_success"
-                            android:textSize="28sp"
+                            android:textSize="25sp"
                             android:textStyle="bold" />
 
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
+                            android:gravity="center"
+                            android:layout_marginTop="2dp"
                             android:fontFamily="sans-serif-rounded"
                             android:text="@string/progress_completed_lessons"
                             android:textColor="@color/ss_text_primary"
-                            android:textSize="14sp"
+                            android:textSize="13sp"
                             android:textStyle="bold" />
 
                     </LinearLayout>
@@ -197,8 +201,9 @@
 
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="0dp"
-                    android:layout_height="112dp"
-                    android:layout_marginStart="6dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="68dp"
+                    android:layout_marginStart="4dp"
                     android:layout_weight="1"
                     app:cardBackgroundColor="@color/ss_blue_soft"
                     app:cardCornerRadius="16dp"
@@ -208,29 +213,32 @@
 
                     <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:gravity="center_vertical"
+                        android:layout_height="wrap_content"
+                        android:minHeight="68dp"
+                        android:gravity="center"
                         android:orientation="vertical"
-                        android:padding="8dp">
+                        android:padding="5dp">
 
                         <TextView
                             android:id="@+id/textRevisionCountValue"
-                            android:layout_width="wrap_content"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:gravity="center"
                             android:fontFamily="sans-serif-rounded"
                             android:text="0"
                             android:textColor="@color/ss_primary"
-                            android:textSize="28sp"
+                            android:textSize="25sp"
                             android:textStyle="bold" />
 
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
+                            android:gravity="center"
+                            android:layout_marginTop="2dp"
                             android:fontFamily="sans-serif-rounded"
                             android:text="@string/progress_total_revisions"
                             android:textColor="@color/ss_text_primary"
-                            android:textSize="14sp"
+                            android:textSize="13sp"
                             android:textStyle="bold" />
 
                     </LinearLayout>
@@ -248,8 +256,9 @@
 
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="0dp"
-                    android:layout_height="112dp"
-                    android:layout_marginEnd="5dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="68dp"
+                    android:layout_marginEnd="4dp"
                     android:layout_weight="1"
                     app:cardBackgroundColor="@color/ss_teal_soft"
                     app:cardCornerRadius="16dp"
@@ -259,25 +268,28 @@
 
                     <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:gravity="center_vertical"
+                        android:layout_height="wrap_content"
+                        android:minHeight="68dp"
+                        android:gravity="center"
                         android:orientation="vertical"
-                        android:padding="8dp">
+                        android:padding="5dp">
 
                         <TextView
                             android:id="@+id/textQuizAttemptsValue"
-                            android:layout_width="wrap_content"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:gravity="center"
                             android:fontFamily="sans-serif-rounded"
                             android:text="0"
                             android:textColor="@color/ss_secondary"
-                            android:textSize="26sp"
+                            android:textSize="25sp"
                             android:textStyle="bold" />
 
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
+                            android:gravity="center"
+                            android:layout_marginTop="2dp"
                             android:fontFamily="sans-serif-rounded"
                             android:text="@string/progress_quiz_attempts"
                             android:textColor="@color/ss_text_primary"
@@ -290,9 +302,10 @@
 
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="0dp"
-                    android:layout_height="112dp"
-                    android:layout_marginStart="5dp"
-                    android:layout_marginEnd="5dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="68dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:layout_weight="1"
                     app:cardBackgroundColor="@color/ss_yellow_soft"
                     app:cardCornerRadius="16dp"
@@ -302,25 +315,28 @@
 
                     <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:gravity="center_vertical"
+                        android:layout_height="wrap_content"
+                        android:minHeight="68dp"
+                        android:gravity="center"
                         android:orientation="vertical"
-                        android:padding="8dp">
+                        android:padding="5dp">
 
                         <TextView
                             android:id="@+id/textAverageScoreValue"
-                            android:layout_width="wrap_content"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:gravity="center"
                             android:fontFamily="sans-serif-rounded"
                             android:text="0%"
                             android:textColor="@color/ss_warning"
-                            android:textSize="24sp"
+                            android:textSize="25sp"
                             android:textStyle="bold" />
 
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
+                            android:gravity="center"
+                            android:layout_marginTop="2dp"
                             android:fontFamily="sans-serif-rounded"
                             android:text="@string/progress_average_score"
                             android:textColor="@color/ss_text_primary"
@@ -333,8 +349,9 @@
 
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="0dp"
-                    android:layout_height="112dp"
-                    android:layout_marginStart="5dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="68dp"
+                    android:layout_marginStart="4dp"
                     android:layout_weight="1"
                     app:cardBackgroundColor="@color/ss_red_soft"
                     app:cardCornerRadius="16dp"
@@ -344,25 +361,28 @@
 
                     <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:gravity="center_vertical"
+                        android:layout_height="wrap_content"
+                        android:minHeight="68dp"
+                        android:gravity="center"
                         android:orientation="vertical"
-                        android:padding="8dp">
+                        android:padding="5dp">
 
                         <TextView
                             android:id="@+id/textBestScoreValue"
-                            android:layout_width="wrap_content"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:gravity="center"
                             android:fontFamily="sans-serif-rounded"
                             android:text="0%"
                             android:textColor="@color/ss_error"
-                            android:textSize="24sp"
+                            android:textSize="25sp"
                             android:textStyle="bold" />
 
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
+                            android:gravity="center"
+                            android:layout_marginTop="2dp"
                             android:fontFamily="sans-serif-rounded"
                             android:text="@string/progress_best_score"
                             android:textColor="@color/ss_text_primary"
@@ -400,8 +420,8 @@
                         android:orientation="horizontal">
 
                         <com.google.android.material.card.MaterialCardView
-                            android:layout_width="54dp"
-                            android:layout_height="54dp"
+                            android:layout_width="42dp"
+                            android:layout_height="42dp"
                             app:cardBackgroundColor="@color/ss_surface"
                             app:cardCornerRadius="16dp"
                             app:cardElevation="0dp"
@@ -423,7 +443,7 @@
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="14dp"
+                            android:layout_marginStart="10dp"
                             android:layout_weight="1"
                             android:orientation="vertical">
 
@@ -433,18 +453,18 @@
                                 android:fontFamily="sans-serif-rounded"
                                 android:text="@string/daily_study_goal_title"
                                 android:textColor="@color/ss_text_primary"
-                                android:textSize="19sp"
+                                android:textSize="16sp"
                                 android:textStyle="bold" />
 
                             <TextView
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="5dp"
+                                android:layout_marginTop="3dp"
                                 android:fontFamily="sans-serif"
-                                android:lineSpacingExtra="2dp"
+                                android:lineSpacingExtra="1dp"
                                 android:text="@string/daily_study_goal_description"
                                 android:textColor="@color/ss_text_secondary"
-                                android:textSize="13sp" />
+                                android:textSize="12sp" />
 
                         </LinearLayout>
 
@@ -457,7 +477,7 @@
                         android:fontFamily="sans-serif-medium"
                         android:text="@string/daily_goal_choose"
                         android:textColor="@color/ss_text_primary"
-                        android:textSize="13sp"
+                        android:textSize="12sp"
                         android:textStyle="bold"
                         android:visibility="gone" />
 
@@ -528,10 +548,10 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:fontFamily="sans-serif"
-                            android:lineSpacingExtra="2dp"
+                            android:lineSpacingExtra="1dp"
                             android:text="@string/daily_goal_start_message"
                             android:textColor="@color/ss_text_secondary"
-                            android:textSize="13sp" />
+                            android:textSize="12sp" />
 
                         <TextView
                             android:id="@+id/textTodayGoalValue"
@@ -541,7 +561,7 @@
                             android:fontFamily="sans-serif-rounded"
                             android:text="0 / 3"
                             android:textColor="@color/ss_secondary"
-                            android:textSize="21sp"
+                            android:textSize="19sp"
                             android:textStyle="bold" />
 
                     </LinearLayout>
@@ -550,19 +570,19 @@
                         android:id="@+id/progressTodayGoal"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="7dp"
+                        android:layout_marginTop="5dp"
                         android:max="3"
                         android:progress="0"
                         app:indicatorColor="@color/ss_secondary"
                         app:trackColor="@color/ss_surface"
-                        app:trackCornerRadius="5dp"
-                        app:trackThickness="9dp" />
+                        app:trackCornerRadius="3dp"
+                        app:trackThickness="6dp" />
 
                     <TextView
                         android:id="@+id/textTodayGoalBreakdown"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="7dp"
+                        android:layout_marginTop="5dp"
                         android:fontFamily="sans-serif-medium"
                         android:text="Lessons 0 • Revisions 0 • Quizzes 0"
                         android:textColor="@color/ss_text_muted"
@@ -576,11 +596,11 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="7dp"
+                android:layout_marginTop="5dp"
                 android:fontFamily="sans-serif-rounded"
                 android:text="@string/achievement_section_title"
                 android:textColor="@color/ss_text_primary"
-                android:textSize="21sp"
+                android:textSize="19sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -590,7 +610,7 @@
                 android:fontFamily="sans-serif"
                 android:text="@string/achievement_section_description"
                 android:textColor="@color/ss_text_secondary"
-                android:textSize="13sp" />
+                android:textSize="12sp" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/recyclerAchievements"
@@ -807,3 +827,4 @@
         app:trackThickness="5dp" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
+

@@ -49,18 +49,18 @@ public final class FocusTimerActivity extends CompactStudyToolActivity {
         openPage("Focus Timer");
         LinearLayout tabs = row();
         studyTab = button("Study", true);
-        breakTab = button("Break", false);
+        breakTab = softButton("Break", R.color.ss_teal_soft, R.color.ss_teal_border, R.color.ss_secondary);
         studyTab.setOnClickListener(v -> selectMode(true));
         breakTab.setOnClickListener(v -> selectMode(false));
         split(tabs, studyTab, breakTab);
         add(content, tabs);
 
         FrameLayout dial = new FrameLayout(this);
-        LinearLayout.LayoutParams dialParams = new LinearLayout.LayoutParams(-1, dp(188));
+        LinearLayout.LayoutParams dialParams = new LinearLayout.LayoutParams(-1, dp(206));
         dialParams.setMargins(0, dp(5), 0, dp(8));
         content.addView(dial, dialParams);
         ring = new CircularProgressIndicator(this);
-        ring.setIndicatorSize(dp(174));
+        ring.setIndicatorSize(dp(170));
         ring.setTrackThickness(dp(8));
         ring.setIndicatorColor(getColor(R.color.ss_primary));
         ring.setTrackColor(getColor(R.color.ss_blue_border));
@@ -83,15 +83,15 @@ public final class FocusTimerActivity extends CompactStudyToolActivity {
         split(shortcuts, presets);
         add(content, shortcuts);
 
-        start = button("Start", true);
+        start = softButton("Start", R.color.ss_green_soft, R.color.ss_green_border, R.color.ss_success);
         start.setOnClickListener(v -> toggleTimer());
-        add(content, start);
-        reset = button("Reset", false);
+        reset = softButton("Reset", R.color.ss_red_soft, R.color.ss_red_border, R.color.ss_error);
         reset.setOnClickListener(v -> setDuration((int) (total / 60_000)));
-        add(content, reset);
-        MaterialButton settings = button("Settings", false);
+        MaterialButton settings = softButton("Settings", R.color.ss_purple_soft, R.color.ss_purple_border, R.color.ss_purple_ink);
         settings.setOnClickListener(v -> showSettings());
-        add(content, settings);
+        LinearLayout timerActions = row();
+        split(timerActions, start, reset, settings);
+        add(content, timerActions);
     }
 
     @Override protected void onStart() {
@@ -178,9 +178,14 @@ public final class FocusTimerActivity extends CompactStudyToolActivity {
                 : running ? (study ? "Stay focused" : "Take a break")
                 : remaining < total ? "Paused" : study ? "Ready to focus" : "Ready for a break");
         start.setText(running ? "Pause" : remaining > 0 && remaining < total ? "Resume" : "Start");
-        reset.setVisibility(running || remaining != total ? android.view.View.VISIBLE : android.view.View.GONE);
         paintButton(studyTab, study);
-        paintButton(breakTab, !study);
+        if (study) {
+            paintSoftButton(breakTab, R.color.ss_teal_soft, R.color.ss_teal_border, R.color.ss_secondary, false);
+        } else {
+            paintSoftButton(breakTab, R.color.ss_secondary, R.color.ss_secondary, R.color.ss_on_secondary, false);
+        }
+        breakTab.setSelected(!study);
+        studyTab.setSelected(study);
         studyTab.setEnabled(!running);
         breakTab.setEnabled(!running);
         for (int i = 0; i < presets.length; i++) {
@@ -242,3 +247,4 @@ public final class FocusTimerActivity extends CompactStudyToolActivity {
         return picker;
     }
 }
+

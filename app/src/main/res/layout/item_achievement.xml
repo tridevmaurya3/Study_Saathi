@@ -4,9 +4,9 @@
     android:id="@+id/cardAchievement"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="12dp"
+    android:layout_marginBottom="8dp"
     app:cardBackgroundColor="@color/ss_surface"
-    app:cardCornerRadius="20dp"
+    app:cardCornerRadius="16dp"
     app:cardElevation="0dp"
     app:strokeColor="@color/ss_outline"
     app:strokeWidth="1dp">
@@ -15,7 +15,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="12dp">
+        android:padding="10dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -25,10 +25,10 @@
 
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardAchievementIcon"
-                android:layout_width="58dp"
-                android:layout_height="58dp"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
                 app:cardBackgroundColor="@color/ss_surface_muted"
-                app:cardCornerRadius="18dp"
+                app:cardCornerRadius="13dp"
                 app:cardElevation="0dp"
                 app:strokeColor="@color/ss_outline"
                 app:strokeWidth="1dp">
@@ -41,7 +41,7 @@
                     android:gravity="center"
                     android:text="★"
                     android:textColor="@color/ss_text_muted"
-                    android:textSize="27sp"
+                    android:textSize="22sp"
                     android:textStyle="bold" />
 
             </com.google.android.material.card.MaterialCardView>
@@ -49,7 +49,7 @@
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="14dp"
+                android:layout_marginStart="10dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
@@ -60,19 +60,19 @@
                     android:fontFamily="sans-serif-rounded"
                     android:text="@string/achievement_first_step_title"
                     android:textColor="@color/ss_text_primary"
-                    android:textSize="17sp"
+                    android:textSize="15sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/textAchievementDescription"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="5dp"
+                    android:layout_marginTop="3dp"
                     android:fontFamily="sans-serif"
-                    android:lineSpacingExtra="2dp"
+                    android:lineSpacingExtra="1dp"
                     android:text="@string/achievement_first_step_description"
                     android:textColor="@color/ss_text_secondary"
-                    android:textSize="13sp" />
+                    android:textSize="12sp" />
 
             </LinearLayout>
 
@@ -92,10 +92,10 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="sans-serif-medium"
-                    android:paddingStart="9dp"
-                    android:paddingTop="5dp"
-                    android:paddingEnd="9dp"
-                    android:paddingBottom="5dp"
+                    android:paddingStart="7dp"
+                    android:paddingTop="4dp"
+                    android:paddingEnd="7dp"
+                    android:paddingBottom="4dp"
                     android:text="@string/achievement_locked"
                     android:textColor="@color/ss_text_muted"
                     android:textSize="9sp"
@@ -108,7 +108,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="8dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -136,13 +136,13 @@
             android:id="@+id/progressAchievement"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
             android:max="100"
             android:progress="0"
             app:indicatorColor="@color/ss_primary"
             app:trackColor="@color/ss_blue_soft"
-            app:trackCornerRadius="4dp"
-            app:trackThickness="7dp" />
+            app:trackCornerRadius="3dp"
+            app:trackThickness="5dp" />
 
     </LinearLayout>
 

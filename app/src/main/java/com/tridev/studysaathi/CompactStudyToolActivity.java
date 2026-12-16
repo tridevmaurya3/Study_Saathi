@@ -2,6 +2,9 @@ package com.tridev.studysaathi;
 
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
+import android.graphics.drawable.RippleDrawable;
+import android.text.TextUtils;
+import android.widget.FrameLayout;
 import android.graphics.drawable.GradientDrawable;
 import android.view.ContextThemeWrapper;
 import android.view.Gravity;
@@ -21,6 +24,10 @@ abstract class CompactStudyToolActivity extends AppCompatActivity {
     LinearLayout content;
 
     void openPage(String title) {
+        openPage(title, true);
+    }
+
+    void openPage(String title, boolean showTitle) {
         LinearLayout page = column();
         page.setBackgroundResource(R.drawable.bg_app_soft_mix);
         LinearLayout header = row();
@@ -49,7 +56,7 @@ abstract class CompactStudyToolActivity extends AppCompatActivity {
         scroll.addView(content);
         page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(page);
-        add(content, label(title, 22, true));
+        if (showTitle) add(content, label(title, 22, true));
     }
 
     LinearLayout column() {
@@ -92,11 +99,15 @@ abstract class CompactStudyToolActivity extends AppCompatActivity {
         button.setText(text);
         button.setAllCaps(false);
         button.setTextSize(14);
-        button.setMinHeight(dp(48));
-        button.setMinimumHeight(dp(48));
+        button.setMinHeight(dp(44));
+        button.setMinimumHeight(dp(44));
+        button.setMinWidth(0);
+        button.setMinimumWidth(0);
+        button.setSingleLine(true);
+        button.setEllipsize(TextUtils.TruncateAt.END);
         button.setInsetTop(0);
         button.setInsetBottom(0);
-        button.setCornerRadius(dp(15));
+        button.setCornerRadius(dp(13));
         button.setPadding(dp(6), dp(4), dp(6), dp(4));
         paintButton(button, primary);
         return button;
@@ -108,6 +119,87 @@ abstract class CompactStudyToolActivity extends AppCompatActivity {
         button.setTextColor(getColor(selected ? R.color.ss_on_primary : R.color.ss_primary));
         button.setStrokeColor(ColorStateList.valueOf(getColor(R.color.ss_blue_border)));
         button.setStrokeWidth(selected ? 0 : dp(1));
+    }
+
+    MaterialButton softButton(String text, int fill, int stroke, int ink) {
+        MaterialButton view = button(text, false);
+        paintSoftButton(view, fill, stroke, ink, false);
+        return view;
+    }
+
+    void paintSoftButton(MaterialButton view, int fill, int stroke, int ink, boolean selected) {
+        view.setBackgroundTintList(ColorStateList.valueOf(getColor(fill)));
+        view.setTextColor(new ColorStateList(
+                new int[][] {new int[] {-android.R.attr.state_enabled}, new int[] {}},
+                new int[] {getColor(R.color.ss_text_muted), getColor(ink)}));
+        view.setStrokeColor(ColorStateList.valueOf(getColor(selected ? ink : stroke)));
+        view.setStrokeWidth(dp(selected ? 2 : 1));
+        view.setSelected(selected);
+    }
+
+    /** Outlined, non-editable dropdown: label on border, value left, chevron right. */
+    final class DropdownField extends FrameLayout {
+        private final TextView valueView;
+        private final LinearLayout box;
+        private final String title;
+        private String value;
+
+        DropdownField(String title, String initialValue) {
+            super(CompactStudyToolActivity.this);
+            this.title = title;
+            setMinimumHeight(dp(50));
+            setFocusable(true);
+            setClickable(true);
+
+            box = row();
+            box.setGravity(Gravity.CENTER_VERTICAL);
+            box.setPadding(dp(10), 0, dp(9), 0);
+            box.setDuplicateParentStateEnabled(true);
+            FrameLayout.LayoutParams boxParams = new FrameLayout.LayoutParams(-1, dp(46));
+            boxParams.topMargin = dp(5);
+            addView(box, boxParams);
+
+            valueView = label("", 14, false);
+            valueView.setSingleLine(true);
+            valueView.setEllipsize(TextUtils.TruncateAt.END);
+            box.addView(valueView, new LinearLayout.LayoutParams(0, -2, 1));
+            TextView arrow = label("⌄", 19, false);
+            arrow.setTextColor(getColor(R.color.ss_text_secondary));
+            arrow.setGravity(Gravity.CENTER);
+            box.addView(arrow, new LinearLayout.LayoutParams(dp(18), -2));
+
+            TextView caption = label(title, 10, false);
+            caption.setTextColor(getColor(R.color.ss_text_secondary));
+            caption.setBackgroundColor(getColor(R.color.ss_surface));
+            caption.setPadding(dp(4), 0, dp(4), 0);
+            FrameLayout.LayoutParams captionParams = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
+            captionParams.setMarginStart(dp(9));
+            addView(caption, captionParams);
+            box.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            setValue(initialValue);
+            setExpanded(false);
+        }
+
+        void setValue(String value) {
+            this.value = value;
+            valueView.setText(value);
+            setContentDescription(title + ": " + value);
+        }
+
+        String getValue() { return value; }
+
+        void setExpanded(boolean expanded) {
+            GradientDrawable shape = panel(R.color.ss_surface,
+                    expanded ? R.color.ss_primary : R.color.ss_outline_strong, 11);
+            box.setBackground(new RippleDrawable(ColorStateList.valueOf(0x152457C5), shape, null));
+            setSelected(expanded);
+        }
+
+        @Override public void setEnabled(boolean enabled) {
+            super.setEnabled(enabled);
+            setAlpha(enabled ? 1f : .55f);
+        }
     }
 
     GradientDrawable panel(int fill, int stroke, int radius) {
@@ -135,3 +227,4 @@ abstract class CompactStudyToolActivity extends AppCompatActivity {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 }
+

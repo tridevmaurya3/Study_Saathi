@@ -4,6 +4,12 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.Gravity;
+import android.text.TextUtils;
+import android.widget.AbsListView;
+import android.widget.TextView;
+import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 
@@ -52,7 +58,8 @@ public final class DoubtBoxActivity extends CompactStudyToolActivity {
     private boolean loaded;
     private String status = "Loading your subjects…";
     private LinearLayout cards;
-    private MaterialButton addDoubt, subjectButton, chapterButton, openTab, solvedTab;
+    private MaterialButton addDoubt, openTab, solvedTab;
+    private DropdownField subjectButton, chapterButton;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -62,27 +69,32 @@ public final class DoubtBoxActivity extends CompactStudyToolActivity {
             chapterFilter = state.getString("chapter", "");
             solvedOnly = state.getBoolean("solved");
         }
-        openPage("Doubt Box");
+        openPage("Doubt Box", false);
         storage = getSharedPreferences("student_doubts", MODE_PRIVATE);
-        addDoubt = button("+ Add Doubt", true);
+        addDoubt = softButton("+ Add Doubt", R.color.ss_purple_soft, R.color.ss_purple_border, R.color.ss_purple_ink);
         addDoubt.setOnClickListener(v -> showForm());
-        add(content, addDoubt);
-        subjectButton = button("", false);
+        LinearLayout headline = row();
+        headline.setGravity(Gravity.CENTER_VERTICAL);
+        headline.addView(label("Doubt Box", 22, true), new LinearLayout.LayoutParams(0, -2, 1));
+        headline.addView(addDoubt, new LinearLayout.LayoutParams(dp(125), dp(44)));
+        add(content, headline);
+        subjectButton = new DropdownField("Subject", "All Subjects");
         subjectButton.setOnClickListener(v -> options(subjectButton, filterValues(true), value -> {
             subjectFilter = value.equals("All Subjects") ? "" : value;
             chapterFilter = "";
             render();
         }));
-        add(content, subjectButton);
-        chapterButton = button("", false);
+        chapterButton = new DropdownField("Chapter", "All Chapters");
         chapterButton.setOnClickListener(v -> options(chapterButton, filterValues(false), value -> {
             chapterFilter = value.equals("All Chapters") ? "" : value;
             render();
         }));
-        add(content, chapterButton);
+        LinearLayout filters = row();
+        split(filters, subjectButton, chapterButton);
+        add(content, filters);
         LinearLayout tabs = row();
-        openTab = button("Open", true);
-        solvedTab = button("Solved", false);
+        openTab = softButton("Open", R.color.ss_yellow_soft, R.color.ss_yellow_border, R.color.ss_warning);
+        solvedTab = softButton("Solved", R.color.ss_green_soft, R.color.ss_green_border, R.color.ss_success);
         openTab.setOnClickListener(v -> { solvedOnly = false; render(); });
         solvedTab.setOnClickListener(v -> { solvedOnly = true; render(); });
         split(tabs, openTab, solvedTab);
@@ -193,10 +205,10 @@ public final class DoubtBoxActivity extends CompactStudyToolActivity {
 
     private void render() {
         addDoubt.setEnabled(loaded && !subjects.isEmpty());
-        subjectButton.setText("Subject: " + (subjectFilter.isEmpty() ? "All Subjects" : subjectFilter) + " ⌄");
-        chapterButton.setText("Chapter: " + (chapterFilter.isEmpty() ? "All Chapters" : chapterFilter) + " ⌄");
-        paintButton(openTab, !solvedOnly);
-        paintButton(solvedTab, solvedOnly);
+        subjectButton.setValue(subjectFilter.isEmpty() ? "All Subjects" : subjectFilter);
+        chapterButton.setValue(chapterFilter.isEmpty() ? "All Chapters" : chapterFilter);
+        paintSoftButton(openTab, R.color.ss_yellow_soft, R.color.ss_yellow_border, R.color.ss_warning, !solvedOnly);
+        paintSoftButton(solvedTab, R.color.ss_green_soft, R.color.ss_green_border, R.color.ss_success, solvedOnly);
         openTab.setSelected(!solvedOnly);
         solvedTab.setSelected(solvedOnly);
         cards.removeAllViews();
@@ -220,7 +232,7 @@ public final class DoubtBoxActivity extends CompactStudyToolActivity {
         card.setBackground(panel(R.color.ss_purple_soft, R.color.ss_purple_border, 19));
         add(card, label(doubt.question, 17, true));
         add(card, label(doubt.subject + (doubt.chapter.isEmpty() ? "" : " • " + doubt.chapter), 13, false));
-        MaterialButton ask = button("Ask Study Saathi", true);
+        MaterialButton ask = softButton("Ask Study Saathi", R.color.ss_blue_soft, R.color.ss_blue_border, R.color.ss_primary);
         ask.setOnClickListener(v -> {
             Intent intent = new Intent(this, AskStudySaathiActivity.class);
             intent.putExtra(AskStudySaathiActivity.EXTRA_PREFILL_SUBJECT, doubt.subject);
@@ -228,7 +240,9 @@ public final class DoubtBoxActivity extends CompactStudyToolActivity {
             intent.putExtra(AskStudySaathiActivity.EXTRA_PREFILL_QUESTION, doubt.question);
             startActivity(intent);
         });
-        MaterialButton solve = button(doubt.solved ? "Reopen" : "Mark Solved", false);
+        MaterialButton solve = doubt.solved
+                ? softButton("Reopen", R.color.ss_yellow_soft, R.color.ss_yellow_border, R.color.ss_warning)
+                : softButton("Mark Solved", R.color.ss_green_soft, R.color.ss_green_border, R.color.ss_success);
         solve.setOnClickListener(v -> {
             doubts.set(index, new Doubt(doubt.question, doubt.subject, doubt.chapter, !doubt.solved));
             save();
@@ -245,8 +259,8 @@ public final class DoubtBoxActivity extends CompactStudyToolActivity {
 
     private final class AddDoubtForm {
         final LinearLayout body = column();
-        final MaterialButton subject = button("Subject: Select ⌄", false);
-        final MaterialButton chapter = button("Chapter: No chapter ⌄", false);
+        final DropdownField subject = new DropdownField("Subject", "Select");
+        final DropdownField chapter = new DropdownField("Chapter", "No chapter");
         final EditText question = new EditText(DoubtBoxActivity.this);
         final BottomSheetDialog dialog;
         SchoolSubjectEntity selected;
@@ -266,8 +280,8 @@ public final class DoubtBoxActivity extends CompactStudyToolActivity {
             question.setBackground(panel(R.color.ss_surface, R.color.ss_blue_border, 15));
             question.setPadding(dp(10), dp(8), dp(10), dp(8));
             add(body, question);
-            MaterialButton cancel = button("Cancel", false);
-            MaterialButton save = button("Save Doubt", true);
+            MaterialButton cancel = softButton("Cancel", R.color.ss_red_soft, R.color.ss_red_border, R.color.ss_error);
+            MaterialButton save = softButton("Save Doubt", R.color.ss_green_soft, R.color.ss_green_border, R.color.ss_success);
             save.setEnabled(false);
             LinearLayout actions = row();
             split(actions, cancel, save);
@@ -285,7 +299,7 @@ public final class DoubtBoxActivity extends CompactStudyToolActivity {
             });
             chapter.setOnClickListener(v -> showOptions(chapter, chapters, index -> {
                 chapterName = index == 0 ? "" : chapters.get(index);
-                chapter.setText("Chapter: " + chapters.get(index) + " ⌄");
+                chapter.setValue(chapters.get(index));
             }));
         }
 
@@ -295,9 +309,9 @@ public final class DoubtBoxActivity extends CompactStudyToolActivity {
 
         void chooseSubject(SchoolSubjectEntity item) {
             selected = item;
-            subject.setText("Subject: " + subjectName(item) + " ⌄");
+            subject.setValue(subjectName(item));
             chapterName = "";
-            chapter.setText("Chapter: Loading…");
+            chapter.setValue("Loading…");
             chapter.setEnabled(false);
             new ChildSchoolBookChapterRepository(DoubtBoxActivity.this).getChildChaptersForSubject(
                     item.getSubjectRowId(), new ChildSchoolBookChapterRepository.ChildChaptersCallback() {
@@ -309,12 +323,12 @@ public final class DoubtBoxActivity extends CompactStudyToolActivity {
                                 if (entry.isReadyForChildMode()) choices.add(entry.getDisplayTitle());
                             }
                             chapters = choices;
-                            chapter.setText("Chapter: No chapter ⌄");
+                            chapter.setValue("No chapter");
                             chapter.setEnabled(true);
                         }
                         @Override public void onError(@NonNull Exception error) {
                             if (!dialog.isShowing() || selected != item) return;
-                            chapter.setText("Chapter: Could not load");
+                            chapter.setValue("Could not load");
                         }
                     });
         }
@@ -334,18 +348,41 @@ public final class DoubtBoxActivity extends CompactStudyToolActivity {
         }
     }
 
-    private void options(View anchor, List<String> values, Consumer<String> selected) {
+    private void options(DropdownField anchor, List<String> values, Consumer<String> selected) {
         showOptions(anchor, values, index -> selected.accept(values.get(index)));
     }
 
-    private void showOptions(View anchor, List<String> values, java.util.function.IntConsumer selected) {
+    private void showOptions(DropdownField anchor, List<String> values, java.util.function.IntConsumer selected) {
         ListPopupWindow popup = new ListPopupWindow(this);
         popup.setAnchorView(anchor);
         popup.setWidth(anchor.getWidth());
         popup.setModal(true);
         popup.setBackgroundDrawable(getDrawable(R.drawable.bg_professional_dropdown_popup));
-        popup.setAdapter(new android.widget.ArrayAdapter<>(
-                this, R.layout.item_professional_dropdown, values));
+        final String current = anchor.getValue();
+        popup.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, values) {
+            @Override public View getView(int position, View convertView, ViewGroup parent) {
+                String value = getItem(position);
+                boolean checked = current.equals(value);
+                LinearLayout option = row();
+                option.setGravity(Gravity.CENTER_VERTICAL);
+                option.setLayoutParams(new AbsListView.LayoutParams(-1, dp(40)));
+                option.setPadding(dp(8), 0, dp(8), 0);
+                if (checked) option.setBackground(panel(R.color.ss_blue_soft, R.color.ss_blue_soft, 8));
+                TextView name = label(value, 13, false);
+                name.setSingleLine(true);
+                name.setEllipsize(TextUtils.TruncateAt.END);
+                if (checked) name.setTextColor(getColor(R.color.ss_primary));
+                option.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+                if (checked) {
+                    TextView tick = label("✓", 14, true);
+                    tick.setTextColor(getColor(R.color.ss_primary));
+                    option.addView(tick);
+                }
+                return option;
+            }
+        });
+        anchor.setExpanded(true);
+        popup.setOnDismissListener(() -> anchor.setExpanded(false));
         popup.setOnItemClickListener((parent, view, position, id) -> {
             popup.dismiss();
             selected.accept(position);
@@ -353,3 +390,4 @@ public final class DoubtBoxActivity extends CompactStudyToolActivity {
         popup.show();
     }
 }
+
