@@ -1,6 +1,12 @@
 package com.tridev.studysaathi.adapter;
 
 import android.view.LayoutInflater;
+import android.view.View;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
+import android.graphics.Typeface;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
@@ -112,21 +118,20 @@ public class DoubtHistoryAdapter extends RecyclerView.Adapter<
         void bind(
                 @NonNull DoubtHistoryEntity historyItem
         ) {
-            binding.textHistorySubject.setText(
-                    historyItem.getSubjectName()
-            );
-
-            binding.textHistoryChapter.setText(
-                    historyItem.getChapterTitle()
-            );
-
-            binding.textHistoryQuestion.setText(
-                    historyItem.getQuestionText()
-            );
-
-            binding.textHistoryAnswer.setText(
-                    historyItem.getAnswerText()
-            );
+            String subject = historyItem.getSubjectName();
+            String chapter = historyItem.getChapterTitle();
+            String title = subject + (chapter.isEmpty() ? "" : " • " + chapter);
+            SpannableString heading = new SpannableString(title);
+            if (!subject.isEmpty()) {
+                heading.setSpan(new ForegroundColorSpan(binding.getRoot().getContext()
+                        .getColor(R.color.ss_primary)), 0, subject.length(),
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                heading.setSpan(new StyleSpan(Typeface.BOLD), 0, subject.length(),
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            binding.textHistorySubject.setText(heading);
+            binding.textHistoryQuestion.setText(historyItem.getQuestionText());
+            bindAnswerPreview(historyItem.getAnswerText());
 
             binding.textHistoryDate.setText(
                     formatDate(historyItem.getCreatedAt())
@@ -147,6 +152,36 @@ public class DoubtHistoryAdapter extends RecyclerView.Adapter<
                                             historyItem
                                     )
             );
+        }
+
+        // Saved text remains unchanged; extract existing metadata only for the compact preview.
+        private void bindAnswerPreview(String answer) {
+            String clean = answer.replace("**", "").replace("__", "").trim();
+            List<String> lines = new ArrayList<>();
+            for (String line : clean.split("\\r?\\n")) {
+                if (!line.trim().isEmpty()) lines.add(line.trim());
+            }
+            String first = lines.isEmpty() ? "" : lines.get(0);
+            boolean error = first.startsWith("Online Smart AI");
+            binding.textHistoryError.setVisibility(error ? View.VISIBLE : View.GONE);
+            binding.textHistoryError.setText(error ? first : "");
+            String summary = error ? (lines.size() > 1 ? lines.get(1) : "") : first;
+            String source = "";
+            if (!error) {
+                for (String line : lines) {
+                    if (line.startsWith("✦ ") || line.startsWith("✓ ")
+                            || line.startsWith("↻ ") || line.startsWith("● ")) {
+                        source = line;
+                        break;
+                    }
+                }
+                if (summary.equals(source)) {
+                    summary = lines.size() > 1 ? lines.get(1) : "";
+                }
+            }
+            binding.textHistoryAnswer.setText(summary);
+            binding.textHistoryAnswer.setVisibility(summary.isEmpty() ? View.GONE : View.VISIBLE);
+            binding.textHistorySource.setText(source);
         }
 
         @NonNull

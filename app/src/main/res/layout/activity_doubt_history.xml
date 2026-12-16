@@ -54,35 +54,162 @@
                     android:text="@string/doubt_history_title"
                     android:textSize="24sp" />
 
-                    <TextView
-                        android:id="@+id/textHistoryStudent"
-                    style="@style/TextAppearance.StudySaathi.Body"
+                <TextView
+                    android:id="@+id/textHistoryStudent"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
                     android:text="@string/doubt_history_subtitle"
-                        android:textSize="13sp" />
+                    android:textColor="@color/ss_text_secondary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </LinearLayout>
 
-                    <Spinner
-                        android:id="@+id/spinnerHistoryStudent"
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:minHeight="44dp"
+            android:background="@drawable/bg_doubt_history_student"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="10dp">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/doubt_filter_student"
+                android:textColor="@color/ss_text_secondary"
+                android:textSize="12sp" />
+            <View
+                android:layout_width="1dp"
+                android:layout_height="22dp"
+                android:layout_marginStart="8dp"
+                android:background="@color/ss_outline" />
+            <Spinner
+                android:id="@+id/spinnerHistoryStudent"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minHeight="44dp"
+                android:spinnerMode="dropdown"
+                android:popupBackground="@drawable/bg_professional_dropdown_popup"
+                android:contentDescription="@string/doubt_filter_student" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/cardHistoryFilters"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:id="@+id/rowHistorySubjectChapter"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:baselineAligned="false">
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.StudySaathi.DoubtHistory.Dropdown"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="4dp"
+                    android:hint="@string/doubt_filter_subject">
+
+                    <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                        android:id="@+id/dropdownHistorySubject"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="5dp"
-                        android:contentDescription="Select student"
-                        android:paddingStart="10dp"
-                        android:paddingEnd="10dp" />
+                        android:layout_height="wrap_content"
+                        android:minHeight="44dp"
+                        android:paddingTop="9dp"
+                        android:paddingBottom="9dp"
+                        android:inputType="none"
+                        android:singleLine="true"
+                        android:ellipsize="end"
+                        android:dropDownHeight="320dp"
+                        android:popupBackground="@drawable/bg_professional_dropdown_popup"
+                        android:textColor="@color/ss_text_primary"
+                        android:textSize="14sp" />
+                </com.google.android.material.textfield.TextInputLayout>
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.StudySaathi.DoubtHistory.Dropdown"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="4dp"
+                    android:hint="@string/doubt_filter_chapter">
 
+                    <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                        android:id="@+id/dropdownHistoryChapter"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="44dp"
+                        android:paddingTop="9dp"
+                        android:paddingBottom="9dp"
+                        android:inputType="none"
+                        android:singleLine="true"
+                        android:ellipsize="end"
+                        android:dropDownHeight="320dp"
+                        android:popupBackground="@drawable/bg_professional_dropdown_popup"
+                        android:textColor="@color/ss_text_primary"
+                        android:textSize="14sp" />
+                </com.google.android.material.textfield.TextInputLayout>
             </LinearLayout>
 
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                app:hintEnabled="false"
+                app:boxBackgroundColor="@color/ss_surface"
+                app:boxCornerRadiusBottomEnd="16dp"
+                app:boxCornerRadiusBottomStart="16dp"
+                app:boxCornerRadiusTopEnd="16dp"
+                app:boxCornerRadiusTopStart="16dp"
+                app:boxStrokeColor="@color/ss_blue_border"
+                app:startIconDrawable="@drawable/ic_study_history_search"
+                app:startIconTint="@color/ss_primary">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/editSearchHistory"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="44dp"
+                    android:paddingTop="8dp"
+                    android:paddingBottom="8dp"
+                    android:hint="@string/search_doubt_hint"
+                    android:imeOptions="actionSearch"
+                    android:inputType="text"
+                    android:maxLines="1"
+                    android:textSize="14sp"
+                    android:textColor="@color/ss_text_primary" />
+            </com.google.android.material.textfield.TextInputLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/recent_doubts"
+                android:textStyle="bold"
+                android:textColor="@color/ss_text_primary"
+                android:textSize="20sp" />
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/buttonClearHistory"
                 style="@style/Widget.StudySaathi.Button.Outlined"
                 android:layout_width="wrap_content"
-                android:layout_height="44dp"
-                android:layout_marginStart="8dp"
+                android:layout_height="40dp"
+                android:minHeight="0dp"
                 android:minWidth="0dp"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
+                android:insetTop="3dp"
+                android:insetBottom="3dp"
                 android:text="@string/clear_doubt_history"
                 android:textAllCaps="false"
                 android:textColor="@color/ss_error"
@@ -90,127 +217,32 @@
                 android:visibility="gone"
                 app:backgroundTint="@color/ss_red_soft"
                 app:strokeColor="@color/ss_red_border" />
-
         </LinearLayout>
 
-        <!-- Search and filter card -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/cardHistoryFilters"
+        <LinearLayout
+            android:id="@+id/rowHistoryFilterResults"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:visibility="gone"
-            app:cardBackgroundColor="@android:color/transparent"
-            app:cardCornerRadius="0dp"
-            app:cardElevation="0dp"
-            app:strokeWidth="0dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+            <TextView
+                android:id="@+id/textFilterResultCount"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="0dp">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-rounded"
-                    android:text="@string/search_saved_questions"
-                    android:textColor="@color/ss_text_primary"
-                    android:textSize="17sp"
-                    android:textStyle="bold"
-                    android:visibility="gone" />
-
-                <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="0dp"
-                    android:hint="@string/search_doubt_hint"
-                    app:boxBackgroundColor="@color/ss_surface"
-                    app:boxCornerRadiusBottomEnd="16dp"
-                    app:boxCornerRadiusBottomStart="16dp"
-                    app:boxCornerRadiusTopEnd="16dp"
-                    app:boxCornerRadiusTopStart="16dp"
-                    app:boxStrokeColor="@color/ss_primary"
-                    app:startIconDrawable="@android:drawable/ic_menu_search"
-                    app:startIconTint="@color/ss_primary">
-
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/editSearchHistory"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif"
-                        android:imeOptions="actionSearch"
-                        android:inputType="text"
-                        android:maxLines="1"
-                        android:textColor="@color/ss_text_primary"
-                        android:textSize="14sp" />
-
-                </com.google.android.material.textfield.TextInputLayout>
-
-                <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="7dp"
-                    android:hint="@string/filter_by_subject"
-                    app:boxBackgroundColor="@color/ss_surface"
-                    app:boxCornerRadiusBottomEnd="16dp"
-                    app:boxCornerRadiusBottomStart="16dp"
-                    app:boxCornerRadiusTopEnd="16dp"
-                    app:boxCornerRadiusTopStart="16dp"
-                    app:boxStrokeColor="@color/ss_primary">
-
-                    <com.google.android.material.textfield.MaterialAutoCompleteTextView
-                        android:id="@+id/dropdownHistorySubject"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                    android:dropDownHeight="320dp"
-                    android:popupElevation="8dp"
-                    android:popupBackground="@drawable/bg_professional_dropdown_popup"
-                    android:dropDownVerticalOffset="6dp"
-                        android:fontFamily="sans-serif"
-                        android:inputType="none"
-                        android:textColor="@color/ss_text_primary"
-                        android:textSize="14sp" />
-
-                </com.google.android.material.textfield.TextInputLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="7dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:visibility="gone">
-
-                    <TextView
-                        android:id="@+id/textFilterResultCount"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:fontFamily="sans-serif"
-                        android:text="@string/no_saved_doubts_count"
-                        android:textColor="@color/ss_text_secondary"
-                        android:textSize="12sp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/buttonClearFilters"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="42dp"
-                        android:minWidth="0dp"
-                        android:text="@string/clear_doubt_filters"
-                        android:textAllCaps="false"
-                        android:textColor="@color/ss_primary"
-                        android:textSize="12sp" />
-
-                </LinearLayout>
-
-            </LinearLayout>
-
-        </com.google.android.material.card.MaterialCardView>
+                android:layout_weight="1"
+                android:textSize="11sp"
+                android:textColor="@color/ss_text_secondary" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/buttonClearFilters"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:minWidth="0dp"
+                android:text="@string/clear_doubt_filters"
+                android:textAllCaps="false"
+                android:textSize="12sp" />
+        </LinearLayout>
 
         <androidx.core.widget.NestedScrollView
             android:id="@+id/doubtResultsScrollView"
@@ -227,29 +259,10 @@
                 android:orientation="vertical"
                 android:paddingBottom="8dp">
 
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:fontFamily="sans-serif-rounded"
-                    android:text="@string/recent_doubts"
-                    android:textColor="@color/ss_text_primary"
-                    android:textSize="21sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:fontFamily="sans-serif"
-                    android:text="@string/recent_doubts_description"
-                    android:textColor="@color/ss_text_secondary"
-                    android:textSize="13sp" />
-
                 <FrameLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp">
+                    android:layout_marginTop="4dp">
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/recyclerDoubtHistory"

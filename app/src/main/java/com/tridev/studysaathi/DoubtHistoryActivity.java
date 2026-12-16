@@ -22,11 +22,7 @@ import com.tridev.studysaathi.data.repository.StudentProfileRepository;
 import com.tridev.studysaathi.databinding.ActivityDoubtHistoryBinding;
 
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
-import java.util.Set;
 
 public class DoubtHistoryActivity
         extends AppCompatActivity {
@@ -53,6 +49,9 @@ public class DoubtHistoryActivity
     private String activeStudentName = "Student";
 
     private String selectedSubjectFilter = "";
+    private String selectedChapterFilter = "";
+    private final List<String> chapterFilterOptions = new ArrayList<>();
+    private int historyRequestGeneration;
 
     private boolean historyOperationInProgress;
 
@@ -90,6 +89,7 @@ public class DoubtHistoryActivity
     }
 
     private void loadStudentChoices() {
+        showLoadingState(true);
         studentProfileRepository.getAllProfiles(
                 new StudentProfileRepository.ProfilesCallback() {
                     @Override
@@ -105,18 +105,20 @@ public class DoubtHistoryActivity
                         int activePosition = 0;
                         for (int index = 0; index < profiles.size(); index++) {
                             StudentProfileEntity profile = profiles.get(index);
-                            labels.add(profile.getStudentName()
-                                    + " • " + profile.getStudentClass());
-                            if (profile.isActive()) {
+                            labels.add(getString(R.string.doubt_history_student_format,
+                                    profile.getStudentName(), profile.getEducationBoard(),
+                                    profile.getStudentClass()));
+                            if (profile.getProfileId() == activeProfileId
+                                    || (activeProfileId <= 0 && profile.isActive())) {
                                 activePosition = index;
                             }
                         }
                         selectingStudent = true;
-                        binding.spinnerHistoryStudent.setAdapter(
-                                new ArrayAdapter<>(
-                                        DoubtHistoryActivity.this,
-                                        android.R.layout.simple_spinner_dropdown_item,
-                                        labels));
+                        ArrayAdapter<String> studentAdapter = new ArrayAdapter<>(
+                                DoubtHistoryActivity.this, R.layout.item_doubt_student_selected, labels);
+                        studentAdapter.setDropDownViewResource(R.layout.item_professional_dropdown);
+                        binding.spinnerHistoryStudent.setAdapter(studentAdapter);
+                        binding.spinnerHistoryStudent.setEnabled(!profiles.isEmpty());
                         binding.spinnerHistoryStudent.setSelection(
                                 activePosition,
                                 false);
@@ -132,7 +134,9 @@ public class DoubtHistoryActivity
                                     ) {
                                         if (!selectingStudent
                                                 && position >= 0
-                                                && position < availableProfiles.size()) {
+                                                && position < availableProfiles.size()
+                                                && availableProfiles.get(position).getProfileId() != activeProfileId
+                                                && !historyOperationInProgress) {
                                             loadSelectedStudentHistory(
                                                     availableProfiles.get(position));
                                         }
@@ -162,6 +166,14 @@ public class DoubtHistoryActivity
     private void loadSelectedStudentHistory(
             @NonNull StudentProfileEntity profile
     ) {
+        if (activeProfileId != profile.getProfileId()) {
+            filterListenersReady = false;
+            selectedSubjectFilter = "";
+            selectedChapterFilter = "";
+            binding.editSearchHistory.setText("");
+            allHistoryItems.clear();
+            doubtHistoryAdapter.submitList(new ArrayList<>());
+        }
         activeProfileId = profile.getProfileId();
         activeStudentName = profile.getStudentName();
         showStudentInformation(profile);
@@ -245,75 +257,20 @@ public class DoubtHistoryActivity
         );
     }
 
-    private void loadDoubtHistory() {
-        showLoadingState(true);
-
-        studentProfileRepository.getActiveProfile(
-                new StudentProfileRepository.SingleProfileCallback() {
-                    @Override
-                    public void onSuccess(
-                            StudentProfileEntity studentProfile
-                    ) {
-                        if (isFinishing() || isDestroyed()) {
-                            return;
-                        }
-
-                        if (studentProfile == null) {
-                            showLoadingState(false);
-                            showNoProfileState();
-                            return;
-                        }
-
-                        activeProfileId =
-                                studentProfile.getProfileId();
-
-                        activeStudentName =
-                                studentProfile.getStudentName();
-
-                        showStudentInformation(
-                                studentProfile
-                        );
-
-                        loadProfileHistory(
-                                studentProfile.getProfileId()
-                        );
-                    }
-
-                    @Override
-                    public void onError(
-                            @NonNull Exception exception
-                    ) {
-                        if (isFinishing() || isDestroyed()) {
-                            return;
-                        }
-
-                        showLoadingState(false);
-                        showNoProfileState();
-
-                        Snackbar.make(
-                                binding.getRoot(),
-                                R.string.doubt_history_profile_failed,
-                                Snackbar.LENGTH_LONG
-                        ).show();
-                    }
-                }
-        );
-    }
-
     private void showStudentInformation(
             @NonNull StudentProfileEntity studentProfile
     ) {
-        binding.textHistoryStudent.setText(
-                getString(
-                        R.string.doubt_history_student_format,
-                        studentProfile.getStudentName(),
-                        studentProfile.getEducationBoard(),
-                        studentProfile.getStudentClass()
-                )
-        );
+        binding.textHistoryStudent.setText(R.string.doubt_history_subtitle);
+        binding.editSearchHistory.setEnabled(true);
+        binding.dropdownHistorySubject.setEnabled(true);
+        binding.dropdownHistoryChapter.setEnabled(true);
+        binding.buttonStartAsking.setEnabled(true);
     }
 
     private void loadProfileHistory(long profileId) {
+        final int generation = ++historyRequestGeneration;
+        filterListenersReady = false;
+        showLoadingState(true);
         doubtHistoryRepository.getHistoryForProfile(
                 profileId,
                 new DoubtHistoryRepository.HistoryListCallback() {
@@ -321,7 +278,8 @@ public class DoubtHistoryActivity
                     public void onSuccess(
                             @NonNull List<DoubtHistoryEntity> historyList
                     ) {
-                        if (isFinishing() || isDestroyed()) {
+                        if (isFinishing() || isDestroyed() || generation != historyRequestGeneration
+                                || profileId != activeProfileId) {
                             return;
                         }
 
@@ -339,7 +297,8 @@ public class DoubtHistoryActivity
                     public void onError(
                             @NonNull Exception exception
                     ) {
-                        if (isFinishing() || isDestroyed()) {
+                        if (isFinishing() || isDestroyed() || generation != historyRequestGeneration
+                                || profileId != activeProfileId) {
                             return;
                         }
 
@@ -362,192 +321,53 @@ public class DoubtHistoryActivity
     }
 
     private void setupSubjectFilter() {
-        String previousSelectedSubject =
-                selectedSubjectFilter;
-
-        Set<String> uniqueSubjects =
-                new LinkedHashSet<>();
-
-        for (DoubtHistoryEntity historyItem
-                : allHistoryItems) {
-
-            String subjectName =
-                    historyItem.getSubjectName();
-
-            if (subjectName != null
-                    && !subjectName.trim().isEmpty()) {
-
-                uniqueSubjects.add(
-                        subjectName.trim()
-                );
-            }
-        }
-
-        List<String> sortedSubjects =
-                new ArrayList<>(uniqueSubjects);
-
-        Collections.sort(
-                sortedSubjects,
-                String.CASE_INSENSITIVE_ORDER
-        );
-
         subjectFilterOptions.clear();
-
-        subjectFilterOptions.add(
-                getString(R.string.all_subjects)
-        );
-
-        subjectFilterOptions.addAll(
-                sortedSubjects
-        );
-
-        ArrayAdapter<String> filterAdapter =
-                new ArrayAdapter<>(
-                        this,
-                        R.layout.item_professional_dropdown,
-                        subjectFilterOptions
-                );
-
-        binding.dropdownHistorySubject.setAdapter(
-                filterAdapter
-        );
-
-        selectedSubjectFilter =
-                findAvailableSubjectFilter(
-                        previousSelectedSubject
-                );
-
-        if (selectedSubjectFilter.isEmpty()) {
-            selectedSubjectFilter =
-                    getString(R.string.all_subjects);
-        }
-
-        binding.dropdownHistorySubject.setText(
-                selectedSubjectFilter,
-                false
-        );
-
-        binding.dropdownHistorySubject.setOnItemClickListener(
-                (parent, view, position, id) -> {
-                    if (position < 0
-                            || position
-                            >= subjectFilterOptions.size()) {
-                        return;
-                    }
-
-                    selectedSubjectFilter =
-                            subjectFilterOptions.get(position);
-
-                    if (filterListenersReady
-                            && !historyOperationInProgress) {
-                        applyHistoryFilters();
-                    }
-                }
-        );
-
+        subjectFilterOptions.addAll(DoubtHistoryFilters.subjects(allHistoryItems));
+        selectedSubjectFilter = DoubtHistoryFilters.availableSelection(
+                subjectFilterOptions, selectedSubjectFilter);
+        List<String> labels = new ArrayList<>();
+        labels.add(getString(R.string.all_subjects));
+        labels.addAll(subjectFilterOptions);
+        binding.dropdownHistorySubject.setAdapter(new ArrayAdapter<>(this,
+                R.layout.item_professional_dropdown, labels));
+        binding.dropdownHistorySubject.setText(selectedSubjectFilter.isEmpty()
+                ? labels.get(0) : selectedSubjectFilter, false);
+        binding.dropdownHistorySubject.setOnItemClickListener((parent, view, position, id) -> {
+            if (!filterListenersReady || historyOperationInProgress) return;
+            String next = position == 0 ? "" : subjectFilterOptions.get(position - 1);
+            if (!next.equals(selectedSubjectFilter)) selectedChapterFilter = "";
+            selectedSubjectFilter = next;
+            setupChapterFilter();
+            applyHistoryFilters();
+        });
+        setupChapterFilter();
         filterListenersReady = true;
     }
 
-    @NonNull
-    private String findAvailableSubjectFilter(
-            String previousFilter
-    ) {
-        String normalizedPrevious =
-                normalizeText(previousFilter);
-
-        if (normalizedPrevious.isEmpty()) {
-            return "";
-        }
-
-        for (String filterOption
-                : subjectFilterOptions) {
-
-            if (normalizeText(filterOption)
-                    .equals(normalizedPrevious)) {
-
-                return filterOption;
-            }
-        }
-
-        return "";
+    private void setupChapterFilter() {
+        chapterFilterOptions.clear();
+        chapterFilterOptions.addAll(DoubtHistoryFilters.chapters(allHistoryItems, selectedSubjectFilter));
+        selectedChapterFilter = DoubtHistoryFilters.availableSelection(
+                chapterFilterOptions, selectedChapterFilter);
+        List<String> labels = new ArrayList<>();
+        labels.add(getString(R.string.doubt_filter_all_chapters));
+        labels.addAll(chapterFilterOptions);
+        binding.dropdownHistoryChapter.setAdapter(new ArrayAdapter<>(this,
+                R.layout.item_professional_dropdown, labels));
+        binding.dropdownHistoryChapter.setText(selectedChapterFilter.isEmpty()
+                ? labels.get(0) : selectedChapterFilter, false);
+        binding.dropdownHistoryChapter.setOnItemClickListener((parent, view, position, id) -> {
+            if (!filterListenersReady || historyOperationInProgress) return;
+            selectedChapterFilter = position == 0 ? "" : chapterFilterOptions.get(position - 1);
+            applyHistoryFilters();
+        });
     }
 
     private void applyHistoryFilters() {
-        String searchQuery =
-                binding.editSearchHistory.getText() == null
-                        ? ""
-                        : binding.editSearchHistory
-                        .getText()
-                        .toString()
-                        .trim();
-
-        String normalizedSearch =
-                normalizeText(searchQuery);
-
-        String allSubjectsLabel =
-                getString(R.string.all_subjects);
-
-        boolean allSubjectsSelected =
-                selectedSubjectFilter == null
-                        || selectedSubjectFilter.trim().isEmpty()
-                        || normalizeText(
-                        selectedSubjectFilter
-                ).equals(
-                        normalizeText(allSubjectsLabel)
-                );
-
-        List<DoubtHistoryEntity> filteredItems =
-                new ArrayList<>();
-
-        for (DoubtHistoryEntity historyItem
-                : allHistoryItems) {
-
-            boolean subjectMatches =
-                    allSubjectsSelected
-                            || normalizeText(
-                            historyItem.getSubjectName()
-                    ).equals(
-                            normalizeText(
-                                    selectedSubjectFilter
-                            )
-                    );
-
-            boolean searchMatches =
-                    normalizedSearch.isEmpty()
-                            || containsSearchText(
-                            historyItem,
-                            normalizedSearch
-                    );
-
-            if (subjectMatches && searchMatches) {
-                filteredItems.add(historyItem);
-            }
-        }
-
-        showFilteredHistoryList(
-                filteredItems
-        );
-    }
-
-    private boolean containsSearchText(
-            @NonNull DoubtHistoryEntity historyItem,
-            @NonNull String normalizedSearch
-    ) {
-        return normalizeText(
-                historyItem.getQuestionText()
-        ).contains(normalizedSearch)
-
-                || normalizeText(
-                historyItem.getAnswerText()
-        ).contains(normalizedSearch)
-
-                || normalizeText(
-                historyItem.getChapterTitle()
-        ).contains(normalizedSearch)
-
-                || normalizeText(
-                historyItem.getSubjectName()
-        ).contains(normalizedSearch);
+        String search = binding.editSearchHistory.getText() == null ? ""
+                : binding.editSearchHistory.getText().toString();
+        showFilteredHistoryList(DoubtHistoryFilters.filter(allHistoryItems, activeProfileId,
+                selectedSubjectFilter, selectedChapterFilter, search));
     }
 
     private void showFilteredHistoryList(
@@ -581,10 +401,11 @@ public class DoubtHistoryActivity
                 isHistoryFilterApplied();
 
         binding.cardHistoryFilters.setVisibility(
-                fullHistoryAvailable
+                activeProfileId > 0
                         ? View.VISIBLE
                         : View.GONE
         );
+        binding.rowHistoryFilterResults.setVisibility(filterApplied ? View.VISIBLE : View.GONE);
 
         binding.buttonClearHistory.setVisibility(
                 fullHistoryAvailable
@@ -657,49 +478,18 @@ public class DoubtHistoryActivity
     }
 
     private boolean isHistoryFilterApplied() {
-        String searchText =
-                binding.editSearchHistory.getText() == null
-                        ? ""
-                        : binding.editSearchHistory
-                        .getText()
-                        .toString()
-                        .trim();
-
-        String allSubjectsLabel =
-                getString(R.string.all_subjects);
-
-        boolean subjectFiltered =
-                selectedSubjectFilter != null
-                        && !selectedSubjectFilter.trim().isEmpty()
-                        && !normalizeText(
-                        selectedSubjectFilter
-                ).equals(
-                        normalizeText(allSubjectsLabel)
-                );
-
-        return !searchText.isEmpty()
-                || subjectFiltered;
+        String search = binding.editSearchHistory.getText() == null ? ""
+                : binding.editSearchHistory.getText().toString().trim();
+        return !search.isEmpty() || !selectedSubjectFilter.isEmpty() || !selectedChapterFilter.isEmpty();
     }
 
     private void clearHistoryFilters() {
-        if (historyOperationInProgress) {
-            return;
-        }
-
+        if (historyOperationInProgress) return;
         filterListenersReady = false;
-
         binding.editSearchHistory.setText("");
-
-        selectedSubjectFilter =
-                getString(R.string.all_subjects);
-
-        binding.dropdownHistorySubject.setText(
-                selectedSubjectFilter,
-                false
-        );
-
-        filterListenersReady = true;
-
+        selectedSubjectFilter = "";
+        selectedChapterFilter = "";
+        setupSubjectFilter();
         applyHistoryFilters();
     }
 
@@ -795,6 +585,7 @@ public class DoubtHistoryActivity
             return;
         }
 
+        final long confirmedProfileId = activeProfileId;
         new MaterialAlertDialogBuilder(this)
                 .setTitle(
                         R.string.clear_history_title
@@ -811,8 +602,9 @@ public class DoubtHistoryActivity
                 )
                 .setPositiveButton(
                         R.string.doubt_action_clear_all,
-                        (dialog, which) ->
-                                clearCompleteHistory()
+                        (dialog, which) -> {
+                            if (activeProfileId == confirmedProfileId) clearCompleteHistory();
+                        }
                 )
                 .show();
     }
@@ -844,6 +636,7 @@ public class DoubtHistoryActivity
                                 Snackbar.LENGTH_SHORT
                         ).show();
 
+                        historyOperationInProgress = false;
                         clearHistoryFilters();
                         reloadCurrentProfileHistory();
                     }
@@ -888,6 +681,7 @@ public class DoubtHistoryActivity
 
         binding.contentDoubtHistory.setAlpha(0.55f);
         binding.contentDoubtHistory.setEnabled(false);
+        binding.spinnerHistoryStudent.setEnabled(false);
 
         binding.textFilterResultCount.setText(
                 messageRes
@@ -906,11 +700,15 @@ public class DoubtHistoryActivity
         activeProfileId = -1L;
         activeStudentName = "Student";
         selectedSubjectFilter = "";
+        selectedChapterFilter = "";
+        ++historyRequestGeneration;
         historyOperationInProgress = false;
         filterListenersReady = false;
 
         allHistoryItems.clear();
         subjectFilterOptions.clear();
+        chapterFilterOptions.clear();
+        binding.spinnerHistoryStudent.setEnabled(false);
 
         binding.textHistoryStudent.setText(
                 R.string.create_profile_to_continue
@@ -924,9 +722,9 @@ public class DoubtHistoryActivity
                 false
         );
 
-        binding.dropdownHistorySubject.setEnabled(
-                false
-        );
+        binding.dropdownHistorySubject.setEnabled(false);
+        binding.dropdownHistoryChapter.setText("", false);
+        binding.dropdownHistoryChapter.setEnabled(false);
 
         binding.buttonClearFilters.setEnabled(
                 false
@@ -1004,19 +802,6 @@ public class DoubtHistoryActivity
                 + "…";
     }
 
-    @NonNull
-    private String normalizeText(
-            String value
-    ) {
-        if (value == null) {
-            return "";
-        }
-
-        return value
-                .trim()
-                .toLowerCase(Locale.ROOT);
-    }
-
     private void showLoadingState(boolean loading) {
         binding.progressDoubtHistory.setVisibility(
                 loading ? View.VISIBLE : View.GONE
@@ -1028,6 +813,7 @@ public class DoubtHistoryActivity
 
         binding.contentDoubtHistory.setAlpha(1f);
         binding.contentDoubtHistory.setEnabled(true);
+        binding.spinnerHistoryStudent.setEnabled(!loading && !availableProfiles.isEmpty());
 
         binding.buttonClearFilters.setEnabled(
                 !loading

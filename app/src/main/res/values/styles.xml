@@ -136,4 +136,14 @@
         <item name="android:windowIsFloating">false</item>
     </style>
 
+    <style name="Widget.StudySaathi.DoubtHistory.Dropdown" parent="Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu">
+        <item name="boxBackgroundColor">@color/ss_surface_soft</item>
+        <item name="boxStrokeColor">@color/ss_blue_border</item>
+        <item name="boxCornerRadiusTopStart">10dp</item>
+        <item name="boxCornerRadiusTopEnd">10dp</item>
+        <item name="boxCornerRadiusBottomStart">10dp</item>
+        <item name="boxCornerRadiusBottomEnd">10dp</item>
+        <item name="boxCollapsedPaddingTop">0dp</item>
+        <item name="hintTextColor">@color/ss_text_secondary</item>
+    </style>
 </resources>

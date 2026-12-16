@@ -30,7 +30,11 @@
     </string>
 
     <string name="no_matching_doubts_description">
-        Search text या Subject Filter बदलें, या Clear Filters दबाकर पूरी history देखें।
+        Search text, Subject या Chapter बदलें, या Clear Filters दबाकर पूरी history देखें।
     </string>
 
+    <string name="doubt_filter_student">Student</string>
+    <string name="doubt_filter_subject">Subject</string>
+    <string name="doubt_filter_chapter">Chapter</string>
+    <string name="doubt_filter_all_chapters">All Chapters</string>
 </resources>
