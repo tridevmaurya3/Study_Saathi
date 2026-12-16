@@ -73,7 +73,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="7dp"
             app:cardBackgroundColor="@color/ss_purple_soft"
-            app:cardCornerRadius="16dp"
+            app:cardCornerRadius="13dp"
             app:cardElevation="0dp"
             app:strokeColor="@color/ss_purple_border"
             app:strokeWidth="1dp">
@@ -83,13 +83,13 @@
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:padding="8dp">
+                android:padding="7dp">
 
                 <com.google.android.material.card.MaterialCardView
-                    android:layout_width="40dp"
-                android:layout_height="40dp"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
                     app:cardBackgroundColor="@color/ss_surface"
-                    app:cardCornerRadius="16dp"
+                    app:cardCornerRadius="10dp"
                     app:cardElevation="0dp"
                     app:strokeColor="@color/ss_purple_border"
                     app:strokeWidth="1dp">
@@ -101,7 +101,7 @@
                         android:gravity="center"
                         android:text="R"
                         android:textColor="@color/ss_primary_dark"
-                        android:textSize="23sp"
+                        android:textSize="19sp"
                         android:textStyle="bold" />
 
                 </com.google.android.material.card.MaterialCardView>
@@ -109,7 +109,7 @@
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
+                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:orientation="vertical">
 
@@ -119,18 +119,18 @@
                         android:fontFamily="sans-serif-rounded"
                         android:text="@string/spaced_revision_plan"
                         android:textColor="@color/ss_text_primary"
-                        android:textSize="18sp"
+                        android:textSize="15sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="5dp"
+                        android:layout_marginTop="2dp"
                         android:fontFamily="sans-serif"
-                        android:lineSpacingExtra="2dp"
+                        android:lineSpacingExtra="1dp"
                         android:text="@string/spaced_revision_description"
                         android:textColor="@color/ss_text_secondary"
-                        android:textSize="13sp" />
+                        android:textSize="12sp" />
 
                 </LinearLayout>
 
@@ -142,89 +142,155 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="7dp"
             android:orientation="horizontal">
 
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="0dp"
-                android:layout_height="112dp"
-                android:layout_marginEnd="7dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="4dp"
                 android:layout_weight="1"
                 app:cardBackgroundColor="@color/ss_red_soft"
-                app:cardCornerRadius="16dp"
+                app:cardCornerRadius="13dp"
                 app:cardElevation="0dp"
                 app:strokeColor="@color/ss_red_border"
                 app:strokeWidth="1dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:gravity="center_vertical"
-                    android:orientation="vertical"
-                    android:padding="7dp">
+                    android:layout_height="wrap_content"
+                    android:minHeight="64dp"
+                    android:layout_gravity="center"
+                    android:gravity="center"
+                    android:orientation="horizontal"
+                    android:padding="5dp">
 
-                    <TextView
-                        android:id="@+id/textDueNowValue"
-                        android:layout_width="wrap_content"
+                    <com.google.android.material.card.MaterialCardView
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
+                        app:cardBackgroundColor="@color/ss_red_border"
+                        app:cardCornerRadius="14dp"
+                        app:cardElevation="0dp"
+                        app:strokeWidth="0dp">
+
+                        <ImageView
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:padding="5dp"
+                            android:importantForAccessibility="no"
+                            app:srcCompat="@drawable/ic_study_clock"
+                            app:tint="@color/ss_error" />
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-rounded"
-                        android:text="0"
-                        android:textColor="@color/ss_error"
-                        android:textSize="28sp"
-                        android:textStyle="bold" />
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:orientation="vertical">
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:fontFamily="sans-serif-rounded"
-                        android:text="@string/due_now"
-                        android:textColor="@color/ss_text_primary"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
+                        <TextView
+                            android:id="@+id/textDueNowValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-rounded"
+                            android:gravity="center"
+                            android:text="0"
+                            android:textColor="@color/ss_error"
+                            android:textSize="23sp"
+                            android:textStyle="bold" />
 
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-rounded"
+                            android:gravity="center"
+                            android:text="@string/due_now"
+                            android:textColor="@color/ss_text_primary"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <!-- Balance the icon so number and label are centered in the card. -->
+                    <Space
+                        android:layout_width="28dp"
+                        android:layout_height="1dp"
+                        android:importantForAccessibility="no" />
                 </LinearLayout>
 
             </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="0dp"
-                android:layout_height="112dp"
-                android:layout_marginStart="7dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="4dp"
                 android:layout_weight="1"
                 app:cardBackgroundColor="@color/ss_blue_soft"
-                app:cardCornerRadius="16dp"
+                app:cardCornerRadius="13dp"
                 app:cardElevation="0dp"
                 app:strokeColor="@color/ss_blue_border"
                 app:strokeWidth="1dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:gravity="center_vertical"
-                    android:orientation="vertical"
-                    android:padding="7dp">
+                    android:layout_height="wrap_content"
+                    android:minHeight="64dp"
+                    android:layout_gravity="center"
+                    android:gravity="center"
+                    android:orientation="horizontal"
+                    android:padding="5dp">
 
-                    <TextView
-                        android:id="@+id/textUpcomingValue"
-                        android:layout_width="wrap_content"
+                    <com.google.android.material.card.MaterialCardView
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
+                        app:cardBackgroundColor="@color/ss_blue_border"
+                        app:cardCornerRadius="14dp"
+                        app:cardElevation="0dp"
+                        app:strokeWidth="0dp">
+
+                        <ImageView
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:padding="5dp"
+                            android:importantForAccessibility="no"
+                            app:srcCompat="@drawable/ic_study_calendar"
+                            app:tint="@color/ss_primary" />
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-rounded"
-                        android:text="0"
-                        android:textColor="@color/ss_primary"
-                        android:textSize="28sp"
-                        android:textStyle="bold" />
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:orientation="vertical">
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:fontFamily="sans-serif-rounded"
-                        android:text="@string/upcoming_revision"
-                        android:textColor="@color/ss_text_primary"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
+                        <TextView
+                            android:id="@+id/textUpcomingValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-rounded"
+                            android:gravity="center"
+                            android:text="0"
+                            android:textColor="@color/ss_primary"
+                            android:textSize="23sp"
+                            android:textStyle="bold" />
 
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-rounded"
+                            android:gravity="center"
+                            android:text="@string/upcoming_revision"
+                            android:textColor="@color/ss_text_primary"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <!-- Balance the icon so number and label are centered in the card. -->
+                    <Space
+                        android:layout_width="28dp"
+                        android:layout_height="1dp"
+                        android:importantForAccessibility="no" />
                 </LinearLayout>
 
             </com.google.android.material.card.MaterialCardView>
@@ -238,17 +304,17 @@
             android:fontFamily="sans-serif-rounded"
             android:text="@string/revision_lessons"
             android:textColor="@color/ss_text_primary"
-            android:textSize="21sp"
+            android:textSize="17sp"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="5dp"
+            android:layout_marginTop="2dp"
             android:fontFamily="sans-serif"
             android:text="@string/revision_lessons_description"
             android:textColor="@color/ss_text_secondary"
-            android:textSize="14sp" />
+            android:textSize="12sp" />
 
         <FrameLayout
             android:layout_width="match_parent"
@@ -268,10 +334,10 @@
                 android:id="@+id/cardEmptyRevision"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_gravity="center"
+                android:layout_gravity="top"
                 android:visibility="gone"
                 app:cardBackgroundColor="@color/ss_surface"
-                app:cardCornerRadius="16dp"
+                app:cardCornerRadius="13dp"
                 app:cardElevation="0dp"
                 app:strokeColor="@color/ss_outline"
                 app:strokeWidth="1dp">
@@ -279,51 +345,72 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center"
                     android:orientation="vertical"
-                    android:padding="7dp">
+                    android:padding="9dp">
 
-                    <TextView
-                        android:layout_width="66dp"
-                        android:layout_height="66dp"
-                        android:fontFamily="sans-serif-rounded"
-                        android:gravity="center"
-                        android:text="✓"
-                        android:textColor="@color/ss_success"
-                        android:textSize="32sp"
-                        android:textStyle="bold" />
-
-                    <TextView
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="7dp"
-                        android:fontFamily="sans-serif-rounded"
-                        android:gravity="center"
-                        android:text="@string/no_revision_lessons"
-                        android:textColor="@color/ss_text_primary"
-                        android:textSize="18sp"
-                        android:textStyle="bold" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
 
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:fontFamily="sans-serif"
-                        android:gravity="center"
-                        android:lineSpacingExtra="2dp"
-                        android:text="@string/no_revision_lessons_description"
-                        android:textColor="@color/ss_text_secondary"
-                        android:textSize="14sp" />
+                        <com.google.android.material.card.MaterialCardView
+                            android:layout_width="34dp"
+                            android:layout_height="34dp"
+                            app:cardBackgroundColor="@color/ss_green_soft"
+                            app:cardCornerRadius="17dp"
+                            app:cardElevation="0dp"
+                            app:strokeWidth="0dp">
+
+                            <ImageView
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:padding="8dp"
+                                android:importantForAccessibility="no"
+                                app:srcCompat="@drawable/ic_study_check"
+                                app:tint="@color/ss_success" />
+                        </com.google.android.material.card.MaterialCardView>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="9dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="sans-serif-rounded"
+                                android:text="@string/no_revision_lessons"
+                                android:textColor="@color/ss_text_primary"
+                                android:textSize="15sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="3dp"
+                                android:fontFamily="sans-serif"
+                                android:text="@string/no_revision_lessons_description"
+                                android:textColor="@color/ss_text_secondary"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+                    </LinearLayout>
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/buttonBrowseSubjects"
                         style="@style/Widget.StudySaathi.Button.Primary"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="9dp"
+                        android:minHeight="44dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
                         android:text="@string/browse_subjects"
                         android:textAllCaps="false"
-                        android:textSize="15sp" />
+                        android:textSize="14sp"
+                        app:cornerRadius="11dp" />
 
                 </LinearLayout>
 
