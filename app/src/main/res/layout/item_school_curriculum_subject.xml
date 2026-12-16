@@ -171,6 +171,8 @@
                         android:textColor="@color/ss_text_secondary"
                         android:textSize="11sp" />
 
+
+
                 </LinearLayout>
 
                 <TextView
@@ -186,6 +188,14 @@
             </LinearLayout>
 
         </com.google.android.material.card.MaterialCardView>
+
+        <TextView
+            android:id="@+id/subjectStorageSummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:textSize="12sp"
+            android:textColor="?attr/colorOnSurfaceVariant" />
 
         <!-- Additive Content Setup 2.0 guidance. Existing actions remain intact. -->
         <LinearLayout

@@ -189,7 +189,7 @@ public final class BookChapterPageImportCoordinator {
                             @NonNull List<SchoolBookChapterPageEntity>
                                     existingPages
                     ) {
-                        if (!existingPages.isEmpty()) {
+                        if (!existingPages.isEmpty() && match.boundary.exactChapterRowId <= 0) {
                             importNextChapter(
                                     schoolBookRowId,
                                     ocrResult,
@@ -349,7 +349,7 @@ public final class BookChapterPageImportCoordinator {
 
         pageRepository.saveNewPagesForParentReview(
                 match.chapter.getChapterRowId(),
-                pageEntities,
+                pageEntities, match.boundary.anchorPageId, match.boundary.afterAnchor,
                 new SchoolBookChapterPageRepository
                         .SavePagesCallback() {
 
@@ -369,7 +369,7 @@ public final class BookChapterPageImportCoordinator {
                                 ocrResult,
                                 matches,
                                 matchIndex + 1,
-                                importedChapterCount + 1,
+                                importedChapterCount + (savedPageCount > 0 ? 1 : 0),
                                 importedPageCount
                                         + savedPageCount,
                                 protectedChapterCount,
@@ -544,6 +544,8 @@ public final class BookChapterPageImportCoordinator {
     public static final class BoundaryInput {
 
         private final long exactChapterRowId;
+        private final long anchorPageId;
+        private final boolean afterAnchor;
         private final int order;
 
         @NonNull
@@ -563,6 +565,11 @@ public final class BookChapterPageImportCoordinator {
 
         public BoundaryInput(long exactChapterRowId, int order, @NonNull String title,
                              int startPage, int endPage) {
+            this(exactChapterRowId, order, title, startPage, endPage, -1L, true);
+        }
+
+        public BoundaryInput(long exactChapterRowId, int order, @NonNull String title,
+                             int startPage, int endPage, long anchorPageId, boolean afterAnchor) {
             if (order <= 0
                     || title.trim().isEmpty()
                     || startPage <= 0
@@ -573,6 +580,8 @@ public final class BookChapterPageImportCoordinator {
             }
 
             this.exactChapterRowId = exactChapterRowId;
+            this.anchorPageId = anchorPageId;
+            this.afterAnchor = afterAnchor;
             this.order = order;
             this.title = title.trim();
             this.startPage = startPage;

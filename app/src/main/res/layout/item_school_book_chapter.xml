@@ -90,6 +90,8 @@
             android:textColor="#536174"
             android:textSize="13sp" />
 
+
+
         <TextView
             android:id="@+id/chapterProcessingStatusTextView"
             android:layout_width="wrap_content"
@@ -100,6 +102,14 @@
             android:textStyle="bold" />
 
     </LinearLayout>
+
+        <TextView
+            android:id="@+id/chapterStorageSummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:textSize="12sp"
+            android:textColor="?attr/colorOnSurfaceVariant" />
 
     <TextView
         android:id="@+id/chapterProgressTextView"

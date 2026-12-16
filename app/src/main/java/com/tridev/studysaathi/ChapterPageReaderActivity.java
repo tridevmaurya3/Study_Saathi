@@ -498,6 +498,9 @@ public final class ChapterPageReaderActivity
                                 + " of "
                                 + pages.size()
                 );
+        binding.chapterPageReaderCounterTextView.append("\n" + com.tridev.studysaathi.data.content.storage.MaterialStorageSummary.pageLabel(page)
+                + "\nChapter — " + com.tridev.studysaathi.data.content.storage.MaterialStorageSummary.pages(pages).label());
+
 
         binding.chapterPageReaderProgressIndicator
                 .setMax(100);
@@ -749,6 +752,7 @@ public final class ChapterPageReaderActivity
     private void showPageImage(
             @Nullable String imagePath
     ) {
+        com.tridev.studysaathi.ui.ScanPageUi.attach(this, binding.chapterPageReaderImageView, (android.net.Uri) null);
         binding.chapterPageReaderImageView
                 .setImageDrawable(null);
 
@@ -775,6 +779,10 @@ public final class ChapterPageReaderActivity
 
         binding.chapterPageReaderImageView
                 .setImageBitmap(bitmap);
+        List<android.net.Uri> originals = new ArrayList<>();
+        for (SchoolBookChapterPageEntity page : pages) originals.add(com.tridev.studysaathi.ui.ScanPageUi.uri(page.getPersistentPageImagePath()));
+        com.tridev.studysaathi.ui.ScanPageUi.attach(this, binding.chapterPageReaderImageView, originals, currentPageIndex);
+
     }
 
     @Nullable

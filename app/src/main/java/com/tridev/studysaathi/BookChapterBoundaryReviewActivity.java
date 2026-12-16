@@ -109,6 +109,30 @@ public final class BookChapterBoundaryReviewActivity
         setupList();
         setupButtons();
         showDetectionSummary();
+        ArrayList<String> paths = getIntent().getStringArrayListExtra("scan_preview_paths");
+        ArrayList<String> sizes = getIntent().getStringArrayListExtra("scan_digital_bytes");
+        if (paths != null && !paths.isEmpty()) {
+            android.widget.TextView link = new android.widget.TextView(this);
+            link.setText("View original scans · " + paths.size() + " pages");
+            link.setTextSize(14);
+            link.setGravity(android.view.Gravity.CENTER);
+            link.setPadding(8, 12, 8, 12);
+            android.view.ViewGroup parent = (android.view.ViewGroup) binding.chapterBoundaryReviewRecyclerView.getParent();
+            if (parent instanceof android.widget.LinearLayout) {
+                parent.addView(link, parent.indexOfChild(binding.chapterBoundaryReviewRecyclerView));
+                link.setOnClickListener(v -> {
+                    List<android.net.Uri> uris = new ArrayList<>();
+                    for (String path : paths) uris.add(com.tridev.studysaathi.ui.ScanPageUi.uri(path));
+                    String[] labels = new String[paths.size()];
+                    for (int i=0;i<paths.size();i++) {
+                        String digital = sizes != null && i < sizes.size() ? com.tridev.studysaathi.ui.ScanPageUi.size(Long.parseLong(sizes.get(i))) : "Pending";
+                        labels[i] = "Page " + (i+1) + " · " + com.tridev.studysaathi.ui.ScanPageUi.size(this, uris.get(i)) + " · Digital " + digital;
+                    }
+                    new MaterialAlertDialogBuilder(this).setTitle("Original scans").setItems(labels,
+                            (dialog, index) -> com.tridev.studysaathi.ui.ScanPageUi.show(this, uris, index)).setNegativeButton(android.R.string.cancel,null).show();
+                });
+            }
+        }
     }
 
     @SuppressWarnings("deprecation")

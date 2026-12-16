@@ -385,6 +385,7 @@ public final class BookCoverScanActivity extends AppCompatActivity {
                 );
 
         if (!hasImage) {
+            com.tridev.studysaathi.ui.ScanPageUi.attach(this, binding.imageSelectedBookCover, (android.net.Uri) null);
             binding.textSelectedImageSource
                     .setText(
                             "Camera या Gallery से cover चुनें"
@@ -403,6 +404,7 @@ public final class BookCoverScanActivity extends AppCompatActivity {
                     .setImageURI(
                             selectedBookCoverUri
                     );
+            com.tridev.studysaathi.ui.ScanPageUi.attach(this, binding.imageSelectedBookCover, selectedBookCoverUri);
 
             binding.textSelectedImageSource
                     .setText(

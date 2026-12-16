@@ -176,6 +176,8 @@ public final class BookContentsReviewActivity
                 });
 
         binding.viewContentsOriginalButton.setOnClickListener(view -> showOriginalImage());
+        if (scanResult != null) binding.viewContentsOriginalButton.setText("View Original · " +
+                com.tridev.studysaathi.ui.ScanPageUi.size(this, com.tridev.studysaathi.ui.ScanPageUi.uri(scanResult.getSourceImagePath())));
         binding.toggleRawOcrTextButton
                 .setOnClickListener(view ->
                         toggleRawOcrText()
@@ -612,17 +614,7 @@ public final class BookContentsReviewActivity
         if (scanResult == null || scanResult.getSourceImagePath().isEmpty()) return;
         String source = scanResult.getSourceImagePath();
         Uri uri = source.startsWith("/") ? Uri.fromFile(new java.io.File(source)) : Uri.parse(source);
-        ImageView image = new ImageView(this);
-        image.setAdjustViewBounds(true);
-        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        image.setMaxHeight(Math.round(getResources().getDisplayMetrics().heightPixels * .65f));
-        image.setImageURI(uri);
-        if (image.getDrawable() == null) {
-            Toast.makeText(this, R.string.study_scan_original_missing, Toast.LENGTH_SHORT).show();
-            return;
-        }
-        new MaterialAlertDialogBuilder(this).setTitle(R.string.study_scan_original)
-                .setView(image).setPositiveButton(android.R.string.ok, null).show();
+        com.tridev.studysaathi.ui.ScanPageUi.show(this, uri);
     }
 
     private void toggleRawOcrText() {

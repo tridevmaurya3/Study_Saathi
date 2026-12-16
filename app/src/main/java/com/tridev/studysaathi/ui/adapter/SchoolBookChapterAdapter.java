@@ -157,6 +157,7 @@ public final class SchoolBookChapterAdapter
 
         @NonNull
         private final ItemSchoolBookChapterBinding binding;
+        private long boundStorageChapterId;
 
         private ChapterViewHolder(
                 @NonNull ItemSchoolBookChapterBinding binding
@@ -172,6 +173,19 @@ public final class SchoolBookChapterAdapter
         private void bind(
                 @NonNull SchoolBookChapterEntity chapter
         ) {
+            boundStorageChapterId = chapter.getChapterRowId();
+            binding.chapterStorageSummary.setText("Loading storage…");
+            long storageId = boundStorageChapterId;
+            android.content.Context context = binding.getRoot().getContext().getApplicationContext();
+            com.tridev.studysaathi.data.local.database.StudySaathiDatabase.databaseWriteExecutor.execute(() -> {
+                String label;
+                try { label = com.tridev.studysaathi.data.content.storage.MaterialStorageSummary.chapter(context, storageId).label(); }
+                catch (Exception error) { label = "Storage unavailable"; }
+                final String summary = label;
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                    if (boundStorageChapterId == storageId) binding.chapterStorageSummary.setText(summary);
+                });
+            });
             bindChapterIdentity(
                     chapter
             );
@@ -464,6 +478,7 @@ public final class SchoolBookChapterAdapter
                             }
                     );
 
+            binding.scanChapterButton.setText("+ Add Pages");
             binding.scanChapterButton.setOnClickListener(view -> actionListener.onScanChapter(chapter));
             binding.editChapterButton
                     .setOnClickListener(view ->

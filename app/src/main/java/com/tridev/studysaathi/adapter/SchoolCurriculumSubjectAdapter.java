@@ -906,6 +906,18 @@ public final class SchoolCurriculumSubjectAdapter
             boundSubjectRowId =
                     schoolSubject.getSubjectRowId();
 
+            long storageId = boundSubjectRowId;
+            binding.subjectStorageSummary.setText("Loading storage…");
+            android.content.Context context = binding.getRoot().getContext().getApplicationContext();
+            com.tridev.studysaathi.data.local.database.StudySaathiDatabase.databaseWriteExecutor.execute(() -> {
+                String label;
+                try { label = com.tridev.studysaathi.data.content.storage.MaterialStorageSummary.subject(context, storageId).label(); }
+                catch (Exception error) { label = "Storage unavailable"; }
+                final String summary = label;
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                    if (boundSubjectRowId == storageId) binding.subjectStorageSummary.setText(summary);
+                });
+            });
             boundPrimaryBook = null;
             binding.buttonAddCurriculumSubjectChapter.setVisibility(View.GONE);
             boundSetupStatus = null;
@@ -983,7 +995,7 @@ public final class SchoolCurriculumSubjectAdapter
                     );
 
             binding.buttonChangeCurriculumSubjectBook.setOnClickListener(
-                    view -> openBookScannerDirectly(schoolSubject));
+                    view -> actionListener.onScanBookClicked(schoolSubject));
             binding.buttonAddCurriculumSubjectChapter.setOnClickListener(view -> {
                 SchoolBookEntity book = boundPrimaryBook;
                 ComponentActivity activity = hostActivity;

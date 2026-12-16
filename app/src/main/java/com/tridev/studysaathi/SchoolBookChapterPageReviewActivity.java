@@ -149,6 +149,26 @@ public final class SchoolBookChapterPageReviewActivity
     }
 
     private void setupButtons() {
+        android.widget.Button addPages = new android.widget.Button(this);
+        addPages.setText("+ Add Missing Pages");
+        addPages.setAllCaps(false);
+        android.view.ViewGroup host = (android.view.ViewGroup) binding.chapterPageReviewSourceCard.getParent();
+        if (host instanceof android.widget.LinearLayout) {
+            host.addView(addPages, host.indexOfChild(binding.chapterPageReviewSourceCard));
+            addPages.setOnClickListener(view -> new com.tridev.studysaathi.data.repository.SchoolBookChapterRepository(this)
+                    .getChapterByRowId(chapterRowId, new com.tridev.studysaathi.data.repository.SchoolBookChapterRepository.SingleChapterCallback() {
+                        @Override public void onSuccess(@androidx.annotation.Nullable com.tridev.studysaathi.data.local.entity.SchoolBookChapterEntity chapter) {
+                            if (chapter != null && !isFinishing()) {
+                                startActivity(BookLearningImportActivity.createChapterIntent(
+                                        SchoolBookChapterPageReviewActivity.this, chapter.getBookRowId(), chapter));
+                            }
+                        }
+                        @Override public void onError(@NonNull Exception error) {
+                            android.widget.Toast.makeText(SchoolBookChapterPageReviewActivity.this,
+                                    "Could not load chapter", android.widget.Toast.LENGTH_SHORT).show();
+                        }
+                    }));
+        }
         binding.chapterPageReviewPreviousButton
                 .setOnClickListener(
                         ignored -> moveToPage(
@@ -177,6 +197,13 @@ public final class SchoolBookChapterPageReviewActivity
                 .setOnClickListener(
                         ignored -> approveAllPages()
                 );
+    }
+
+    private boolean reviewResumed;
+    @Override protected void onResume() {
+        super.onResume();
+        if (reviewResumed && chapterRowId > 0) loadPages();
+        reviewResumed = true;
     }
 
     private void loadPages() {
@@ -266,6 +293,9 @@ public final class SchoolBookChapterPageReviewActivity
                                 + " • Source page "
                                 + page.getSourceDocumentPageNumber()
                 );
+        binding.chapterPageReviewCounterTextView.append("\n" + com.tridev.studysaathi.data.content.storage.MaterialStorageSummary.pageLabel(page)
+                + "\nChapter — " + com.tridev.studysaathi.data.content.storage.MaterialStorageSummary.pages(pages).label());
+
 
         binding.chapterPageReviewSourceLabelTextView
                 .setText(
@@ -772,6 +802,7 @@ public final class SchoolBookChapterPageReviewActivity
     private void showPageImage(
             @Nullable String imagePath
     ) {
+        com.tridev.studysaathi.ui.ScanPageUi.attach(this, binding.chapterPageReviewImageView, (android.net.Uri) null);
         binding.chapterPageReviewImageView
                 .setImageDrawable(null);
 
@@ -807,6 +838,10 @@ public final class SchoolBookChapterPageReviewActivity
 
         binding.chapterPageReviewImageView
                 .setImageBitmap(bitmap);
+        List<android.net.Uri> originals = new ArrayList<>();
+        for (SchoolBookChapterPageEntity page : pages) originals.add(com.tridev.studysaathi.ui.ScanPageUi.uri(page.getPersistentPageImagePath()));
+        com.tridev.studysaathi.ui.ScanPageUi.attach(this, binding.chapterPageReviewImageView, originals, currentPageIndex);
+
     }
 
     @Nullable

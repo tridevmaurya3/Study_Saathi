@@ -1544,16 +1544,9 @@ public final class SchoolCurriculumSetupActivity extends AppCompatActivity imple
             showError("Valid school subject उपलब्ध नहीं है।");
             return;
         }
-        String subjectName = getSubjectDisplayName(schoolSubject);
         String existingBookName = safeText(schoolSubject.getBookName());
-        String message;
-        if (existingBookName.isEmpty()) {
-            message = subjectName + " में पढ़ाई जा रही exact school book जोड़ें।";
-        } else {
-            message = "अभी जुड़ी book: " + existingBookName + "\n\nनई book confirm होने तक मौजूदा book सुरक्षित रहेगी।";
-        }
         String[] options = new String[]{"Scan / Search Book Online", "Add Book Manually"};
-        new MaterialAlertDialogBuilder(this).setTitle(existingBookName.isEmpty() ? "Add Exact School Book" : "Change Exact School Book").setMessage(message).setItems(options, (dialog, selectedOption) -> {
+        new MaterialAlertDialogBuilder(this).setTitle(existingBookName.isEmpty() ? "Add Exact School Book" : "Change Book · " + existingBookName + "\nCurrent book remains safe until confirmed").setItems(options, (dialog, selectedOption) -> {
             if (selectedOption == 0) {
                 launchOnlineBookScan(schoolSubject);
             } else {

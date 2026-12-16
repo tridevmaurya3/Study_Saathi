@@ -120,6 +120,8 @@ public final class BookLearningImportActivity
     private boolean openingScanner;
     private boolean savingScan;
     private long targetChapterId;
+    private long reviewChapterId;
+    private String reviewChapterTitle;
     private String targetChapterTitle;
     private ScanDraftStore scanDraftStore;
     private static final ExecutorService SCAN_STORAGE = Executors.newSingleThreadExecutor();
@@ -229,6 +231,9 @@ public final class BookLearningImportActivity
             binding.bookScanDraftStatus.setText(count == ScanDraftStore.MAX_PAGES
                     ? getString(R.string.study_scan_limit)
                     : getString(R.string.study_scan_resume, count, count + 1));
+            long total = 0;
+            for (File file : savedScanFiles) total += file.length();
+            binding.bookScanDraftStatus.append("\nScanned: " + com.tridev.studysaathi.ui.ScanPageUi.size(total) + " · Digital: Pending");
         }
         binding.discardBookScanDraft.setVisibility(count == 0 ? View.GONE : View.VISIBLE);
         binding.useBookScanDraft.setVisibility(count > 0 && scannedPages.isEmpty() ? View.VISIBLE : View.GONE);
@@ -288,7 +293,13 @@ public final class BookLearningImportActivity
             remove.setOnClickListener(view -> confirmDeleteDraftPage(file, pageNumber));
             tile.addView(preview);
             TextView label = new TextView(this);
-            label.setText(getString(R.string.study_scan_draft_page_label, i + 1));
+            label.setText(getString(R.string.study_scan_draft_page_label, i + 1)
+                    + "\n" + com.tridev.studysaathi.ui.ScanPageUi.size(file.length()));
+            List<Uri> previewUris = new ArrayList<>();
+            for (File source : files) previewUris.add(Uri.fromFile(source));
+            int previewIndex = i;
+            page.setOnClickListener(view -> com.tridev.studysaathi.ui.ScanPageUi.show(this, previewUris, previewIndex));
+            page.setContentDescription("Page " + pageNumber + " · Open full screen");
             label.setGravity(Gravity.CENTER);
             tile.addView(label, new LinearLayout.LayoutParams(-1, -2));
             thumbnails.addView(tile, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -579,6 +590,10 @@ public final class BookLearningImportActivity
                                 return;
                             }
 
+                            if (latestOcrResult != null && !latestOcrResult.getPages().isEmpty()) {
+                                assignCurrentScanToChapter();
+                                return;
+                            }
                             prepareChapterDetection();
                         }
                 );
@@ -600,6 +615,7 @@ public final class BookLearningImportActivity
 
     private void resetImportPreview() {
         latestOcrResult = null;
+        reviewChapterId = 0;
         binding.assignBookScanToChapter.setVisibility(View.GONE);
         latestBoundaryResult = null;
         draftsReadyForReview = false;
@@ -905,18 +921,23 @@ public final class BookLearningImportActivity
                         }
 
                         latestOcrResult = result;
-                        if (targetChapterId > 0 && !result.getPages().isEmpty()) {
-                            int first = result.getPages().get(0).getPageNumber();
-                            int last = result.getPages().get(result.getPages().size() - 1).getPageNumber();
-                            savePageDrafts(result, java.util.Collections.singletonList(
-                                    new BookChapterPageImportCoordinator.BoundaryInput(
-                                            targetChapterId, 1, targetChapterTitle, first, last)));
-                            return;
-                        }
+                        extractingPages = false;
+                        setSelectionControlsEnabled(true);
                         binding.assignBookScanToChapter.setVisibility(View.VISIBLE);
-                        detectChapterBoundaries(
-                                result
-                        );
+                        binding.assignBookScanToChapter.setText("Assign to Page / Chapter");
+                        binding.startBookLearningImportButton.setText("Choose Page / Chapter");
+                        binding.bookLearningImportProgressTitleTextView.setText("OCR complete");
+                        binding.bookLearningImportProgressMessageTextView.setText(
+                                result.getPages().size() + " pages ready to assign");
+                        long scannedBytes = 0, digitalBytes = 0;
+                        for (BookPageOcrScanner.PageOcrText page : result.getPages()) {
+                            scannedBytes += Math.max(0, com.tridev.studysaathi.ui.ScanPageUi.bytes(BookLearningImportActivity.this, com.tridev.studysaathi.ui.ScanPageUi.uri(page.getPageImagePath())));
+                            digitalBytes += com.tridev.studysaathi.data.content.storage.MaterialStorageSummary.textBytes(page.getCombinedText());
+                        }
+                        binding.bookLearningImportProgressMessageTextView.append("\nScanned: "
+                                + com.tridev.studysaathi.ui.ScanPageUi.size(scannedBytes) + " · Digital: " + com.tridev.studysaathi.ui.ScanPageUi.size(digitalBytes));
+                        if (!result.getPages().isEmpty()) assignCurrentScanToChapter();
+                        else showMessage("No readable pages. Your scan draft is safe.");
                     }
 
                     @Override
@@ -1235,6 +1256,16 @@ public final class BookLearningImportActivity
                                 bookTitle
                         );
 
+        if (latestOcrResult != null) {
+            ArrayList<String> paths = new ArrayList<>();
+            ArrayList<String> sizes = new ArrayList<>();
+            for (BookPageOcrScanner.PageOcrText page : latestOcrResult.getPages()) {
+                paths.add(page.getPageImagePath());
+                sizes.add(com.tridev.studysaathi.data.content.storage.MaterialStorageSummary.textBytes(page.getCombinedText()) + "");
+            }
+            intent.putStringArrayListExtra("scan_preview_paths", paths);
+            intent.putStringArrayListExtra("scan_digital_bytes", sizes);
+        }
         try {
             boundaryReviewLauncher.launch(intent);
         } catch (RuntimeException exception) {
@@ -1317,40 +1348,147 @@ public final class BookLearningImportActivity
         importPageWiseChapterDrafts();
     }
 
+    private boolean canAssign(BookPageOcrScanner.BookOcrResult result) {
+        return canUpdateScreen() && result == latestOcrResult && !extractingPages && !draftsReadyForReview;
+    }
+
     private void assignCurrentScanToChapter() {
         BookPageOcrScanner.BookOcrResult result = latestOcrResult;
-        if (result == null || result.getPages().isEmpty() || extractingPages || draftsReadyForReview) return;
+        if (result == null || result.getPages().isEmpty() || !canAssign(result)) return;
+        new MaterialAlertDialogBuilder(this).setTitle("Add scanned pages to")
+                .setItems(new String[]{"Existing page (insert before / after)",
+                        "Existing chapter (add more pages)", "New chapter", "Detect book chapter ranges", "View original scanned pages"},
+                        (dialog, choice) -> {
+                            if (!canAssign(result)) return;
+                            if (choice == 2) createScanChapter(result);
+                            else if (choice == 3) { reviewChapterId = 0; detectChapterBoundaries(result); }
+                            else if (choice == 4) {
+                                List<Uri> originals = new ArrayList<>();
+                                for (BookPageOcrScanner.PageOcrText page : result.getPages())
+                                    originals.add(com.tridev.studysaathi.ui.ScanPageUi.uri(page.getPageImagePath()));
+                                com.tridev.studysaathi.ui.ScanPageUi.show(this, originals, 0);
+                            }
+                            else selectScanChapter(result, choice == 0);
+                        }).setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    private void selectScanChapter(BookPageOcrScanner.BookOcrResult result, boolean insert) {
         chapterRepository.getChaptersForBook(bookRowId, new SchoolBookChapterRepository.ChaptersCallback() {
             @Override public void onSuccess(@NonNull List<SchoolBookChapterEntity> chapters) {
-                if (!canUpdateScreen() || result != latestOcrResult || extractingPages
-                        || draftsReadyForReview) return;
-                if (chapters.isEmpty()) {
-                    showMessage(getString(R.string.study_scan_needs_chapter));
-                    return;
-                }
+                if (!canAssign(result)) return;
+                if (chapters.isEmpty()) { showMessage("No chapter exists. Create a new chapter."); return; }
                 String[] titles = new String[chapters.size()];
-                for (int i = 0; i < chapters.size(); i++) {
-                    titles[i] = chapters.get(i).getChapterLabel() + " · "
-                            + chapters.get(i).getDisplayTitle();
-                }
-                new MaterialAlertDialogBuilder(BookLearningImportActivity.this)
-                        .setTitle(R.string.study_scan_assign_chapter).setItems(titles, (dialog, which) -> {
-                            if (result != latestOcrResult || extractingPages || draftsReadyForReview) return;
+                for (int i = 0; i < chapters.size(); i++) titles[i] =
+                        chapters.get(i).getChapterLabel() + " · " + chapters.get(i).getDisplayTitle();
+                new MaterialAlertDialogBuilder(BookLearningImportActivity.this).setTitle("Select chapter")
+                        .setItems(titles, (dialog, which) -> {
+                            if (!canAssign(result)) return;
                             SchoolBookChapterEntity chapter = chapters.get(which);
-                            int first = result.getPages().get(0).getPageNumber();
-                            int last = result.getPages().get(result.getPages().size() - 1).getPageNumber();
-                            if (importRequest != null) importRequest.markExtractingContent();
-                            savePageDrafts(result, java.util.Collections.singletonList(
-                                    new BookChapterPageImportCoordinator.BoundaryInput(
-                                            chapter.getChapterRowId(), which + 1,
-                                            chapter.getDisplayTitle(), first, last)));
+                            if (insert) choosePagePosition(result, chapter);
+                            else confirmScanDestination(result, chapter, -1L, true);
                         }).setNegativeButton(android.R.string.cancel, null).show();
             }
-
-            @Override public void onError(@NonNull Exception exception) {
-                if (canUpdateScreen()) showMessage(getString(R.string.study_scan_needs_chapter));
-            }
+            @Override public void onError(@NonNull Exception error) { if (canUpdateScreen()) showMessage(readableMessage(error, "Cannot load chapters.")); }
         });
+    }
+
+    private void choosePagePosition(BookPageOcrScanner.BookOcrResult result, SchoolBookChapterEntity chapter) {
+        new com.tridev.studysaathi.data.repository.SchoolBookChapterPageRepository(this)
+                .getPagesForChapter(chapter.getChapterRowId(), new com.tridev.studysaathi.data.repository.SchoolBookChapterPageRepository.PagesCallback() {
+                    @Override public void onSuccess(@NonNull List<com.tridev.studysaathi.data.local.entity.SchoolBookChapterPageEntity> pages) {
+                        if (!canAssign(result)) return;
+                        if (pages.isEmpty()) { confirmScanDestination(result, chapter, -1L, true); return; }
+                        String[] labels = new String[pages.size()];
+                        for (int i = 0; i < pages.size(); i++) labels[i] = "Page " + pages.get(i).getPageOrder()
+                                + " · " + pages.get(i).getPageTitle();
+                        new MaterialAlertDialogBuilder(BookLearningImportActivity.this).setTitle("Choose existing page")
+                                .setItems(labels, (dialog, index) -> {
+                                    long anchor = pages.get(index).getChapterPageRowId();
+                                    new MaterialAlertDialogBuilder(BookLearningImportActivity.this)
+                                            .setTitle("Insert scanned pages")
+                                            .setItems(new String[]{"Before selected page", "After selected page"},
+                                                    (d, position) -> confirmScanDestination(result, chapter, anchor, position == 1))
+                                            .setNegativeButton(android.R.string.cancel, null).show();
+                                }).setNegativeButton(android.R.string.cancel, null).show();
+                    }
+                    @Override public void onError(@NonNull Exception error) { if (canUpdateScreen()) showMessage(readableMessage(error, "Cannot load pages.")); }
+                });
+    }
+
+    private void confirmScanDestination(BookPageOcrScanner.BookOcrResult result,
+            SchoolBookChapterEntity chapter, long anchor, boolean after) {
+        if (!canAssign(result)) return;
+        new MaterialAlertDialogBuilder(this).setTitle("Add " + result.getPages().size() + " pages")
+                .setMessage(chapter.getDisplayTitle() + "\nExisting pages and approvals will remain intact.")
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton("Save for review", (dialog, which) -> saveToExactChapter(result, chapter, anchor, after)).show();
+    }
+
+    private void saveToExactChapter(BookPageOcrScanner.BookOcrResult result,
+            SchoolBookChapterEntity chapter, long anchor, boolean after) {
+        if (!canAssign(result)) return;
+        reviewChapterId = chapter.getChapterRowId();
+        reviewChapterTitle = chapter.getDisplayTitle();
+        int first = result.getPages().get(0).getPageNumber();
+        int last = result.getPages().get(result.getPages().size() - 1).getPageNumber();
+        if (importRequest != null) importRequest.markExtractingContent();
+        savePageDrafts(result, java.util.Collections.singletonList(
+                new BookChapterPageImportCoordinator.BoundaryInput(reviewChapterId,
+                        Math.max(1, chapter.getSortOrder()), reviewChapterTitle, first, last, anchor, after)));
+    }
+
+    private void createScanChapter(BookPageOcrScanner.BookOcrResult result) {
+        android.widget.EditText title = new android.widget.EditText(this);
+        title.setSingleLine(true);
+        title.setHint("Chapter title");
+        LinearLayout container = new LinearLayout(this);
+        container.setPadding(draftDp(20), draftDp(8), draftDp(20), 0);
+        container.addView(title, new LinearLayout.LayoutParams(-1, -2));
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle("Create new chapter").setView(container)
+                .setNegativeButton(android.R.string.cancel, null).setPositiveButton("Create & add pages", null).create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    String value = title.getText().toString().trim();
+                    if (value.isEmpty()) { title.setError("Enter chapter title"); return; }
+                    if (!canAssign(result)) { dialog.dismiss(); return; }
+                    dialog.dismiss();
+                    extractingPages = true;
+                    setSelectionControlsEnabled(false);
+                    chapterRepository.getNextSortOrder(bookRowId, new SchoolBookChapterRepository.SortOrderCallback() {
+                        @Override public void onSuccess(int order) {
+                            if (!canUpdateScreen() || result != latestOcrResult) return;
+                            SchoolBookChapterEntity chapter = new SchoolBookChapterEntity();
+                            chapter.setBookRowId(bookRowId);
+                            chapter.setChapterId(SchoolBookChapterEntity.createChapterId());
+                            chapter.setChapterNumber(String.valueOf(Math.max(1, order)));
+                            chapter.setChapterTitleEnglish(value);
+                            chapter.setSortOrder(order);
+                            chapter.setContentSource(SchoolBookChapterEntity.CONTENT_SOURCE_PARENT_MANUAL);
+                            chapter.setCreatedAt(System.currentTimeMillis());
+                            chapter.setUpdatedAt(System.currentTimeMillis());
+                            chapterRepository.insertChapter(chapter, new SchoolBookChapterRepository.InsertChapterCallback() {
+                                @Override public void onSuccess(long id) {
+                                    if (!canUpdateScreen()) return;
+                                    extractingPages = false;
+                                    setSelectionControlsEnabled(true);
+                                    chapter.setChapterRowId(id);
+                                    saveToExactChapter(result, chapter, -1L, true);
+                                }
+                                @Override public void onError(@NonNull Exception error) { failChapterCreation(error); }
+                            });
+                        }
+                        @Override public void onError(@NonNull Exception error) { failChapterCreation(error); }
+                    });
+                }));
+        dialog.show();
+    }
+
+    private void failChapterCreation(Exception error) {
+        if (!canUpdateScreen()) return;
+        extractingPages = false;
+        setSelectionControlsEnabled(true);
+        showMessage(readableMessage(error, "Could not create chapter. Scan draft is safe."));
     }
 
     private void importPageWiseChapterDrafts() {
@@ -1541,15 +1679,17 @@ public final class BookLearningImportActivity
                                         "Step 3 • Review Saved Chapters"
                                 );
 
-                        draftsReadyForReview = targetChapterId == 0 || result.getImportedPageCount() > 0;
+                        draftsReadyForReview = result.getImportedPageCount() > 0;
                         if (!draftsReadyForReview) {
-                            binding.startBookLearningImportButton.setText(R.string.study_scan_read_review);
-                            showMessage("This chapter already has material or could not be matched. The source is preserved.");
+                            binding.startBookLearningImportButton.setText("Choose Chapter / Retry");
+                            latestBoundaryResult = null;
+                            binding.assignBookScanToChapter.setVisibility(View.VISIBLE);
+                            showMessage("No new pages saved. Choose an exact chapter or check duplicate pages. Scan draft is safe.");
                         }
 
                         binding.bookLearningImportProgressTitleTextView
                                 .setText(
-                                        "Page-wise drafts ready"
+                                        draftsReadyForReview ? "Page-wise drafts ready" : "No new pages saved"
                                 );
 
                         binding.bookLearningImportProgressMessageTextView
@@ -1559,9 +1699,10 @@ public final class BookLearningImportActivity
                                                 + result.getImportedPageCount()
                                                 + " pages saved for Parent review. "
                                                 + result.getProtectedChapterCount()
-                                                + " chapters kept unchanged. "
+                                                + " chapters need an explicit target. "
                                                 + result.getUnmatchedChapterCount()
                                                 + " chapters could not be matched."
+                                                + (result.getImportedPageCount() == 0 ? "\nSource scan retained. Select a chapter or check for duplicate pages." : "")
                                 );
 
                         showMessage(
@@ -1841,8 +1982,8 @@ public final class BookLearningImportActivity
     }
 
     private void openSavedChaptersForReview() {
-        Intent reviewIntent = targetChapterId > 0
-                ? SchoolBookChapterPageReviewActivity.createIntent(this, targetChapterId, targetChapterTitle)
+        Intent reviewIntent = reviewChapterId > 0
+                ? SchoolBookChapterPageReviewActivity.createIntent(this, reviewChapterId, reviewChapterTitle)
                 : SchoolBookChaptersActivity.createContentReviewIntent(
                         this,
                         bookRowId,

@@ -28,6 +28,10 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import static org.junit.Assert.*;
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static androidx.test.espresso.action.ViewActions.click;
 
 @RunWith(AndroidJUnit4.class)
 public class ChapterScanImportTest {
@@ -76,6 +80,9 @@ public class ChapterScanImportTest {
                 }
                 assertTrue("The two saved pages should be available on launch", clicked.get());
 
+                clickDialogOption("Existing chapter (add more pages)", 120_000);
+                clickDialogOption(target.getChapterLabel() + " · " + target.getDisplayTitle(), 10_000);
+                clickDialogOption("Save for review", 10_000);
                 List<SchoolBookChapterPageEntity> pages = db.schoolBookChapterPageDao().getPagesForChapter(chapterId);
                 timeout = System.currentTimeMillis() + 120_000;
                 while (pages.size() < 2 && System.currentTimeMillis() < timeout) {
@@ -86,6 +93,32 @@ public class ChapterScanImportTest {
                 assertTrue(db.schoolBookChapterPageDao().getPagesForChapter(otherId).isEmpty());
                 assertEquals(1, pages.get(0).getSourceDocumentPageNumber());
                 assertEquals(2, pages.get(1).getSourceDocumentPageNumber());
+                // Finalized chapters must remain editable via explicit insert/append.
+                for (SchoolBookChapterPageEntity page : pages) {
+                    db.schoolBookChapterPageDao().updateParentApproval(page.getChapterPageRowId(), true, System.currentTimeMillis());
+                }
+                long oldFirst = pages.get(0).getChapterPageRowId();
+                long oldSecond = pages.get(1).getChapterPageRowId();
+                SchoolBookChapterPageEntity added = new SchoolBookChapterPageEntity();
+                added.setExplanationEnglish("Missing page");
+                java.util.concurrent.CountDownLatch saved = new java.util.concurrent.CountDownLatch(1);
+                java.util.concurrent.atomic.AtomicReference<Exception> error = new java.util.concurrent.atomic.AtomicReference<>();
+                new com.tridev.studysaathi.data.repository.SchoolBookChapterPageRepository(context)
+                        .saveNewPagesForParentReview(chapterId, java.util.Collections.singletonList(added), oldSecond, false,
+                                new com.tridev.studysaathi.data.repository.SchoolBookChapterPageRepository.SavePagesCallback() {
+                                    @Override public void onSuccess(int count) { if (count != 1) error.set(new IllegalStateException("Wrong saved count")); saved.countDown(); }
+                                    @Override public void onError(Exception exception) { error.set(exception); saved.countDown(); }
+                                });
+                assertTrue(saved.await(15, java.util.concurrent.TimeUnit.SECONDS));
+                assertNull(error.get());
+                pages = db.schoolBookChapterPageDao().getPagesForChapter(chapterId);
+                assertEquals(3, pages.size());
+                assertEquals(oldFirst, pages.get(0).getChapterPageRowId());
+                assertEquals(oldSecond, pages.get(2).getChapterPageRowId());
+                assertEquals(2, pages.get(1).getPageOrder());
+                assertTrue(pages.get(0).isParentApproved());
+                assertFalse(pages.get(1).isParentApproved());
+                assertTrue(pages.get(2).isParentApproved());
                 for (SchoolBookChapterPageEntity page : pages) {
                     String path = page.getPersistentPageImagePath();
                     if (!path.isEmpty()) new java.io.File(path).delete();
@@ -117,7 +150,7 @@ public class ChapterScanImportTest {
                             TextView status = activity.findViewById(R.id.bookScanDraftStatus);
                             Button process = activity.findViewById(R.id.startBookLearningImportButton);
                             restored.set(process.isEnabled()
-                                    && status.getText().toString().equals(
+                                    && status.getText().toString().startsWith(
                                             activity.getString(R.string.study_scan_resume, 50, 51))
                                     && process.getText().toString().equals(
                                             activity.getString(R.string.study_scan_process, 50)));
@@ -130,6 +163,19 @@ public class ChapterScanImportTest {
         } finally {
             draft.clearIfUnchanged(draft.pages());
         }
+    }
+
+    private static void clickDialogOption(String label, long timeoutMs) throws Exception {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        while (System.currentTimeMillis() < deadline) {
+            try {
+                onView(withText(label)).inRoot(isDialog()).perform(click());
+                return;
+            } catch (androidx.test.espresso.NoMatchingViewException | androidx.test.espresso.NoMatchingRootException ignored) {
+                Thread.sleep(250);
+            }
+        }
+        fail("Dialog option not found: " + label);
     }
 
     private static SchoolBookChapterEntity insertChapter(StudySaathiDatabase db, long bookId, String number) {

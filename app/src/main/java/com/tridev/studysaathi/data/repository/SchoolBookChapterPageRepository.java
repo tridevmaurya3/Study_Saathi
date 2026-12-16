@@ -108,26 +108,59 @@ public final class SchoolBookChapterPageRepository {
             @NonNull List<SchoolBookChapterPageEntity> pages,
             @NonNull SavePagesCallback callback
     ) {
+        saveNewPagesForParentReview(chapterRowId, pages, -1L, true, callback);
+    }
+
+    /** Append or insert next to a stable existing page ID without deleting old content. */
+    public void saveNewPagesForParentReview(long chapterRowId,
+            @NonNull List<SchoolBookChapterPageEntity> pages, long anchorPageId,
+            boolean afterAnchor, @NonNull SavePagesCallback callback) {
         execute(() -> {
             validateChapterRowId(chapterRowId);
-
-            ArrayList<SchoolBookChapterPageEntity>
-                    preparedPages =
-                    preparePages(
-                            chapterRowId,
-                            pages
-                    );
-
-            List<Long> insertedIds =
-                    pageDao.insertPages(
-                            preparedPages
-                    );
-
-            mainThreadHandler.post(
-                    () -> callback.onSuccess(
-                            insertedIds.size()
-                    )
-            );
+            int saved = database.runInTransaction(() -> {
+                List<SchoolBookChapterPageEntity> old = pageDao.getPagesForChapter(chapterRowId);
+                int order = pageDao.getMaximumPageOrder(chapterRowId) + 1;
+                if (anchorPageId >= 0) {
+                    if (anchorPageId == 0) {
+                        order = 1;
+                    } else {
+                        SchoolBookChapterPageEntity anchor = pageDao.getPageByRowId(anchorPageId);
+                        if (anchor == null || anchor.getChapterRowId() != chapterRowId) {
+                            throw new IllegalStateException("Selected page is no longer available.");
+                        }
+                        order = anchor.getPageOrder() + (afterAnchor ? 1 : 0);
+                    }
+                }
+                ArrayList<SchoolBookChapterPageEntity> newPages = preparePages(chapterRowId, pages);
+                // A retry of the exact same source file must not create duplicate pages.
+                java.util.HashSet<String> storedImages = new java.util.HashSet<>();
+                java.util.HashSet<String> existingHashes = new java.util.HashSet<>();
+                for (SchoolBookChapterPageEntity page : old) {
+                    if (!page.getPersistentPageImagePath().isEmpty()) {
+                        storedImages.add(page.getPersistentPageImagePath());
+                        String hash = scanHash(page.getPersistentPageImagePath());
+                        if (hash != null) existingHashes.add(hash);
+                    }
+                }
+                newPages.removeIf(page -> !page.getPersistentPageImagePath().isEmpty()
+                        && (!storedImages.add(page.getPersistentPageImagePath())
+                        || existingHashes.contains(scanHash(page.getPersistentPageImagePath()))));
+                if (newPages.isEmpty()) return 0;
+                final int insertion = order;
+                // Descending updates avoid collisions on the unique chapter/page_order index.
+                for (int i = old.size() - 1; i >= 0; i--) {
+                    SchoolBookChapterPageEntity page = old.get(i);
+                    if (page.getPageOrder() >= insertion) {
+                        page.setPageOrder(page.getPageOrder() + newPages.size());
+                        ensureUpdated(pageDao.updatePage(page));
+                    }
+                }
+                for (int i = 0; i < newPages.size(); i++) {
+                    newPages.get(i).setPageOrder(insertion + i);
+                }
+                return pageDao.insertPages(newPages).size();
+            });
+            mainThreadHandler.post(() -> callback.onSuccess(saved));
         }, callback::onError);
     }
 
@@ -273,6 +306,17 @@ public final class SchoolBookChapterPageRepository {
         }
 
         return preparedPages;
+    }
+
+    @Nullable
+    private static String scanHash(String path) {
+        try (java.io.FileInputStream stream = new java.io.FileInputStream(path)) {
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[32768];
+            int count;
+            while ((count = stream.read(buf)) != -1) digest.update(buf, 0, count);
+            return android.util.Base64.encodeToString(digest.digest(), android.util.Base64.NO_WRAP);
+        } catch (Exception ignored) { return null; }
     }
 
     private void execute(

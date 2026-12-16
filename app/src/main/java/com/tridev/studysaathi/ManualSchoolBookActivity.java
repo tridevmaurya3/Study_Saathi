@@ -902,6 +902,7 @@ public final class ManualSchoolBookActivity
                 );
 
         if (!coverAvailable) {
+            com.tridev.studysaathi.ui.ScanPageUi.attach(this, binding.imageManualBookCover, (android.net.Uri)null);
             binding.imageManualBookCover
                     .setImageDrawable(
                             null
@@ -922,6 +923,7 @@ public final class ManualSchoolBookActivity
                         )
                 );
 
+        com.tridev.studysaathi.ui.ScanPageUi.attach(this, binding.imageManualBookCover, Uri.fromFile(coverFile));
         binding.textManualBookCoverSource
                 .setText(
                         valueOrFallback(

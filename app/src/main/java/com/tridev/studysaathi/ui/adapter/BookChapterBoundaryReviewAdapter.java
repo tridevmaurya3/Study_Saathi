@@ -417,7 +417,7 @@ public final class BookChapterBoundaryReviewAdapter
                     .setText(
                             String.format(
                                     Locale.getDefault(),
-                                    "Confidence: %d%%",
+                                    "Heading match: %d%% · Verify OCR",
                                     confidencePercent
                             )
                     );

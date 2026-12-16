@@ -563,6 +563,7 @@ public final class BookMatchReviewActivity
                     .setVisibility(
                             View.GONE
                     );
+            com.tridev.studysaathi.ui.ScanPageUi.attach(this, binding.imageReviewedBookCover, selectedImageUri);
 
         } catch (RuntimeException exception) {
             showCoverPlaceholder();
@@ -570,6 +571,7 @@ public final class BookMatchReviewActivity
     }
 
     private void showCoverPlaceholder() {
+        com.tridev.studysaathi.ui.ScanPageUi.attach(this, binding.imageReviewedBookCover, (android.net.Uri)null);
         binding.imageReviewedBookCover
                 .setImageDrawable(
                         null

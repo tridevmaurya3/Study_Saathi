@@ -397,6 +397,7 @@ public final class BookContentsScanActivity
         binding.startGeminiOcrButton.setEnabled(hasImage && hasValidBook() && !processing);
 
         if (!hasImage) {
+            com.tridev.studysaathi.ui.ScanPageUi.attach(this, binding.contentsImagePreviewImageView, (android.net.Uri) null);
             binding.contentsImagePreviewImageView
                     .setImageDrawable(
                             null
@@ -410,6 +411,7 @@ public final class BookContentsScanActivity
                 .setImageURI(
                         imageUri
                 );
+        com.tridev.studysaathi.ui.ScanPageUi.attach(this, binding.contentsImagePreviewImageView, imageUri);
 
     }
 

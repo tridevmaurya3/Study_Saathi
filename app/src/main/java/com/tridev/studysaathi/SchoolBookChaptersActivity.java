@@ -315,9 +315,7 @@ public final class SchoolBookChaptersActivity
             return;
         }
 
-        if (focusedContentReview && hasValidBook()) {
-            loadContentReviewStatuses();
-        }
+        if (hasValidBook()) loadChapters();
     }
 
     private void bindBookInformation() {
