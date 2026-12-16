@@ -128,6 +128,8 @@ public class AskStudySaathiActivity
 
     @Nullable
     private StudentProfileEntity activeStudentProfile;
+    private final com.tridev.studysaathi.data.ai.StudyConversationMemory tutorMemory =
+            new com.tridev.studysaathi.data.ai.StudyConversationMemory();
 
     @Nullable
     private SchoolSubjectEntity selectedSchoolSubject;
@@ -3235,6 +3237,31 @@ public class AskStudySaathiActivity
                 imageSelected
         );
 
+        final long profileId = activeStudentProfile.getProfileId();
+        studentProfileRepository.getActiveProfile(new StudentProfileRepository.SingleProfileCallback() {
+            @Override public void onSuccess(@Nullable StudentProfileEntity current) {
+                if (!isCurrentAiAnswerRequest(requestGeneration)) return;
+                if (current == null || current.getProfileId() != profileId) {
+                    finishSmartAiLoadingState();
+                    clearPreviousAnswer();
+                    loadActiveStudentProfile();
+                    Snackbar.make(binding.getRoot(), "विद्यार्थी प्रोफ़ाइल बदल गई। विषय फिर चुनें।",
+                            Snackbar.LENGTH_LONG).show();
+                    return;
+                }
+                loadGroundedQuestion(question, questionImageUri, requestGeneration);
+            }
+            @Override public void onError(@NonNull Exception error) {
+                if (!isCurrentAiAnswerRequest(requestGeneration)) return;
+                finishSmartAiLoadingState();
+                Snackbar.make(binding.getRoot(), "विद्यार्थी प्रोफ़ाइल जाँची नहीं जा सकी।",
+                        Snackbar.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private void loadGroundedQuestion(String question, @Nullable Uri questionImageUri,
+                                      int requestGeneration) {
         if (selectedChapter == null) {
             prepareGroundedQuestion(question, questionImageUri, requestGeneration, "");
             return;
@@ -3249,7 +3276,7 @@ public class AskStudySaathiActivity
                             return;
                         }
                         prepareGroundedQuestion(question, questionImageUri, requestGeneration,
-                                reference.forQuestion(question));
+                                reference.forQuestion(question, tutorMemory.getLastQuestion()));
                     }
 
                     @Override public void onError(Exception error) {
@@ -3284,11 +3311,11 @@ public class AskStudySaathiActivity
                         selectedSubjectName,
                         getSelectedChapterTitle(),
                         question,
-                        "",
+                        tutorMemory.buildContextForNextQuestion(question),
                         chapterReference,
                         adaptiveLevel.getRequestValue(),
                         misconception.getRequestContext(),
-                        learningStyle.getRequestValue()
+                        learningStyle.getRequestValue(), true
                 );
 
         if (questionImageUri == null) {
@@ -3450,6 +3477,9 @@ public class AskStudySaathiActivity
                         );
 
                         finishSmartAiLoadingState();
+                        if (result.getAnswerSource() != SmartTutorAnswerResult.AnswerSource.LOCAL_FALLBACK) {
+                            tutorMemory.replaceLastAnswer(question, result.getRawAnswerText());
+                        }
 
                         new StudentKnowledgeGraphStore(AskStudySaathiActivity.this)
                                 .recordAnswer(
@@ -4179,6 +4209,7 @@ public class AskStudySaathiActivity
                 View.GONE
         );
 
+        tutorMemory.clear();
         binding.layoutConversationHistory.removeAllViews();
         binding.layoutConversationHistory.setVisibility(
                 View.GONE

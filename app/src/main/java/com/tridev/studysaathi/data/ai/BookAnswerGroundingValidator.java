@@ -3,8 +3,6 @@ package com.tridev.studysaathi.data.ai;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.tridev.studysaathi.data.learning.PhotoBookContextIndex;
-
 import java.util.LinkedHashSet;
 import java.util.Collections;
 import java.util.Set;
@@ -16,7 +14,7 @@ public final class BookAnswerGroundingValidator {
     private static final Pattern APPROVED_PAGE = Pattern.compile(
             "\\[\\[VERIFIED_BOOK_PAGE\\s+page=(\\d+)(?:\\s|\\])");
     private static final Pattern ANSWER_CITATION = Pattern.compile(
-            "(?:📖\\s*)?(?:(?:पुस्तक\\s*)?पृष्ठ|पेज|book\\s*page|page)\\s*(?:number\\s*)?[:#-]?\\s*(\\p{Nd}+)",
+            "(?:📖\\s*)?(?:(?:पुस्तक\\s*)?पृष्ठ(?:म्|म|े|स्य)?|पेज|book\\s*page|page)\\s*(?:number\\s*)?[:#-]?\\s*(\\p{Nd}+)(?:\\s*[-–—]\\s*(\\p{Nd}+))?",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     private BookAnswerGroundingValidator() { }
@@ -24,16 +22,14 @@ public final class BookAnswerGroundingValidator {
     @NonNull
     public static Result validate(@Nullable String answer, @Nullable String approvedReference) {
         String effectiveReference = approvedReference == null ? "" : approvedReference.trim();
-        if (effectiveReference.isEmpty()) {
-            effectiveReference = PhotoBookContextIndex.consumeLatestVerifiedReference();
-        }
+        // Only the evidence supplied with this request may establish a citation.
 
         Set<Integer> approvedPages = collect(APPROVED_PAGE, effectiveReference);
         if (approvedPages.isEmpty()) {
             return new Result(Status.NO_EXACT_EVIDENCE, approvedPages, Collections.emptySet());
         }
 
-        Set<Integer> citedPages = collect(ANSWER_CITATION, answer);
+        Set<Integer> citedPages = collectCitations(answer, approvedPages);
         for (int citedPage : citedPages) {
             if (!approvedPages.contains(citedPage)) {
                 return new Result(Status.UNSUPPORTED_PAGE_CITATION,
@@ -45,6 +41,29 @@ public final class BookAnswerGroundingValidator {
                     approvedPages, citedPages);
         }
         return new Result(Status.GROUNDED, approvedPages, citedPages);
+    }
+
+    private static Set<Integer> collectCitations(String answer, Set<Integer> approved) {
+        Set<Integer> pages = new LinkedHashSet<>();
+        Matcher matcher = ANSWER_CITATION.matcher(answer == null ? "" : answer);
+        while (matcher.find()) {
+            try {
+                int first = Integer.parseInt(matcher.group(1));
+                pages.add(first);
+                if (matcher.group(2) != null) {
+                    int last = Integer.parseInt(matcher.group(2));
+                    pages.add(last);
+                    // A range claims all intermediate pages. Stop on the first unsupported one.
+                    if (last >= first) {
+                        for (long page = (long) first + 1; page < last; page++) {
+                            pages.add((int) page);
+                            if (!approved.contains((int) page)) break;
+                        }
+                    }
+                }
+            } catch (NumberFormatException ignored) { }
+        }
+        return pages;
     }
 
     @NonNull

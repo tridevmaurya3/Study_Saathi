@@ -19,7 +19,8 @@ public final class BookSemanticSearch {
             "a", "an", "and", "are", "explain", "for", "how", "in", "is", "of", "the",
             "this", "to", "what", "why", "with", "about", "tell", "me",
             "और", "का", "की", "के", "को", "क्या", "कैसे", "क्यों", "में", "से", "यह",
-            "ये", "पर", "है", "हैं", "समझाओ", "बताओ", "मुझे"
+            "ये", "पर", "है", "हैं", "समझाओ", "बताओ", "मुझे",
+            "इसका", "इसके", "इसकी", "इसे", "उसका", "उसके", "उसकी", "उदाहरण", "दो", "फिर"
     ));
 
     private BookSemanticSearch() { }
@@ -37,7 +38,7 @@ public final class BookSemanticSearch {
         List<ScoredPage> scored = new ArrayList<>();
         for (int index = 0; index < pages.size(); index++) {
             ExactBookPageCitationBuilder.PageReference page = pages.get(index);
-            if (page == null || page.getPageNumber() <= 0 || page.getContent().isEmpty()) continue;
+            if (page == null || page.getContent().isEmpty()) continue;
             String title = normalize(page.getTitle());
             String content = normalize(page.getContent());
             Set<String> titleTerms = new HashSet<>(meaningfulTerms(title));
@@ -84,7 +85,7 @@ public final class BookSemanticSearch {
     private static String normalize(@NonNull String value) {
         return Normalizer.normalize(value, Normalizer.Form.NFKC)
                 .toLowerCase(Locale.ROOT)
-                .replaceAll("[^\\p{L}\\p{N}]+", " ")
+                .replaceAll("[^\\p{L}\\p{M}\\p{N}]+", " ")
                 .trim();
     }
 

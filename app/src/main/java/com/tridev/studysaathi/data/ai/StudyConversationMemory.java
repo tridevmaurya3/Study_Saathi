@@ -30,7 +30,7 @@ public final class StudyConversationMemory {
      * बहुत बड़ा भी नहीं होगा।
      */
     private static final int MAXIMUM_CONVERSATION_TURNS =
-            5;
+            ConversationContextBudget.MAX_STORED_TURNS;
 
     /**
      * Conversation context की अधिकतम स्थानीय character सीमा।
@@ -172,103 +172,15 @@ public final class StudyConversationMemory {
      */
     @NonNull
     public synchronized String buildContextForNextQuestion() {
-        if (conversationTurns.isEmpty()) {
-            return "";
-        }
-
-        StringBuilder contextBuilder =
-                new StringBuilder();
-
-        contextBuilder.append(
-                "PREVIOUS STUDY CONVERSATION\n"
-        );
-
-        contextBuilder.append(
-                "Use this only as context for the student's follow-up question. "
-        );
-
-        contextBuilder.append(
-                "Do not repeat the whole previous answer unless necessary.\n\n"
-        );
-
-        int startingIndex =
-                Math.max(
-                        0,
-                        conversationTurns.size()
-                                - MAXIMUM_CONVERSATION_TURNS
-                );
-
-        for (int index = startingIndex;
-             index < conversationTurns.size();
-             index++) {
-
-            ConversationTurn turn =
-                    conversationTurns.get(
-                            index
-                    );
-
-            int visibleTurnNumber =
-                    index - startingIndex + 1;
-
-            String turnBlock =
-                    createTurnBlock(
-                            visibleTurnNumber,
-                            turn
-                    );
-
-            if (contextBuilder.length()
-                    + turnBlock.length()
-                    > MAXIMUM_CONTEXT_CHARACTERS) {
-
-                break;
-            }
-
-            contextBuilder.append(
-                    turnBlock
-            );
-        }
-
-        return contextBuilder.toString()
-                .trim();
+        return buildContextForNextQuestion("");
     }
 
-    @NonNull
-    private String createTurnBlock(
-            int turnNumber,
-            @NonNull ConversationTurn turn
-    ) {
-        StringBuilder turnBuilder =
-                new StringBuilder();
-
-        turnBuilder.append(
-                "Conversation Turn "
-        );
-
-        turnBuilder.append(
-                turnNumber
-        );
-
-        turnBuilder.append(
-                "\nStudent Question:\n"
-        );
-
-        turnBuilder.append(
-                turn.getQuestion()
-        );
-
-        turnBuilder.append(
-                "\nStudy Saathi Answer:\n"
-        );
-
-        turnBuilder.append(
-                turn.getAnswer()
-        );
-
-        turnBuilder.append(
-                "\n\n"
-        );
-
-        return turnBuilder.toString();
+    public synchronized String buildContextForNextQuestion(String question) {
+        String history = "";
+        for (ConversationTurn turn : conversationTurns) {
+            history = ConversationContextBudget.append(history, turn.getQuestion(), turn.getAnswer());
+        }
+        return ConversationContextBudget.forRequest(history, MAXIMUM_CONTEXT_CHARACTERS, question);
     }
 
     /**

@@ -22,9 +22,8 @@ public final class SmartCompanionConversationStore {
 
     private static final String PREFERENCES_NAME =
             "smart_companion_conversations";
-    private static final String KEY_PREFIX = "profile_";
     private static final int MAXIMUM_TURNS = 24;
-    private static final int MAXIMUM_CONTEXT_CHARACTERS = 8000;
+
 
     @NonNull
     private final SharedPreferences preferences;
@@ -38,8 +37,8 @@ public final class SmartCompanionConversationStore {
     }
 
     @NonNull
-    public List<Turn> load(long profileId) {
-        String serialized = preferences.getString(key(profileId), "");
+    public List<Turn> load(String scopeKey) {
+        String serialized = preferences.getString(scopeKey, "");
         if (serialized == null || serialized.trim().isEmpty()) {
             return Collections.emptyList();
         }
@@ -65,17 +64,17 @@ public final class SmartCompanionConversationStore {
                 }
             }
         } catch (JSONException ignored) {
-            preferences.edit().remove(key(profileId)).apply();
+            preferences.edit().remove(scopeKey).apply();
         }
         return turns;
     }
 
-    public void append(long profileId, @NonNull Turn turn) {
+    public void append(String scopeKey, @NonNull Turn turn) {
         if (!turn.isValid()) {
             return;
         }
 
-        List<Turn> turns = new ArrayList<>(load(profileId));
+        List<Turn> turns = new ArrayList<>(load(scopeKey));
         turns.add(turn);
         if (turns.size() > MAXIMUM_TURNS) {
             turns = new ArrayList<>(
@@ -100,40 +99,26 @@ public final class SmartCompanionConversationStore {
                 // A malformed individual turn must not destroy older turns.
             }
         }
-        preferences.edit().putString(key(profileId), array.toString()).apply();
+        preferences.edit().putString(scopeKey, array.toString()).apply();
     }
 
-    public void clear(long profileId) {
-        preferences.edit().remove(key(profileId)).apply();
+    public void clear(String scopeKey) {
+        preferences.edit().remove(scopeKey).apply();
     }
 
     @NonNull
-    public String buildConversationContext(@NonNull List<Turn> turns) {
-        StringBuilder context = new StringBuilder();
-        int start = Math.max(0, turns.size() - 8);
-        for (int index = start; index < turns.size(); index++) {
-            Turn turn = turns.get(index);
-            if (!turn.isValid()) {
-                continue;
+    public static String buildConversationContext(@NonNull List<Turn> turns) {
+        return buildConversationContext(turns, "");
+    }
+
+    public static String buildConversationContext(@NonNull List<Turn> turns, String question) {
+        String history = "";
+        for (Turn turn : turns) {
+            if (turn.isValid()) {
+                history = ConversationContextBudget.append(history, turn.getQuestion(), turn.getAnswer());
             }
-            context.append("Student: ")
-                    .append(turn.getQuestion())
-                    .append("\nTutor: ")
-                    .append(turn.getAnswer())
-                    .append("\n\n");
         }
-
-        if (context.length() <= MAXIMUM_CONTEXT_CHARACTERS) {
-            return context.toString().trim();
-        }
-        return context.substring(
-                context.length() - MAXIMUM_CONTEXT_CHARACTERS
-        ).trim();
-    }
-
-    @NonNull
-    private String key(long profileId) {
-        return KEY_PREFIX + Math.max(0L, profileId);
+        return ConversationContextBudget.forRequest(history, ConversationContextBudget.STANDARD_CHARACTERS, question);
     }
 
     public static final class Turn {

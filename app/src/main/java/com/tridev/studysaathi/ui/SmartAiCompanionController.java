@@ -69,14 +69,11 @@ import com.tridev.studysaathi.data.local.entity.StudentProfileEntity;
 import com.tridev.studysaathi.data.learning.StudentKnowledgeGraphStore;
 import com.tridev.studysaathi.data.learning.AdaptiveLearningLevelResolver;
 import com.tridev.studysaathi.data.learning.DigitalChapterReference;
-import com.tridev.studysaathi.data.learning.ExactBookPageCitationBuilder;
 import com.tridev.studysaathi.data.learning.LearningStyleMemoryStore;
 import com.tridev.studysaathi.data.learning.LearningStylePreference;
 import com.tridev.studysaathi.data.learning.StudentMisconceptionDetector;
 import com.tridev.studysaathi.data.repository.DoubtHistoryRepository;
 import com.tridev.studysaathi.data.repository.SchoolBookChapterContentRepository;
-import com.tridev.studysaathi.data.repository.SchoolBookChapterPageRepository;
-import com.tridev.studysaathi.data.local.entity.SchoolBookChapterPageEntity;
 import com.tridev.studysaathi.data.repository.StudentProfileRepository;
 import com.tridev.studysaathi.mapper.SchoolBookChapterContentLessonMapper;
 import com.tridev.studysaathi.model.LessonContent;
@@ -292,6 +289,17 @@ public final class SmartAiCompanionController {
 
         @Nullable
         private StudentProfileEntity profile;
+        private boolean profileContextInvalid;
+        private boolean profileLoading;
+
+        private String memoryScope(long profileId) {
+            return com.tridev.studysaathi.data.ai.ConversationScopeKey.of(profileId,
+                    firstPositiveLongExtra(activity, "extra_subject_row_id", "extra_school_subject_row_id"),
+                    subjectName, firstPositiveLongExtra(activity,
+                            ExactSchoolBookLessonContract.EXTRA_EXACT_CHAPTER_ROW_ID,
+                            "extra_reader_chapter_row_id", "extra_chapter_row_id", "chapter_row_id"),
+                    chapterTitle);
+        }
         @Nullable
         private LessonContent approvedLessonContent;
         @Nullable
@@ -329,11 +337,6 @@ public final class SmartAiCompanionController {
         private final String subjectName;
         @NonNull
         private final String chapterTitle;
-        @NonNull
-        private String approvedChapterReference = "";
-        @NonNull
-        private final List<ExactBookPageCitationBuilder.PageReference> approvedPageReferences =
-                new ArrayList<>();
 
         private boolean requestInProgress;
         private boolean closed;
@@ -495,7 +498,6 @@ public final class SmartAiCompanionController {
             installMovableResizableWindow();
             showStatus(R.string.smart_companion_profile_loading);
             loadProfile();
-            loadApprovedChapterContent();
             if (activity.getIntent().getBooleanExtra(EXTRA_OPEN_COMPANION, false)) {
                 activity.getIntent().removeExtra(EXTRA_OPEN_COMPANION);
                 card.post(this::toggleCard);
@@ -692,6 +694,8 @@ public final class SmartAiCompanionController {
         }
 
         private void loadProfile() {
+            if (profileLoading || requestInProgress || profileContextInvalid) return;
+            profileLoading = true;
             new StudentProfileRepository(activity).getActiveProfile(
                     new StudentProfileRepository.SingleProfileCallback() {
                         @Override
@@ -699,6 +703,12 @@ public final class SmartAiCompanionController {
                                 @Nullable StudentProfileEntity loadedProfile
                         ) {
                             if (closed) {
+                                return;
+                            }
+                            profileLoading = false;
+                            if (profile != null && (loadedProfile == null
+                                    || profile.getProfileId() != loadedProfile.getProfileId())) {
+                                invalidateProfileContext();
                                 return;
                             }
                             profile = loadedProfile;
@@ -709,10 +719,11 @@ public final class SmartAiCompanionController {
                             turns.clear();
                             turns.addAll(
                                     conversationStore.load(
-                                            loadedProfile.getProfileId()
+                                            memoryScope(loadedProfile.getProfileId())
                                     )
                             );
                             renderAllTurns();
+                            if (currentChapterReference == null && !chapterLoading) loadApprovedChapterContent();
                             if (!turns.isEmpty()) {
                                 showTemporaryStatus(
                                         R.string.smart_companion_restored
@@ -722,6 +733,7 @@ public final class SmartAiCompanionController {
 
                         @Override
                         public void onError(@NonNull Exception exception) {
+                            profileLoading = false;
                             if (!closed) {
                                 hideStatus();
                             }
@@ -731,107 +743,112 @@ public final class SmartAiCompanionController {
         }
 
         private void refreshFromStore() {
-            StudentProfileEntity activeProfile = profile;
-            if (closed || activeProfile == null || requestInProgress) {
-                return;
-            }
-            List<SmartCompanionConversationStore.Turn> saved =
-                    conversationStore.load(activeProfile.getProfileId());
-            if (saved.size() == turns.size()) {
-                return;
-            }
+            if (!closed) loadProfile();
+        }
+
+        private void invalidateProfileContext() {
+            profileContextInvalid = true;
+            profile = null;
             turns.clear();
-            turns.addAll(saved);
+            approvedLessonContent = null;
+            currentChapterReference = null;
             renderAllTurns();
+            showComposerError("विद्यार्थी प्रोफ़ाइल बदल गई। नया अध्ययन पेज खोलें।");
+        }
+
+        private boolean chapterLoading;
+        private boolean chapterUnavailable;
+
+        private long exactChapterId() {
+            return firstPositiveLongExtra(activity,
+                    ExactSchoolBookLessonContract.EXTRA_EXACT_CHAPTER_ROW_ID,
+                    "extra_reader_chapter_row_id", "extra_chapter_row_id", "chapter_row_id");
         }
 
         private void loadApprovedChapterContent() {
-            long chapterRowId = firstPositiveLongExtra(
-                    activity,
-                    ExactSchoolBookLessonContract
-                            .EXTRA_EXACT_CHAPTER_ROW_ID,
-                    "extra_reader_chapter_row_id",
-                    "extra_chapter_row_id",
-                    "chapter_row_id"
-            );
-            if (chapterRowId <= 0L) {
-                return;
-            }
-
-            new SchoolBookChapterContentRepository(activity)
-                    .getApprovedContentForChapter(
-                            chapterRowId,
-                            new SchoolBookChapterContentRepository
-                                    .SingleContentCallback() {
-                                @Override
-                                public void onSuccess(
-                                        @Nullable SchoolBookChapterContentEntity
-                                                content
-                                ) {
-                                    if (!closed && content != null) {
-                                        mergeApprovedChapterReference(
-                                                DigitalChapterReference.chapterText(content), false);
-                                        approvedLessonContent =
-                                                SchoolBookChapterContentLessonMapper
-                                                        .toLessonContent(
-                                                                chapterTitle,
-                                                                content
-                                                        );
-                                    }
-                                }
-
-                                @Override
-                                public void onError(
-                                        @NonNull Exception exception
-                                ) {
-                                    // No approved source means normal verified routing.
-                                }
+            final long chapterId = exactChapterId();
+            final StudentProfileEntity owner = profile;
+            if (chapterId <= 0 || owner == null || profileContextInvalid) return;
+            chapterLoading = true;
+            chapterUnavailable = false;
+            new com.tridev.studysaathi.data.repository.SchoolBookChapterRepository(activity)
+                    .getChapterByRowId(chapterId,
+                        new com.tridev.studysaathi.data.repository.SchoolBookChapterRepository.SingleChapterCallback() {
+                            @Override public void onSuccess(@Nullable com.tridev.studysaathi.data.local.entity.SchoolBookChapterEntity chapter) {
+                                if (!currentOwner()) return;
+                                if (chapter == null) { unavailable(); return; }
+                                new com.tridev.studysaathi.data.repository.SchoolBookRepository(activity)
+                                    .getBookByRowId(chapter.getBookRowId(),
+                                        new com.tridev.studysaathi.data.repository.SchoolBookRepository.SingleBookCallback() {
+                                            @Override public void onSuccess(@Nullable com.tridev.studysaathi.data.local.entity.SchoolBookEntity book) {
+                                                if (!currentOwner()) return;
+                                                if (book == null) { unavailable(); return; }
+                                                verifySubject(book.getSubjectRowId());
+                                            }
+                                            @Override public void onError(@NonNull Exception e) { unavailable(); }
+                                        });
                             }
-                    );
+                            @Override public void onError(@NonNull Exception e) { unavailable(); }
 
-            new SchoolBookChapterPageRepository(activity)
-                    .getApprovedPagesForChapter(
-                            chapterRowId,
-                            new SchoolBookChapterPageRepository.PagesCallback() {
-                                @Override
-                                public void onSuccess(
-                                        @NonNull List<SchoolBookChapterPageEntity> pages) {
-                                    if (closed || pages.isEmpty()) return;
-                                    List<ExactBookPageCitationBuilder.PageReference> references =
-                                            new ArrayList<>();
-                                    for (SchoolBookChapterPageEntity page : pages) {
-                                        references.add(DigitalChapterReference.fromPage(page));
-                                    }
-                                    approvedPageReferences.clear();
-                                    approvedPageReferences.addAll(references);
-                                }
-
-                                @Override
-                                public void onError(@NonNull Exception exception) {
-                                    // Exact citation remains unavailable; never synthesize a page number.
-                                }
+                            private boolean currentOwner() {
+                                return !closed && !profileContextInvalid && profile != null
+                                        && profile.getProfileId() == owner.getProfileId();
                             }
-                    );
+
+                            private void unavailable() {
+                                if (!currentOwner()) return;
+                                chapterLoading = false;
+                                chapterUnavailable = true;
+                            }
+
+                            private void verifySubject(long subjectId) {
+                                new com.tridev.studysaathi.data.repository.SchoolSubjectRepository(activity)
+                                    .getSubjectByRowId(subjectId,
+                                        new com.tridev.studysaathi.data.repository.SchoolSubjectRepository.SingleSubjectCallback() {
+                                            @Override public void onSuccess(@Nullable com.tridev.studysaathi.data.local.entity.SchoolSubjectEntity subject) {
+                                                if (!currentOwner()) return;
+                                                if (subject == null || subject.getProfileId() != owner.getProfileId()
+                                                        || !subject.isAiTutorEnabled()) {
+                                                    unavailable();
+                                                    return;
+                                                }
+                                                loadVerifiedContent();
+                                            }
+                                            @Override public void onError(@NonNull Exception e) { unavailable(); }
+                                        });
+                            }
+
+                            private void loadVerifiedContent() {
+                                new SchoolBookChapterContentRepository(activity)
+                                        .getApprovedContentForChapter(chapterId,
+                                            new SchoolBookChapterContentRepository.SingleContentCallback() {
+                                                @Override public void onSuccess(@Nullable SchoolBookChapterContentEntity content) {
+                                                    if (currentOwner() && content != null) {
+                                                        approvedLessonContent = SchoolBookChapterContentLessonMapper
+                                                                .toLessonContent(chapterTitle, content);
+                                                    }
+                                                }
+                                                @Override public void onError(@NonNull Exception e) { }
+                                            });
+                                DigitalChapterReference.load(activity, chapterId, new DigitalChapterReference.Callback() {
+                                    @Override public void onLoaded(DigitalChapterReference reference) {
+                                        if (!currentOwner()) return;
+                                        currentChapterReference = reference;
+                                        chapterLoading = false;
+                                        chapterUnavailable = !reference.hasText();
+                                    }
+                                    @Override public void onError(Exception e) { unavailable(); }
+                                });
+                            }
+                        });
         }
 
-        private void mergeApprovedChapterReference(@NonNull String reference,
-                                                   boolean prioritize) {
-            String safeReference = safe(reference);
-            if (safeReference.isEmpty()) return;
-            if (approvedChapterReference.isEmpty()) {
-                approvedChapterReference = safeReference;
-            } else if (prioritize) {
-                approvedChapterReference = safeReference + "\n\n"
-                        + approvedChapterReference;
-            } else {
-                approvedChapterReference += "\n\n" + safeReference;
-            }
-        }
+        private DigitalChapterReference currentChapterReference;
 
         @NonNull
         private String buildApprovedReferenceForQuestion(@NonNull String question) {
-            return DigitalChapterReference.forQuestion(question, approvedPageReferences,
-                    approvedChapterReference);
+            String previous = turns.isEmpty() ? "" : turns.get(turns.size() - 1).getQuestion();
+            return currentChapterReference == null ? "" : currentChapterReference.forQuestion(question, previous);
         }
 
         private void toggleCard() {
@@ -890,7 +907,7 @@ public final class SmartAiCompanionController {
         }
 
         private void submitComposerQuestion() {
-            if (requestInProgress || profile == null) return;
+            if (requestInProgress || profileLoading || profile == null) return;
             String question = safe(questionInput.getText());
             com.tridev.studysaathi.overlay.OverlayDocumentText document = pendingDocument;
             pendingDocument = null;
@@ -920,7 +937,7 @@ public final class SmartAiCompanionController {
 
         private void submitQuestion(@NonNull String question, @Nullable Bitmap questionImage,
                                     @Nullable byte[] audio) {
-            if (requestInProgress) {
+            if (requestInProgress || profileLoading || profileContextInvalid) {
                 recycle(questionImage);
                 return;
             }
@@ -942,7 +959,39 @@ public final class SmartAiCompanionController {
                 return;
             }
 
+            if (chapterLoading || chapterUnavailable) {
+                recycle(questionImage);
+                showComposerError(chapterLoading ? "स्वीकृत डिजिटल पाठ लोड हो रहा है।"
+                        : "इस चैप्टर का स्वीकृत डिजिटल पाठ उपलब्ध नहीं है।");
+                return;
+            }
             requestInProgress = true;
+            refreshComposer();
+            new StudentProfileRepository(activity).getActiveProfile(
+                    new StudentProfileRepository.SingleProfileCallback() {
+                        @Override public void onSuccess(@Nullable StudentProfileEntity current) {
+                            if (closed) { recycle(questionImage); return; }
+                            if (current == null || current.getProfileId() != activeProfile.getProfileId()) {
+                                recycle(questionImage);
+                                requestInProgress = false;
+                                invalidateProfileContext();
+                                refreshComposer();
+                                return;
+                            }
+                            sendScopedQuestion(question, questionImage, audio, current);
+                        }
+                        @Override public void onError(@NonNull Exception error) {
+                            recycle(questionImage);
+                            if (closed) return;
+                            requestInProgress = false;
+                            refreshComposer();
+                            showComposerError("विद्यार्थी प्रोफ़ाइल जाँची नहीं जा सकी।");
+                        }
+                    });
+        }
+
+        private void sendScopedQuestion(String question, @Nullable Bitmap questionImage,
+                                        @Nullable byte[] audio, StudentProfileEntity activeProfile) {
             if (audio == null) questionInput.setText("");
             refreshComposer();
             showStatus(R.string.smart_companion_thinking);
@@ -967,11 +1016,11 @@ public final class SmartAiCompanionController {
                             effectiveSubject,
                             chapterTitle,
                             audio == null ? question : "Listen to the student's voice note and answer the question. If unclear, ask them to repeat.",
-                            conversationStore.buildConversationContext(turns),
+                            SmartCompanionConversationStore.buildConversationContext(turns, question),
                             buildApprovedReferenceForQuestion(question),
                             adaptiveLevel.getRequestValue(),
                             misconception.getRequestContext(),
-                            learningStyle.getRequestValue()
+                            learningStyle.getRequestValue(), true
                     );
 
             FirebaseStudyTutorClient.TutorResultCallback callback =
@@ -1074,8 +1123,12 @@ public final class SmartAiCompanionController {
                             result.isVerified(),
                             System.currentTimeMillis()
                     );
-            turns.add(turn);
-            conversationStore.append(profile.getProfileId(), turn);
+            if (result.getAnswerSource() != SmartTutorAnswerResult.AnswerSource.LOCAL_FALLBACK) {
+                turns.add(turn);
+                // Match the persisted rolling history; the current UI may still display older turns.
+                if (turns.size() > 24) turns.remove(0);
+                conversationStore.append(memoryScope(profile.getProfileId()), turn);
+            }
             new StudentKnowledgeGraphStore(activity).recordAnswer(
                     profile.getProfileId(),
                     effectiveSubject,
@@ -1195,12 +1248,11 @@ public final class SmartAiCompanionController {
 
         private void clearConversation() {
             StudentProfileEntity activeProfile = profile;
-            if (activeProfile == null) {
+            if (activeProfile == null || requestInProgress || profileLoading) {
                 return;
             }
             turns.clear();
-            conversationStore.clear(activeProfile.getProfileId());
-            FirebaseStudyTutorClient.clearSharedConversation();
+            conversationStore.clear(memoryScope(activeProfile.getProfileId()));
             renderAllTurns();
         }
 

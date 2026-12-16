@@ -93,26 +93,49 @@ public final class DigitalChapterReference {
     }
 
     public String forQuestion(String question) {
-        return forQuestion(question, pages, chapterText);
+        return forQuestion(question, "", pages, chapterText);
+    }
+
+    public String forQuestion(String question, String previousQuestion) {
+        return forQuestion(question, previousQuestion, pages, chapterText);
     }
 
     public static String forQuestion(String question,
                                      List<ExactBookPageCitationBuilder.PageReference> pages,
                                      String chapterText) {
+        return forQuestion(question, "", pages, chapterText);
+    }
+
+    public static String forQuestion(String question, String previousQuestion,
+                                     List<ExactBookPageCitationBuilder.PageReference> pages,
+                                     String chapterText) {
         List<ExactBookPageCitationBuilder.PageReference> relevant =
                 BookSemanticSearch.findRelevantPages(question, pages, 3);
+        if (relevant.isEmpty() && previousQuestion != null && !previousQuestion.isEmpty()) {
+            relevant = BookSemanticSearch.findRelevantPages(previousQuestion, pages, 3);
+        }
         if (relevant.isEmpty()) {
-            if (!chapterText.isEmpty()) return chapterText;
+            if (!chapterText.isEmpty()) return boundedText(chapterText, 12000);
             relevant = pages.subList(0, Math.min(3, pages.size()));
         }
         StringBuilder reference = new StringBuilder(ExactBookPageCitationBuilder.build(relevant));
         for (ExactBookPageCitationBuilder.PageReference page : relevant) {
             if (page.getPageNumber() > 0) continue;
             String text = page.getContent();
-            reference.append("\n\nApproved page text (printed page number unavailable):\n")
-                    .append(text, 0, Math.min(2000, text.length()));
+            String label = "\n\nApproved page text (printed page number unavailable):\n";
+            int free = 12000 - reference.length() - label.length();
+            if (free <= 0) break;
+            reference.append(label).append(boundedText(text, Math.min(2000, free)));
         }
-        if (!chapterText.isEmpty()) reference.append("\n\n").append(chapterText);
+        int free = 12000 - reference.length() - 2;
+        if (!chapterText.isEmpty() && free > 0) reference.append("\n\n")
+                .append(boundedText(chapterText, free));
         return reference.toString().trim();
+    }
+
+    private static String boundedText(String text, int maximum) {
+        int end = Math.min(text.length(), maximum);
+        if (end > 0 && Character.isHighSurrogate(text.charAt(end - 1))) end--;
+        return text.substring(0, end);
     }
 }

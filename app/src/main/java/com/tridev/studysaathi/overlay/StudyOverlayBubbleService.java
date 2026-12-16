@@ -1209,7 +1209,7 @@ public final class StudyOverlayBubbleService extends Service {
                                                 ? OverlayConversationContext.lastQuestion(target.memory) : "";
                                         requestAnswer(profile, target, scope, shownQuestion, finalPrompt,
                                                 questionImage, document, audio,
-                                                source.forQuestion(shownQuestion + "\n" + previous));
+                                                source.forQuestion(shownQuestion, previous));
                                     }
 
                                     @Override public void onError(Exception error) {
@@ -1253,7 +1253,7 @@ public final class StudyOverlayBubbleService extends Service {
                         profile.getStudentName(), profile.getEducationBoard(),
                         profile.getStudentClass(), profile.getExplanationLanguage(),
                         subject, chapter, finalPrompt,
-                        memory, reference, adaptiveLevel.getRequestValue(),
+                        OverlayConversationContext.forRequest(memory, shownQuestion), reference, adaptiveLevel.getRequestValue(),
                         misconception.getRequestContext(),
                         learningStyle.getRequestValue(), true);
 
@@ -1268,7 +1268,8 @@ public final class StudyOverlayBubbleService extends Service {
                                 .recordMisconceptionReview(profile.getProfileId(),
                                         subject, chapter, finalPrompt,
                                         misconception);
-                        if (target.scope.matches(scope)) {
+                        if (target.scope.matches(scope) && result.getAnswerSource()
+                                != SmartTutorAnswerResult.AnswerSource.LOCAL_FALLBACK) {
                             target.memoryProfileId = profile.getProfileId();
                             target.memory = OverlayConversationContext.append(memory, shownQuestion,
                                     result.getRawAnswerText());

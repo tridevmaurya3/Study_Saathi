@@ -66,3 +66,20 @@ test("empty model output and transient provider errors are distinguishable", asy
 test("oversized prompts never reach the model", async () => {
   assert.equal((await ask(token(), () => assert.fail("AI called"), "x".repeat(24001))).status, 400);
 });
+
+test("bounded Hindi/Sanskrit history and chapter evidence use exactly one model call", async () => {
+  const context = "Student: गुरुः किम्?\nTutor: गुरुः शिक्षकः।\n".repeat(70).slice(0, 3600);
+  const reference = ("[[VERIFIED_BOOK_PAGE page=12]]\nगुरुः शिष्यम् पाठयति।\n[[END_VERIFIED_BOOK_PAGE]]\n")
+    .repeat(100).slice(0, 11000);
+  const prompt = "Previous conversation:\n" + context + "\nApproved reference:\n" + reference +
+    "\nCurrent question: इसके उदाहरण बताओ और पृष्ठ संख्या लिखो।";
+  let calls = 0;
+  const response = await ask(token(), async (_model, options) => {
+    calls++;
+    assert.equal(options.messages[1].content, prompt);
+    assert.equal(options.max_tokens, 1000);
+    return { response: "गुरुः शिष्यम् पाठयति। पृष्ठ १२" };
+  }, prompt);
+  assert.equal(response.status, 200);
+  assert.equal(calls, 1);
+});
