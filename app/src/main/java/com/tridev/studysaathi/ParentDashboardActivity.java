@@ -156,9 +156,10 @@ public class ParentDashboardActivity
 
         profileActivationInProgress = false;
 
-        if (parentAccessVerified) {
+        if (parentAccessVerified && com.tridev.studysaathi.ui.ProfileIdentity.isParentMode()) {
             loadParentDashboard();
         } else {
+            parentAccessVerified = false;
             verifyParentAccess();
         }
     }
@@ -487,12 +488,13 @@ public class ParentDashboardActivity
     }
 
     public void openHeaderProfile() {
-        if (parentAccessVerified) openProfileManager();
+        if (parentAccessVerified && com.tridev.studysaathi.ui.ProfileIdentity.isParentMode())
+            startActivity(IdentityProfileActivity.intent(this, true));
     }
 
     private void openFromDrawer(@NonNull Class<?> destination) {
         binding.parentDashboardRoot.closeDrawer(GravityCompat.START);
-        startActivity(new Intent(this, destination));
+        startActivity(new Intent(this, destination).putExtra(com.tridev.studysaathi.ui.ProfileIdentity.EXTRA_PARENT_CONTEXT, true));
     }
 
     private void openParentControlFromDrawer(@NonNull Class<?> destination) {
@@ -503,6 +505,7 @@ public class ParentDashboardActivity
     private void openParentHelp() {
         Intent helpIntent = new Intent(this, HelpAboutActivity.class);
         helpIntent.putExtra(HelpAboutActivity.EXTRA_MODE, HelpAboutActivity.MODE_PARENT);
+        helpIntent.putExtra(com.tridev.studysaathi.ui.ProfileIdentity.EXTRA_PARENT_CONTEXT, true);
         startActivity(helpIntent);
     }
 
@@ -524,15 +527,18 @@ public class ParentDashboardActivity
             return;
         }
 
-        startActivity(new Intent(this, destination));
+        startActivity(new Intent(this, destination).putExtra(com.tridev.studysaathi.ui.ProfileIdentity.EXTRA_PARENT_CONTEXT, true));
     }
 
     private void loadParentDashboard() {
+        com.tridev.studysaathi.ui.ProfileIdentity.enterVerifiedParent();
+        com.tridev.studysaathi.ui.StudyPageChrome.apply(this);
         renderCitationCoverageInsights();
         int currentGeneration =
                 ++loadGeneration;
 
         showLoadingState(true);
+        binding.selectedStudentIdentity.setVisibility(View.GONE);
 
         loadedSummaries.clear();
         profileSummaryAdapter.submitList(
@@ -963,6 +969,7 @@ public class ParentDashboardActivity
                 profile.getStudentName(),
                 profile.getEducationBoard(),
                 profile.getStudentClass(),
+                profile.getStudyMedium(),
                 profile.isActive(),
                 completedLessons,
                 revisionCount,
@@ -1206,7 +1213,19 @@ public class ParentDashboardActivity
         if (selectedStudent == null && !loadedSummaries.isEmpty()) {
             selectedStudent = loadedSummaries.get(0);
         }
+        binding.selectedStudentIdentity.setVisibility(selectedStudent == null ? View.GONE : View.VISIBLE);
         if (selectedStudent != null) {
+            final ParentProfileSummary selected = selectedStudent;
+            String name = selected.getStudentName().trim();
+            binding.textSelectedStudentInitial.setText(name.isEmpty() ? "S" :
+                    new String(Character.toChars(name.codePointAt(0))).toUpperCase(java.util.Locale.ROOT));
+            binding.textSelectedStudentName.setText(selected.getStudentName());
+            binding.textSelectedStudentDetails.setText(selected.getEducationBoard() + " • " + selected.getStudentClass() + " • " + selected.getStudyMedium());
+            com.tridev.studysaathi.ui.StudyProfilePhoto.refreshForProfileId(this, binding.imageSelectedStudentPhoto, selected.getProfileId());
+            binding.selectedStudentIdentity.setOnClickListener(v -> {
+                if (com.tridev.studysaathi.ui.ProfileIdentity.isParentMode())
+                    startActivity(IdentityProfileActivity.studentIntent(this, selected.getProfileId()));
+            });
             profilesWithActivity =
                     selectedStudent.getLastActivityAt() > 0L ? 1 : 0;
             totalCompletedLessons =
@@ -1319,6 +1338,7 @@ public class ParentDashboardActivity
                 LearningProgressActivity.class
         );
 
+        progressIntent.putExtra(com.tridev.studysaathi.ui.ProfileIdentity.EXTRA_PARENT_CONTEXT, true);
         startActivity(progressIntent);
     }
 
@@ -1328,10 +1348,12 @@ public class ParentDashboardActivity
                 StudentProfilesActivity.class
         );
 
+        profilesIntent.putExtra(com.tridev.studysaathi.ui.ProfileIdentity.EXTRA_PARENT_CONTEXT, true);
         startActivity(profilesIntent);
     }
 
     private void showEmptyProfilesState() {
+        binding.selectedStudentIdentity.setVisibility(View.GONE);
         loadedSummaries.clear();
 
         profileSummaryAdapter.submitList(

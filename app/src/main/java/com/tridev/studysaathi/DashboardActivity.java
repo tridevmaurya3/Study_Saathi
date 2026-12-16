@@ -154,6 +154,7 @@ public class DashboardActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        com.tridev.studysaathi.ui.ProfileIdentity.leaveParent();
 
         /*
          * Dashboard पर वापस आने पर active profile को दोबारा load किया
@@ -234,6 +235,10 @@ public class DashboardActivity extends AppCompatActivity {
 
         binding.profileDrawerPanel.buttonChangeProfilePhoto.setOnClickListener(v -> chooseProfilePhoto());
         binding.profileDrawerPanel.buttonDrawerEditPhoto.setOnClickListener(v -> chooseProfilePhoto());
+        binding.profileDrawerPanel.textDrawerProfileName.setOnClickListener(v -> {
+            binding.dashboardRoot.closeDrawer(GravityCompat.END);
+            startActivity(IdentityProfileActivity.intent(this, false));
+        });
         binding.profileDrawerPanel.buttonDrawerSwitchStudent.setOnClickListener(v -> toggleStudentDropdown());
         binding.profileDrawerPanel.buttonDrawerSwitchAccount.setOnClickListener(v -> toggleAccountDropdown());
         setupProfileDrawerActions();

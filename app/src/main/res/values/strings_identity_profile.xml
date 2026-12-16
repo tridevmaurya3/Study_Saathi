@@ -1,0 +1,29 @@
+<resources>
+    <item name="identityPhoto" type="id"/>
+    <string name="identity_parent_title">Parent Profile</string>
+    <string name="identity_parent_subtitle">My account &amp; details</string>
+    <string name="identity_student_title">Student Profile</string>
+    <string name="identity_student_subtitle">Learning details</string>
+    <string name="identity_parent_role">Parent Account</string>
+    <string name="identity_student_role">Student</string>
+    <string name="identity_personal_details">Personal Details</string>
+    <string name="identity_academic_details">Academic Details</string>
+    <string name="identity_full_name">Full Name</string>
+    <string name="identity_email">Email</string>
+    <string name="identity_role">Role</string>
+    <string name="identity_guardian">Parent / Guardian</string>
+    <string name="identity_edit">Edit Profile</string>
+    <string name="identity_linked_students">Linked Students</string>
+    <string name="identity_manage_students">Manage Student Profiles</string>
+    <string name="identity_board">Board</string>
+    <string name="identity_class">Class</string>
+    <string name="identity_medium">Medium</string>
+    <string name="identity_explanation">Explanation</string>
+    <string name="identity_camera">Camera</string>
+    <string name="identity_gallery">Gallery</string>
+    <string name="identity_remove_photo">Remove Photo</string>
+    <string name="identity_no_student">No student profile selected</string>
+    <string name="identity_load_failed">Could not load profile.</string>
+    <string name="identity_save_failed">Could not save profile.</string>
+    <string name="identity_name_required">Enter your name</string>
+</resources>

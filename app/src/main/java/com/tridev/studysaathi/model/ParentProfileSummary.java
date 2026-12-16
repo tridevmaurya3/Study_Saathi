@@ -15,6 +15,8 @@ public class ParentProfileSummary {
     @NonNull
     private final String studentClass;
 
+    @NonNull private final String studyMedium;
+
     private final boolean activeProfile;
 
     private final int completedLessons;
@@ -42,6 +44,7 @@ public class ParentProfileSummary {
             @NonNull String studentName,
             @NonNull String educationBoard,
             @NonNull String studentClass,
+            @NonNull String studyMedium,
             boolean activeProfile,
             int completedLessons,
             int revisionCount,
@@ -60,6 +63,7 @@ public class ParentProfileSummary {
         this.studentName = studentName;
         this.educationBoard = educationBoard;
         this.studentClass = studentClass;
+        this.studyMedium = studyMedium;
         this.activeProfile = activeProfile;
         this.completedLessons = completedLessons;
         this.revisionCount = revisionCount;
@@ -74,6 +78,8 @@ public class ParentProfileSummary {
         this.weakChapter = weakChapter;
         this.weakChapterScore = weakChapterScore;
     }
+
+    public String getStudyMedium() { return studyMedium; }
 
     public long getProfileId() {
         return profileId;

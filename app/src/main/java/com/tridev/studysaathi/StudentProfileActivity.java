@@ -182,6 +182,8 @@ public class StudentProfileActivity extends AppCompatActivity {
                 selectedExplanationLanguage));
     }
 
+    public StudentProfileEntity displayedStudent() { return editingProfile; }
+
     private void loadProfileForEditing() {
         showSavingState(true);
         studentProfileRepository.getProfileById(
@@ -198,6 +200,7 @@ public class StudentProfileActivity extends AppCompatActivity {
                         }
 
                         editingProfile = profile;
+                        com.tridev.studysaathi.ui.StudyPageChrome.apply(StudentProfileActivity.this);
                         binding.editStudentName.setText(profile.getStudentName());
                         binding.dropdownBoard.setText(
                                 profile.getEducationBoard(), false);
@@ -298,7 +301,8 @@ public class StudentProfileActivity extends AppCompatActivity {
                             return;
                         }
                         showSavingState(false);
-                        openDashboard();
+                        if (com.tridev.studysaathi.ui.ProfileIdentity.isParentContext(StudentProfileActivity.this)) finish();
+                        else openDashboard();
                     }
 
                     @Override

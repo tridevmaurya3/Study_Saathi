@@ -1,0 +1,28 @@
+<resources>
+    <string name="identity_parent_title">अभिभावक प्रोफाइल</string>
+    <string name="identity_parent_subtitle">मेरा अकाउंट और जानकारी</string>
+    <string name="identity_student_title">विद्यार्थी प्रोफाइल</string>
+    <string name="identity_student_subtitle">पढ़ाई की जानकारी</string>
+    <string name="identity_parent_role">अभिभावक अकाउंट</string>
+    <string name="identity_student_role">विद्यार्थी</string>
+    <string name="identity_personal_details">व्यक्तिगत जानकारी</string>
+    <string name="identity_academic_details">शैक्षणिक जानकारी</string>
+    <string name="identity_full_name">पूरा नाम</string>
+    <string name="identity_email">ईमेल</string>
+    <string name="identity_role">भूमिका</string>
+    <string name="identity_guardian">अभिभावक</string>
+    <string name="identity_edit">प्रोफाइल संपादित करें</string>
+    <string name="identity_linked_students">जुड़े विद्यार्थी</string>
+    <string name="identity_manage_students">विद्यार्थी प्रोफाइल प्रबंधन</string>
+    <string name="identity_board">बोर्ड</string>
+    <string name="identity_class">कक्षा</string>
+    <string name="identity_medium">माध्यम</string>
+    <string name="identity_explanation">व्याख्या</string>
+    <string name="identity_camera">कैमरा</string>
+    <string name="identity_gallery">गैलरी</string>
+    <string name="identity_remove_photo">फोटो हटाएँ</string>
+    <string name="identity_no_student">कोई विद्यार्थी चयनित नहीं है</string>
+    <string name="identity_load_failed">प्रोफाइल लोड नहीं हुई।</string>
+    <string name="identity_save_failed">प्रोफाइल सेव नहीं हुई।</string>
+    <string name="identity_name_required">अपना नाम दर्ज करें</string>
+</resources>

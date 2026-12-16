@@ -358,6 +358,7 @@ public class SettingsActivity extends AppCompatActivity {
         String trimmed = name == null ? "" : name.trim();
         binding.textSettingsStudentInitial.setText(trimmed.isEmpty() ? "?"
                 : new String(Character.toChars(trimmed.codePointAt(0))).toUpperCase(java.util.Locale.ROOT));
+        com.tridev.studysaathi.ui.StudyProfilePhoto.refreshForProfile(this, binding.imageSettingsStudentPhoto, studentProfile);
         binding.textSettingsProfileStatus.setVisibility(View.GONE);
 
         binding.textSettingsStudentDetails.setText(
@@ -400,6 +401,7 @@ public class SettingsActivity extends AppCompatActivity {
 
     private void showNoActiveProfileState() {
         activeStudentProfile = null;
+        com.tridev.studysaathi.ui.StudyProfilePhoto.refreshForProfile(this, binding.imageSettingsStudentPhoto, null);
         binding.textSettingsStudentInitial.setText("?");
         binding.textSettingsProfileStatus.setVisibility(View.VISIBLE);
 

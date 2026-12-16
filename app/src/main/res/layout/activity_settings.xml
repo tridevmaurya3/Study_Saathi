@@ -391,6 +391,16 @@
                                 android:textSize="22sp"
                                 android:textStyle="bold"
                                 android:id="@+id/textSettingsStudentInitial" />
+                <ImageView
+                    android:id="@+id/imageSettingsStudentPhoto"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/bg_drawer_avatar"
+                    android:clipToOutline="true"
+                    android:scaleType="centerCrop"
+                    android:visibility="invisible"
+                    android:contentDescription="@string/study_header_profile" />
+
                         </com.google.android.material.card.MaterialCardView>
                         <LinearLayout
                             android:layout_width="0dp"

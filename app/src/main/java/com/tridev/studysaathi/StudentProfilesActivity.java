@@ -164,7 +164,8 @@ public class StudentProfilesActivity extends AppCompatActivity {
                         }
 
                         showActivationState(false);
-                        openDashboardAsRoot();
+                        if (com.tridev.studysaathi.ui.ProfileIdentity.isParentContext(StudentProfilesActivity.this)) finish();
+                        else openDashboardAsRoot();
                     }
 
                     @Override
@@ -193,6 +194,7 @@ public class StudentProfilesActivity extends AppCompatActivity {
                 StudentProfileActivity.class
         );
 
+        profileIntent.putExtra(com.tridev.studysaathi.ui.ProfileIdentity.EXTRA_PARENT_CONTEXT, com.tridev.studysaathi.ui.ProfileIdentity.isParentContext(this));
         startActivity(profileIntent);
     }
 
@@ -207,6 +209,7 @@ public class StudentProfilesActivity extends AppCompatActivity {
                 StudentProfileActivity.EXTRA_EDIT_PROFILE_ID,
                 profile.getProfileId()
         );
+        profileIntent.putExtra(com.tridev.studysaathi.ui.ProfileIdentity.EXTRA_PARENT_CONTEXT, com.tridev.studysaathi.ui.ProfileIdentity.isParentContext(this));
         startActivity(profileIntent);
     }
 

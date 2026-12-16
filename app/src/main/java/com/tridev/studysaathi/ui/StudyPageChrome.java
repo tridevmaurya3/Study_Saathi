@@ -32,6 +32,8 @@ import com.tridev.studysaathi.RevisionActivity;
 import com.tridev.studysaathi.SmartStudyPlanActivity;
 import com.tridev.studysaathi.WeeklyStudyActivity;
 import com.tridev.studysaathi.MainActivity;
+import com.tridev.studysaathi.IdentityProfileActivity;
+import com.tridev.studysaathi.StudentProfileActivity;
 import com.tridev.studysaathi.ParentDashboardActivity;
 import com.tridev.studysaathi.R;
 import com.tridev.studysaathi.SettingsActivity;
@@ -55,7 +57,13 @@ public final class StudyPageChrome {
             avatar = createAvatar(activity, header, home, parent);
         }
         if (!(activity instanceof MainActivity) && !(activity instanceof UserModeSelectionActivity)) {
-            StudyProfilePhoto.refresh(activity, avatar, parent);
+            boolean parentIdentity = parent || (activity instanceof IdentityProfileActivity
+                    ? ((IdentityProfileActivity) activity).isParentProfile() : ProfileIdentity.isParentContext(activity));
+            if (activity instanceof IdentityProfileActivity && !parentIdentity) {
+                StudyProfilePhoto.refreshForProfile(activity, avatar, ((IdentityProfileActivity) activity).displayedStudent());
+            } else if (activity instanceof StudentProfileActivity) {
+                StudyProfilePhoto.refreshForProfile(activity, avatar, ((StudentProfileActivity) activity).displayedStudent());
+            } else StudyProfilePhoto.refresh(activity, avatar, parentIdentity);
             if (home) {
                 ImageView drawerAvatar = activity.findViewById(R.id.studyMenuAvatar);
                 if (drawerAvatar != null) StudyProfilePhoto.refresh(activity, drawerAvatar, false);
@@ -97,12 +105,17 @@ public final class StudyPageChrome {
             avatar.setOnLongClickListener(v -> dashboard.chooseProfilePhoto());
         } else if (parent) {
             avatar.setOnClickListener(v -> ((ParentDashboardActivity) activity).openHeaderProfile());
-        } else if (activity instanceof SettingsActivity || activity instanceof MainActivity
+        } else if (activity instanceof IdentityProfileActivity || activity instanceof StudentProfileActivity || activity instanceof MainActivity
                 || activity instanceof UserModeSelectionActivity) {
             avatar.setClickable(false);
             avatar.setFocusable(false);
         } else {
-            avatar.setOnClickListener(v -> activity.startActivity(new Intent(activity, SettingsActivity.class)));
+            avatar.setOnClickListener(v -> {
+                boolean parentContext = ProfileIdentity.isParentContext(activity);
+                if (parentContext && !ProfileIdentity.isParentMode())
+                    activity.startActivity(new Intent(activity, ParentDashboardActivity.class));
+                else activity.startActivity(IdentityProfileActivity.intent(activity, parentContext));
+            });
         }
 
         if (header instanceof Toolbar) {

@@ -110,6 +110,12 @@ public class ParentProfileSummaryAdapter
                     )
             );
 
+            if (binding.getRoot().getContext() instanceof androidx.appcompat.app.AppCompatActivity) {
+                androidx.appcompat.app.AppCompatActivity activity =
+                        (androidx.appcompat.app.AppCompatActivity) binding.getRoot().getContext();
+                com.tridev.studysaathi.ui.StudyProfilePhoto.refreshForProfileId(activity, binding.imageParentStudentPhoto, profileSummary.getProfileId());
+            }
+
             binding.textParentName.setText(
                     profileSummary.getStudentName()
             );
@@ -119,7 +125,7 @@ public class ParentProfileSummaryAdapter
                             R.string.parent_profile_details_format,
                             profileSummary.getEducationBoard(),
                             profileSummary.getStudentClass()
-                    )
+                    ) + " • " + profileSummary.getStudyMedium()
             );
 
             binding.textParentActiveBadge.setVisibility(

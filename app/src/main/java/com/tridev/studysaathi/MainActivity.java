@@ -157,6 +157,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        com.tridev.studysaathi.ui.ProfileIdentity.leaveParent();
 
         /*
          * Student Profile screen से बिना profile बनाए वापस आने पर

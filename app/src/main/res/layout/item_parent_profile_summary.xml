@@ -42,6 +42,16 @@
                     android:textColor="@color/ss_primary"
                     android:textSize="24sp"
                     android:textStyle="bold" />
+                <ImageView
+                    android:id="@+id/imageParentStudentPhoto"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/bg_drawer_avatar"
+                    android:clipToOutline="true"
+                    android:scaleType="centerCrop"
+                    android:visibility="invisible"
+                    android:contentDescription="@string/study_header_profile" />
+
 
             </com.google.android.material.card.MaterialCardView>
 

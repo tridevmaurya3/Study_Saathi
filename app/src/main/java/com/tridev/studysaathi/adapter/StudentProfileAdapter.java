@@ -123,6 +123,13 @@ public class StudentProfileAdapter extends RecyclerView.Adapter<
                     )
             );
 
+            if (binding.getRoot().getContext() instanceof androidx.appcompat.app.AppCompatActivity) {
+                androidx.appcompat.app.AppCompatActivity activity =
+                        (androidx.appcompat.app.AppCompatActivity) binding.getRoot().getContext();
+                com.tridev.studysaathi.ui.StudyProfilePhoto.refreshForProfile(activity, binding.imageStudentProfilePhoto, studentProfile);
+                binding.cardProfileAvatar.setOnClickListener(v -> activity.startActivity(
+                        com.tridev.studysaathi.IdentityProfileActivity.studentIntent(activity, studentProfile.getProfileId())));
+            }
             applyActiveState(studentProfile.isActive());
 
             binding.cardProfile.setOnClickListener(view ->
