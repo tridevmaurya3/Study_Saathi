@@ -444,6 +444,7 @@ public final class SchoolBookChapterAdapter
                     binding.chapterOptionalStatusTextView,
                     statusText
             );
+            binding.chapterHeaderSpacer.setVisibility(statusText.isEmpty() ? View.VISIBLE : View.GONE);
         }
 
         private void bindActions(
@@ -489,13 +490,12 @@ public final class SchoolBookChapterAdapter
                     );
 
             binding.viewChapterButton.setOnClickListener(view -> actionListener.onOpenChapter(chapter));
-            binding.chapterMoreButton.setOnClickListener(view -> {
-                androidx.appcompat.widget.PopupMenu menu = new androidx.appcompat.widget.PopupMenu(view.getContext(), view);
-                menu.getMenu().add("View Chapter").setOnMenuItemClickListener(item -> { actionListener.onOpenChapter(chapter); return true; });
-                menu.getMenu().add("Edit Chapter").setOnMenuItemClickListener(item -> { actionListener.onEditChapter(chapter); return true; });
-                menu.getMenu().add("Remove Chapter").setOnMenuItemClickListener(item -> { actionListener.onRemoveChapter(chapter); return true; });
-                menu.show();
-            });
+            binding.chapterMoreButton.setOnClickListener(view ->
+                    com.tridev.studysaathi.ui.ChapterScanExportUi.showChapterMenu(view,
+                            () -> actionListener.onOpenChapter(chapter),
+                            () -> actionListener.onEditChapter(chapter),
+                            () -> actionListener.onShareChapter(chapter),
+                            () -> actionListener.onRemoveChapter(chapter)));
             binding.scanChapterButton.setText("+ Add Pages");
             binding.scanChapterButton.setOnClickListener(view -> actionListener.onScanChapter(chapter));
             binding.editChapterButton
@@ -544,6 +544,7 @@ public final class SchoolBookChapterAdapter
     public interface ChapterActionListener {
         void onRemoveChapter(@NonNull SchoolBookChapterEntity chapter);
         void onScanChapter(@NonNull SchoolBookChapterEntity chapter);
+        void onShareChapter(@NonNull SchoolBookChapterEntity chapter);
 
         /**
          * Chapter row पर tap होने पर।

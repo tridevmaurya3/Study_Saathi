@@ -316,6 +316,8 @@ public final class SchoolBookChaptersActivity
                         openFullBookLearningImportScreen()
                 );
 
+        binding.previewSubjectPdfButton.setOnClickListener(v -> exportSubjectPdf(true));
+        binding.shareSubjectPdfButton.setOnClickListener(v -> exportSubjectPdf(false));
         binding.finishContentSetupButton
                 .setOnClickListener(view -> finishContentSetup());
     }
@@ -360,6 +362,7 @@ public final class SchoolBookChaptersActivity
 
         binding.importFullBookContentHintTextView
                 .setVisibility(setupVisibility);
+        binding.subjectPdfActions.setVisibility(setupVisibility);
     }
 
     private void loadChapters() {
@@ -738,6 +741,8 @@ public final class SchoolBookChaptersActivity
                 .setEnabled(
                         actionsAvailable
                 );
+        binding.previewSubjectPdfButton.setEnabled(actionsAvailable);
+        binding.shareSubjectPdfButton.setEnabled(actionsAvailable);
 
         binding.confirmAllChaptersButton
                 .setEnabled(
@@ -992,6 +997,18 @@ public final class SchoolBookChaptersActivity
         return englishTitle
                 + " / "
                 + hindiTitle;
+    }
+
+    private void exportSubjectPdf(boolean preview) {
+        if (!canUpdateScreen() || !hasValidBook() || loading || changingChapterState) return;
+        com.tridev.studysaathi.ui.ChapterScanExportUi.exportSubject(this, bookRowId, bookTitle, preview);
+    }
+
+    @Override
+    public void onShareChapter(@NonNull SchoolBookChapterEntity chapter) {
+        if (!canUpdateScreen() || loading || changingChapterState || chapter.getBookRowId() != bookRowId
+                || chapter.getChapterRowId() <= 0L) return;
+        com.tridev.studysaathi.ui.ChapterScanExportUi.showChapterShare(this, bookRowId, chapter);
     }
 
     @Override
