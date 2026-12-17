@@ -17,6 +17,7 @@ import com.tridev.studysaathi.data.content.structured.StructuredOcr;
 public final class StructuredOcrView extends LinearLayout {
     private String raw = "";
     private float textSize = 17f;
+    private boolean rawMode;
     public StructuredOcrView(Context context) { this(context, null); }
     public StructuredOcrView(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -24,8 +25,11 @@ public final class StructuredOcrView extends LinearLayout {
     }
     public void setText(CharSequence text) {
         raw = text == null ? "" : text.toString();
+        rawMode = false;
         render();
     }
+    public void setRawMode(boolean showRaw) { rawMode = showRaw; render(); }
+    public boolean isRawMode() { return rawMode; }
     public void setText(int resource) { setText(getContext().getText(resource)); }
     public void setTextSize(float value) { setTextSize(TypedValue.COMPLEX_UNIT_SP, value); }
     public void setTextSize(int unit, float value) {
@@ -54,10 +58,11 @@ public final class StructuredOcrView extends LinearLayout {
     }
     private void render() {
         removeAllViews();
+        if (rawMode) { addView(text(raw, false), new LayoutParams(-1, -2)); return; }
         StructuredOcr.Document document = StructuredOcr.parse(raw);
         // Retain the existing bilingual contents recognition where it has evidence.
         boolean hasTable = false;
-        for (StructuredOcr.Block block : document.blocks) if (block.kind == StructuredOcr.Kind.TABLE) hasTable = true;
+        for (StructuredOcr.Block block : document.blocks) if (block.kind == StructuredOcr.Kind.TABLE || block.kind == StructuredOcr.Kind.CLOCKS) hasTable = true;
         if (!hasTable) {
             for (com.tridev.studysaathi.ui.OcrReadingFormat.Block block : com.tridev.studysaathi.ui.OcrReadingFormat.parse(raw)) {
                 if (block.kind == com.tridev.studysaathi.ui.OcrReadingFormat.Kind.CONTENTS) {
@@ -69,7 +74,33 @@ public final class StructuredOcrView extends LinearLayout {
         for (StructuredOcr.Block block : document.blocks) {
             LayoutParams params = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
             params.bottomMargin = dp(8);
-            if (block.kind == StructuredOcr.Kind.TABLE) {
+            if (block.kind == StructuredOcr.Kind.CLOCKS) {
+                LinearLayout clocks = new LinearLayout(getContext());
+                clocks.setOrientation(VERTICAL);
+                TextView note = text("Clock times from captions · Verify hands in original scan", false);
+                note.setTextSize(12); clocks.addView(note, new LayoutParams(-1, -2));
+                for (int start = 0; start < block.rows.size(); start += 3) {
+                    LinearLayout group = new LinearLayout(getContext());
+                    group.setOrientation(HORIZONTAL);
+                    for (int offset = 0; offset < 3; offset++) {
+                        LinearLayout item = new LinearLayout(getContext());
+                        item.setOrientation(VERTICAL); item.setGravity(Gravity.CENTER);
+                        LayoutParams cell = new LayoutParams(0, -2, 1);
+                        cell.setMargins(dp(2), dp(3), dp(2), dp(3)); group.addView(item, cell);
+                        if (start + offset >= block.rows.size()) continue;
+                        java.util.List<String> data = block.rows.get(start + offset);
+                        int hour = Integer.parseInt(data.get(1).split(":")[0]);
+                        item.setBackground(surface(true)); item.setPadding(dp(2), dp(4), dp(2), dp(4));
+                        item.addView(new ClockFaceView(getContext(), hour), new LayoutParams(-1, dp(74)));
+                        TextView name = text(data.get(0), true); name.setTextSize(12); name.setGravity(Gravity.CENTER);
+                        item.addView(name, new LayoutParams(-1, -2));
+                        TextView time = text(data.get(1), false); time.setTextSize(12); time.setGravity(Gravity.CENTER);
+                        time.setTextColor(color(R.color.ss_primary)); item.addView(time, new LayoutParams(-1, -2));
+                    }
+                    clocks.addView(group, new LayoutParams(-1, -2));
+                }
+                addView(clocks, params);
+            } else if (block.kind == StructuredOcr.Kind.TABLE) {
                 HorizontalScrollView scroll = new HorizontalScrollView(getContext());
                 scroll.setFillViewport(true);
                 LinearLayout table = new LinearLayout(getContext());
@@ -102,7 +133,8 @@ public final class StructuredOcrView extends LinearLayout {
                 addView(scroll, params);
             } else {
                 boolean heading = block.kind == StructuredOcr.Kind.HEADING;
-                TextView view = text(block.text, heading);
+                TextView view = text(block.displayText(), heading);
+                if (block.kind == StructuredOcr.Kind.PARAGRAPH) view.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY);
                 if (heading) {
                     view.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize + 2);
                     view.setPadding(0, dp(6), 0, dp(3));

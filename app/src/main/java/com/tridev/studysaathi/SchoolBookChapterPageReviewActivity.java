@@ -197,6 +197,12 @@ public final class SchoolBookChapterPageReviewActivity
 
         binding.chapterReviewPageList.setOnClickListener(view -> showPageGrid());
         binding.chapterReviewEditText.setOnClickListener(view -> editPageText());
+        binding.chapterReviewRawOcr.setOnClickListener(v -> {
+            boolean raw = !binding.chapterPageReviewExplanationTextView.isRawMode();
+            binding.chapterPageReviewExplanationTextView.setRawMode(raw);
+            binding.chapterReviewRawOcr.setText(raw ? "Smart OCR" : "Raw OCR");
+        });
+        binding.chapterReviewCompareOcr.setOnClickListener(v -> compareOcr());
         binding.chapterReviewCropDiagram.setOnClickListener(view -> cropDiagram());
         binding.chapterReviewShareDigital.setOnClickListener(view -> shareDigitalChapter());
 
@@ -332,6 +338,7 @@ public final class SchoolBookChapterPageReviewActivity
                         )
                 );
 
+        binding.chapterReviewRawOcr.setText("Raw OCR");
         binding.chapterPageReviewExplanationTextView
                 .setText(page.getRawOcrText().trim().isEmpty()
                         ? getString(R.string.study_scan_no_text) + "\n\n" + createPageMatter(page)
@@ -364,6 +371,25 @@ public final class SchoolBookChapterPageReviewActivity
         binding.chapterPageReviewApprovedCheckBox.setVisibility(View.VISIBLE);
         updateReviewTab();
         updateButtons();
+    }
+
+    private void compareOcr() {
+        if (currentPageIndex < 0 || currentPageIndex >= pages.size()) return;
+        String raw = pages.get(currentPageIndex).getRawOcrText();
+        LinearLayout body = ScanDialogs.body(this);
+        ScanDialogs.heading(body, "Compare OCR", "Enhanced view does not overwrite the original text.");
+        body.addView(ScanDialogs.label(this, "Enhanced OCR", 15, true));
+        com.tridev.studysaathi.ui.widget.StructuredOcrView enhanced =
+                new com.tridev.studysaathi.ui.widget.StructuredOcrView(this);
+        enhanced.setText(raw); body.addView(enhanced, new LinearLayout.LayoutParams(-1, -2));
+        ScanDialogs.divider(body);
+        body.addView(ScanDialogs.label(this, "Raw OCR", 15, true));
+        TextView original = ScanDialogs.label(this, raw, 15, false);
+        original.setTextIsSelectable(true); body.addView(original, new LinearLayout.LayoutParams(-1, -2));
+        androidx.appcompat.app.AlertDialog dialog = ScanDialogs.create(this, body);
+        com.google.android.material.button.MaterialButton close = ScanDialogs.button(this, "Close", true);
+        body.addView(close); close.setOnClickListener(v -> dialog.dismiss());
+        ScanDialogs.show(dialog, this);
     }
 
     private CharSequence styledOcr(String raw) {
@@ -613,6 +639,8 @@ public final class SchoolBookChapterPageReviewActivity
         com.google.android.material.button.MaterialButton previewButton = ScanDialogs.button(this, "Preview", false);
         tools.addView(reread, new LinearLayout.LayoutParams(0, -2, 1f));
         tools.addView(previewButton, new LinearLayout.LayoutParams(0, -2, 1f));
+        com.google.android.material.button.MaterialButton enhanceText = ScanDialogs.button(this, "Improve text", false);
+        tools.addView(enhanceText, new LinearLayout.LayoutParams(0, -2, 1f));
         root.addView(tools, new LinearLayout.LayoutParams(-1, -2));
         root.addView(textBox, textParams);
         android.widget.ScrollView previewScroll = new android.widget.ScrollView(this);
@@ -620,6 +648,23 @@ public final class SchoolBookChapterPageReviewActivity
         previewScroll.addView(preview);
         root.addView(previewScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         previewScroll.setVisibility(View.GONE);
+        enhanceText.setOnClickListener(v -> {
+            if (!input.isEnabled() || savingApproval) return;
+            String before = input.getText().toString();
+            String improved = com.tridev.studysaathi.data.content.structured.StructuredOcr.enhancedText(before);
+            if (before.equals(improved)) { showMessage("No safe text improvements found."); return; }
+            new MaterialAlertDialogBuilder(this).setTitle("Improve OCR draft")
+                    .setMessage("Load paragraph formatting and known spelling fixes into this draft? Saving changes replaces the saved OCR text, but keeps the original scan. Review it before saving.")
+                    .setNegativeButton("Keep current", null)
+                    .setPositiveButton("Load draft", (d, w) -> {
+                        if (!dialog.isShowing() || savingApproval || !input.getText().toString().equals(before)) return;
+                        input.setText(improved);
+                        preview.setText(improved);
+                        previewScroll.setVisibility(View.VISIBLE);
+                        textBox.setVisibility(View.GONE);
+                        previewButton.setText("Edit text");
+                    }).show();
+        });
         previewButton.setOnClickListener(v -> {
             boolean opening = previewScroll.getVisibility() != View.VISIBLE;
             if (opening) preview.setText(input.getText());

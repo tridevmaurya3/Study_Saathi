@@ -12,11 +12,15 @@ import java.util.regex.Pattern;
  */
 public final class StructuredOcr {
     private StructuredOcr() {}
-    public enum Kind { HEADING, PARAGRAPH, LIST, VERSE, EQUATION, TABLE }
+    public enum Kind { HEADING, PARAGRAPH, LIST, VERSE, EQUATION, TABLE, CLOCKS }
     public static final class Block {
         public final Kind kind;
         public final String text;
         public final List<List<String>> rows;
+        public String displayText() {
+            return kind == Kind.PARAGRAPH ? SmartOcrText.paragraph(text)
+                    : kind == Kind.HEADING ? SmartOcrText.correct(text) : text;
+        }
         private Block(Kind kind, String text, List<List<String>> rows) {
             this.kind = kind;
             this.text = text;
@@ -83,6 +87,21 @@ public final class StructuredOcr {
         while (i < lines.length) {
             String line = lines[i];
             if (line.trim().isEmpty()) { i++; continue; }
+            int clockEnd = SmartOcrText.clockCaptionEnd(lines, i);
+            if (clockEnd >= i) {
+                List<List<String>> clocks = new ArrayList<>(SmartOcrText.captionRow(lines[clockEnd]));
+                int end = clockEnd + 1;
+                // Some OCR engines split the last caption into a separate line.
+                while (end < lines.length && clocks.size() < 6) {
+                    int hour = SmartOcrText.captionHour(lines[end]);
+                    if (hour < 0) break;
+                    final String time = hour + ":00";
+                    if (clocks.stream().anyMatch(row -> row.get(1).equals(time))) break;
+                    clocks.add(Arrays.asList(lines[end].trim(), time)); end++;
+                }
+                out.add(new Block(Kind.CLOCKS, String.join("\n", Arrays.copyOfRange(lines, i, end)), clocks));
+                i = end; continue;
+            }
             List<String> first = cells(line);
             if (!first.isEmpty() && !markdownSeparator(first)) {
                 List<List<String>> rows = new ArrayList<>();
@@ -119,6 +138,7 @@ public final class StructuredOcr {
             int j = i + 1;
             if (kind == Kind.PARAGRAPH) {
                 while (j < lines.length && !lines[j].trim().isEmpty()
+                        && SmartOcrText.clockCaptionEnd(lines, j) < 0
                         && cells(lines[j]).isEmpty() && legacyCells(lines[j]).isEmpty() && classify(lines[j]) == Kind.PARAGRAPH) j++;
             }
             out.add(new Block(kind, String.join("\n", Arrays.copyOfRange(lines, i, j)), Collections.emptyList()));
@@ -137,7 +157,21 @@ public final class StructuredOcr {
     public static String html(String raw) {
         StringBuilder result = new StringBuilder();
         for (Block block : parse(raw).blocks) {
-            if (block.kind == Kind.TABLE) {
+            if (block.kind == Kind.CLOCKS) {
+                result.append("<p>Clock times from captions — verify against original diagram.</p><div class=\"ocr-table\"><table>");
+                for (int start = 0; start < block.rows.size(); start += 3) {
+                    result.append("<tr>");
+                    for (int i = start; i < Math.min(start + 3, block.rows.size()); i++) {
+                        List<String> row = block.rows.get(i);
+                        result.append("<td>").append(clockSvg(Integer.parseInt(row.get(1).split(":")[0])))
+                                .append("<br>").append(escape(row.get(0))).append("<br>")
+                                .append(escape(row.get(1))).append("</td>");
+                    }
+                    result.append("</tr>");
+                }
+                result.append("</table></div><details><summary>Raw OCR of diagram</summary><pre>")
+                        .append(escape(block.text)).append("</pre></details>");
+            } else if (block.kind == Kind.TABLE) {
                 result.append("<div class=\"ocr-table\"><table>");
                 for (List<String> row : block.rows) {
                     result.append("<tr>");
@@ -148,10 +182,29 @@ public final class StructuredOcr {
             } else {
                 String tag = block.kind == Kind.HEADING ? "h3" : "p";
                 result.append("<").append(tag).append(" class=\"ocr-").append(block.kind.name().toLowerCase(java.util.Locale.ROOT)).append("\">")
-                        .append(escape(block.text)).append("</").append(tag).append(">");
+                        .append(escape(block.displayText())).append("</").append(tag).append(">");
             }
         }
         return result.toString();
+    }
+    public static String enhancedText(String raw) {
+        List<String> parts = new ArrayList<>();
+        for (Block block : parse(raw).blocks) parts.add(block.displayText());
+        return String.join("\n\n", parts);
+    }
+    private static String clockSvg(int hour) {
+        StringBuilder svg = new StringBuilder("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"82\" height=\"82\" role=\"img\" aria-label=\"Caption-derived clock\">"
+                + "<circle cx=\"50\" cy=\"50\" r=\"46\" fill=\"#d8b483\"/><circle cx=\"50\" cy=\"50\" r=\"41\" fill=\"#fff8e8\"/>");
+        for (int i=1;i<=12;i++) {
+            double a=i*Math.PI/6;
+            svg.append("<text text-anchor=\"middle\" font-size=\"9\" fill=\"#493b30\" x=\"")
+                    .append(Math.round(50+33*Math.sin(a))).append("\" y=\"")
+                    .append(Math.round(53-33*Math.cos(a))).append("\">").append(i).append("</text>");
+        }
+        double angle=hour*Math.PI/6;
+        return svg.append("<path stroke=\"#493b30\" stroke-width=\"3\" stroke-linecap=\"round\" d=\"M50 50 L")
+                .append(Math.round(50+21*Math.sin(angle))).append(" ").append(Math.round(50-21*Math.cos(angle)))
+                .append(" M50 50 L50 23\"/><circle cx=\"50\" cy=\"50\" r=\"3\" fill=\"#493b30\"/></svg>").toString();
     }
     private static String escape(String text) {
         return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;");

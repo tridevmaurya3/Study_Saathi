@@ -107,4 +107,13 @@ public class LayoutAwareOcrTest {
         assertEquals(raw,doc.raw);
         assertTrue(doc.blocks.stream().noneMatch(b->b.kind==StructuredOcr.Kind.TABLE));
     }
+    @Test public void paragraphIndentAndGapArePreserved() {
+        List<OcrReadingOrder.Span> words = List.of(
+                at("First sentence continues.",0,0,160),
+                at("A new paragraph begins here.",50,30,170),
+                at("and continues on this line.",0,53,160));
+        String raw = OcrReadingOrder.combine(words, Collections.emptyList(), false);
+        assertTrue(raw.contains("continues.\n\nA new"));
+        assertEquals(2, StructuredOcr.parse(raw).blocks.size());
+    }
 }

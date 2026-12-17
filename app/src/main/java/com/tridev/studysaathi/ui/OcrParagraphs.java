@@ -28,7 +28,7 @@ public final class OcrParagraphs {
             if (line.isEmpty()) { flush(output, para); meaning = false; continue; }
             boolean section = startsSection(line);
             String next = i + 1 < lines.length ? lines[i+1].trim() : "";
-            boolean verse = isVerse(line) && (!meaning || next.matches("^[0-9०-९]+$")
+            boolean verse = isVerse(line) && (line.endsWith("॥") || (next.matches("^[0-9०-९]+$") && i + 2 < lines.length && lines[i+2].trim().endsWith("॥"))
                     || (!next.isEmpty() && next.endsWith("॥") && para.length() > 0
                     && para.toString().matches("(?s).*[।.!?]$")));
             if (verse) meaning = false;

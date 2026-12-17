@@ -27,7 +27,7 @@ final class LayoutAwareOcr {
         for (int i = 0; i < rows.size();) {
             Row seed = rows.get(i);
             if (seed.cells.size() < 2 || seed.cells.size() > 12) {
-                result.add(seed.join()); i++; continue;
+                appendProse(result, rows, i); i++; continue;
             }
             // Seed may be an incomplete row; look ahead for the richest nearby row.
             Row anchor = seed;
@@ -51,10 +51,27 @@ final class LayoutAwareOcr {
             if (candidates.size() >= 3 && full >= 2) {
                 result.addAll(candidates); i = end;
             } else {
-                result.add(seed.join()); i++;
+                appendProse(result, rows, i); i++;
             }
         }
         return String.join("\n", result);
+    }
+
+    // Preserve paragraph evidence from original geometry rather than using a hard
+    // newline after every printed line. Blank lines are not inserted inside tables.
+    private static void appendProse(List<String> result, List<Row> rows, int index) {
+        Row row = rows.get(index);
+        if (index > 0 && !result.isEmpty()) {
+            Row previous = rows.get(index - 1);
+            String last = result.get(result.size() - 1);
+            double height = Math.max(row.h, previous.h);
+            boolean hasProse = last.matches(".*\\p{L}.*") && row.join().matches(".*\\p{L}.*");
+            boolean gap = row.y - previous.y > height * 2.25;
+            boolean indent = row.cells.get(0).left - previous.cells.get(0).left > height * 1.5
+                    && com.tridev.studysaathi.data.content.structured.SmartOcrText.endsSentence(last);
+            if (hasProse && !last.contains("\t") && (gap || indent)) result.add("");
+        }
+        result.add(row.join());
     }
 
     private static double y(OcrReadingOrder.Span s, double skew) { return s.centerY() - skew * s.centerX(); }
