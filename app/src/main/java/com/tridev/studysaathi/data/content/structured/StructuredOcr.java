@@ -93,9 +93,8 @@ public final class StructuredOcr {
                 int end = clockEnd + 1;
                 // Some OCR engines split the last caption into a separate line.
                 while (end < lines.length && clocks.size() < 6) {
-                    int hour = SmartOcrText.captionHour(lines[end]);
-                    if (hour < 0) break;
-                    final String time = hour + ":00";
+                    final String time = SmartOcrText.captionTime(lines[end]);
+                    if (time == null) break;
                     if (clocks.stream().anyMatch(row -> row.get(1).equals(time))) break;
                     clocks.add(Arrays.asList(lines[end].trim(), time)); end++;
                 }
@@ -136,9 +135,9 @@ public final class StructuredOcr {
             }
             Kind kind = classify(line);
             int j = i + 1;
-            if (kind == Kind.PARAGRAPH) {
+            if (kind == Kind.PARAGRAPH && !standaloneNumeric(line)) {
                 while (j < lines.length && !lines[j].trim().isEmpty()
-                        && SmartOcrText.clockCaptionEnd(lines, j) < 0
+                        && !standaloneNumeric(lines[j]) && SmartOcrText.clockCaptionEnd(lines, j) < 0
                         && cells(lines[j]).isEmpty() && legacyCells(lines[j]).isEmpty() && classify(lines[j]) == Kind.PARAGRAPH) j++;
             }
             out.add(new Block(kind, String.join("\n", Arrays.copyOfRange(lines, i, j)), Collections.emptyList()));
@@ -146,9 +145,13 @@ public final class StructuredOcr {
         }
         return new Document(source, out);
     }
+    private static boolean standaloneNumeric(String line) {
+        return line.trim().matches("[0-9०-९]+(?:[ :.,/-][0-9०-९]+)*");
+    }
     private static Kind classify(String line) {
         String text = line.trim();
-        if (HEADING.matcher(text).matches() || PRINTED_HEADING.matcher(text).matches()) return Kind.HEADING;
+        if (HEADING.matcher(text).matches() || PRINTED_HEADING.matcher(text).matches()
+                || text.matches("^\\([A-Za-z][^()]{2,95}\\)\\s*[0-9०-९]*$")) return Kind.HEADING;
         if (LIST.matcher(text).matches()) return Kind.LIST;
         if (text.endsWith("॥")) return Kind.VERSE;
         if (text.contains("=") && text.matches(".*[0-9०-९+×÷−^²³].*")) return Kind.EQUATION;
@@ -163,7 +166,7 @@ public final class StructuredOcr {
                     result.append("<tr>");
                     for (int i = start; i < Math.min(start + 3, block.rows.size()); i++) {
                         List<String> row = block.rows.get(i);
-                        result.append("<td>").append(clockSvg(Integer.parseInt(row.get(1).split(":")[0])))
+                        result.append("<td>").append(clockSvg(row.get(1)))
                                 .append("<br>").append(escape(row.get(0))).append("<br>")
                                 .append(escape(row.get(1))).append("</td>");
                     }
@@ -192,7 +195,58 @@ public final class StructuredOcr {
         for (Block block : parse(raw).blocks) parts.add(block.displayText());
         return String.join("\n\n", parts);
     }
-    private static String clockSvg(int hour) {
+    /** Persist only evidence-backed formatting/fixes. Keep every original separator,
+     * ambiguous clock fragment, table cell and exercise blank in the stored text. */
+    public static String upgradeStoredText(String raw) {
+        if (raw == null || raw.isEmpty()) return raw == null ? "" : raw;
+        String normalized = raw.replace("\r\n", "\n").replace('\r', '\n');
+        StringBuilder out = new StringBuilder();
+        int at=0;
+        for (Block b:parse(normalized).blocks) {
+            int pos=normalized.indexOf(b.text,at);
+            if (pos<0) return raw;
+            out.append(normalized,at,pos).append(b.displayText());
+            at=pos+b.text.length();
+        }
+        out.append(normalized.substring(at));
+        return out.toString();
+    }
+
+    /** Only accept a new image OCR if it preserves all prior significant tokens
+     * in order, has modest additional coverage, and does not discard exercise blanks.
+     * No claim of full recognition accuracy is made by this heuristic. */
+    public static String selectAutomaticReread(String saved,String fresh) {
+        String old=upgradeStoredText(saved), candidate=upgradeStoredText(fresh);
+        if(candidate.trim().isEmpty()) return old;
+        if(old.trim().isEmpty()) return candidate;
+        if(old.contains("॥") || old.matches("(?s).*_{2,}.*") || old.contains("\t")) return old;
+        List<String> a=wordTokens(old), b=wordTokens(candidate);
+        if(a.size()<8 || b.size()<a.size() || b.size()>a.size()+Math.max(3,a.size()/5)) return old;
+        int i=0;
+        for(String token:b) if(i<a.size() && a.get(i).equals(token)) i++;
+        if(i!=a.size()) return old;
+        int oldVisual=visualCount(old), newVisual=visualCount(candidate);
+        // Keep old text if there is no evidence of improved structure/coverage.
+        if(newVisual<oldVisual || (newVisual==oldVisual && b.size()==a.size())) return old;
+        return candidate;
+    }
+
+    private static int visualCount(String raw) {
+        int count=0;
+        for(Block b: parse(raw).blocks) if(b.kind==Kind.CLOCKS||b.kind==Kind.TABLE) count+=b.rows.size();
+        return count;
+    }
+
+    private static List<String> wordTokens(String text) {
+        List<String> out=new ArrayList<>();
+        java.util.regex.Matcher matcher=Pattern.compile("[\\p{L}\\p{M}\\p{Nd}]+").matcher(text);
+        while(matcher.find()) out.add(matcher.group());
+        return out;
+    }
+
+    private static String clockSvg(String time) {
+        String[] parts = time.split(":");
+        int hour=Integer.parseInt(parts[0]), minute=Integer.parseInt(parts[1]);
         StringBuilder svg = new StringBuilder("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"82\" height=\"82\" role=\"img\" aria-label=\"Caption-derived clock\">"
                 + "<circle cx=\"50\" cy=\"50\" r=\"46\" fill=\"#d8b483\"/><circle cx=\"50\" cy=\"50\" r=\"41\" fill=\"#fff8e8\"/>");
         for (int i=1;i<=12;i++) {
@@ -201,10 +255,11 @@ public final class StructuredOcr {
                     .append(Math.round(50+33*Math.sin(a))).append("\" y=\"")
                     .append(Math.round(53-33*Math.cos(a))).append("\">").append(i).append("</text>");
         }
-        double angle=hour*Math.PI/6;
+        double angle=(hour+minute/60d)*Math.PI/6;
+        double minuteAngle=minute*Math.PI/30;
         return svg.append("<path stroke=\"#493b30\" stroke-width=\"3\" stroke-linecap=\"round\" d=\"M50 50 L")
                 .append(Math.round(50+21*Math.sin(angle))).append(" ").append(Math.round(50-21*Math.cos(angle)))
-                .append(" M50 50 L50 23\"/><circle cx=\"50\" cy=\"50\" r=\"3\" fill=\"#493b30\"/></svg>").toString();
+                .append(" M50 50 L").append(Math.round(50+27*Math.sin(minuteAngle))).append(" ").append(Math.round(50-27*Math.cos(minuteAngle))).append("\"/><circle cx=\"50\" cy=\"50\" r=\"3\" fill=\"#493b30\"/></svg>").toString();
     }
     private static String escape(String text) {
         return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;");

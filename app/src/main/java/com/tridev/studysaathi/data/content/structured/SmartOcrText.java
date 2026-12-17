@@ -28,7 +28,7 @@ public final class SmartOcrText {
             words += line.trim().split("\\s+").length;
         }
         // Preserve ambiguous short vocabulary lines, poetry and isolated labels.
-        if (words < 8 || raw.contains("॥")) return raw;
+        if (words < 8 || raw.contains("॥") || raw.matches("(?s).*_{2,}.*")) return raw;
         String text = raw.replaceAll("[ \\t]*\\n[ \\t]*", " ")
                 .replaceAll(" +([।॥,;!?])", "$1");
         return correct(text);
@@ -50,15 +50,44 @@ public final class SmartOcrText {
                 return i == 0 ? 12 : i;
         return -1;
     }
+    /** Sanskrit time captions from this lesson. No time is inferred from the scan pixels. */
+    public static String captionTime(String caption) {
+        String value = caption.trim().replaceAll("\\s+", " ")
+                .replace(" वादनम्", "वादनम्").replace(" वादनम", "वादनम");
+        int whole = captionHour(value);
+        if (whole > 0) return whole + ":00";
+        String[] prefixes = {"सपाद", "सार्ध", "पादोन", "दश-पल-पूर्व-", "दश-पल-उत्तर-"};
+        int[] offsets = {15, 30, -15, -10, 10};
+        for (int i=0;i<prefixes.length;i++) if (value.startsWith(prefixes[i])) {
+            int hour = captionHour(value.substring(prefixes[i].length()));
+            if (hour < 0) return null;
+            int minute = Math.floorMod(hour*60 + offsets[i], 12*60);
+            int h = minute/60; if (h==0) h=12;
+            return String.format(java.util.Locale.ROOT,"%d:%02d",h,minute%60);
+        }
+        return null;
+    }
+
     public static List<List<String>> captionRow(String line) {
         List<List<String>> row = new ArrayList<>();
-        java.util.Set<Integer> seen = new java.util.HashSet<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        StringBuilder pending = new StringBuilder();
         for (String token : line.trim().split("\\s+")) {
-            int hour = captionHour(token);
-            if (hour < 0 || !seen.add(hour)) return java.util.Collections.emptyList();
-            row.add(java.util.Arrays.asList(token, hour + ":00"));
+            if (pending.length()>0) pending.append(' ');
+            pending.append(token);
+            String caption = pending.toString();
+            String time = captionTime(caption);
+            if (time == null) {
+                if (pending.length()>80) return java.util.Collections.emptyList();
+                continue;
+            }
+            if (!seen.add(time)) return java.util.Collections.emptyList();
+            row.add(java.util.Arrays.asList(caption, time));
+            pending.setLength(0);
         }
-        return row.size() >= 3 && row.size() <= 6 ? row : java.util.Collections.emptyList();
+        if (pending.length()!=0 || row.size()>6) return java.util.Collections.emptyList();
+        boolean fractional = row.stream().anyMatch(v -> !v.get(1).endsWith(":00"));
+        return row.size() >= (fractional ? 2 : 3) ? row : java.util.Collections.emptyList();
     }
     /** A clock-caption row must be preceded by dial-like number fragments.
      * Keep the complete original block, including dial digits, available for raw review.

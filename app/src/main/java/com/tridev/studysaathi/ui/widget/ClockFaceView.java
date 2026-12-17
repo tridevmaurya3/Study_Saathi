@@ -5,13 +5,13 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.view.View;
 
-/** Draws a caption-derived whole-hour clock; it does not assert image recognition. */
+/** Draws a caption-derived clock; it does not assert image recognition. */
 final class ClockFaceView extends View {
-    private final int hour;
+    private final int hour, minute;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    ClockFaceView(Context context, int hour) {
-        super(context); this.hour = hour;
-        setContentDescription("Illustrative clock for caption: " + hour + ":00");
+    ClockFaceView(Context context, int hour, int minute) {
+        super(context); this.hour = hour; this.minute = minute;
+        setContentDescription(String.format(java.util.Locale.ROOT, "Illustrative clock for caption: %d:%02d",hour,minute));
     }
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
@@ -26,9 +26,11 @@ final class ClockFaceView extends View {
                     y-(float)Math.cos(a)*r*.72f+r*.07f, paint);
         }
         paint.setStrokeCap(Paint.Cap.ROUND); paint.setStrokeWidth(r*.055f);
-        double a = hour * Math.PI / 6;
+        double a = (hour + minute / 60d) * Math.PI / 6;
         canvas.drawLine(x,y,x+(float)Math.sin(a)*r*.46f,y-(float)Math.cos(a)*r*.46f,paint);
-        paint.setStrokeWidth(r*.04f); canvas.drawLine(x,y,x,y-r*.59f,paint);
+        paint.setStrokeWidth(r*.04f);
+        double m = minute * Math.PI / 30;
+        canvas.drawLine(x,y,x+(float)Math.sin(m)*r*.59f,y-(float)Math.cos(m)*r*.59f,paint);
         canvas.drawCircle(x,y,r*.065f,paint);
     }
 }

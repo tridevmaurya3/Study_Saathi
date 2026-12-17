@@ -128,6 +128,15 @@ public interface SchoolBookChapterPageDao {
             long chapterRowId
     );
 
+    @Query("SELECT * FROM school_book_chapter_pages WHERE chapter_page_row_id > :afterId ORDER BY chapter_page_row_id ASC LIMIT :limit")
+    List<SchoolBookChapterPageEntity> getOcrUpgradeBatch(long afterId, int limit);
+
+    @Query("UPDATE school_book_chapter_pages SET raw_ocr_text = :updated, updated_at = :now "
+            + "WHERE chapter_page_row_id = :pageId AND chapter_row_id = :chapterId "
+            + "AND raw_ocr_text = :previous AND persistent_page_image_path = :imagePath")
+    int upgradeOcrIfUnchanged(long chapterId, long pageId, String imagePath,
+                              String previous, String updated, long now);
+
     @Query("UPDATE school_book_chapter_pages SET raw_ocr_text = :text, page_title = :title, updated_at = :updatedAt "
             + "WHERE chapter_page_row_id = :pageId AND chapter_row_id = :chapterId")
     int updateDigitalText(long chapterId, long pageId, @NonNull String title, @NonNull String text, long updatedAt);
@@ -177,3 +186,4 @@ public interface SchoolBookChapterPageDao {
         return insertPages(pages);
     }
 }
+

@@ -153,7 +153,8 @@ public final class OverlayDocumentText {
                             source = com.tridev.studysaathi.data.content.scanner.StructuredPageRecognizer.recognize(bitmap);
                         } finally { bitmap.recycle(); }
                     }
-                    String block = "Saved chapter page " + (i + 1) + "\n" + source + "\n\n";
+                    String block = "Saved chapter page " + (i + 1) + "\n"
+                            + com.tridev.studysaathi.data.content.structured.StructuredOcr.upgradeStoredText(source) + "\n\n";
                     if (text.length() + block.length() > MAX_CHARACTERS)
                         throw new IOException("PDF text exceeds the AI attachment limit. Split it into smaller files.");
                     text.append(block);
@@ -176,3 +177,4 @@ public final class OverlayDocumentText {
         result.append(fragment, 0, Math.min(fragment.length(), MAX_CHARACTERS - result.length()));
     }
 }
+

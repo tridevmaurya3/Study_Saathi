@@ -89,9 +89,10 @@ public final class StructuredOcrView extends LinearLayout {
                         cell.setMargins(dp(2), dp(3), dp(2), dp(3)); group.addView(item, cell);
                         if (start + offset >= block.rows.size()) continue;
                         java.util.List<String> data = block.rows.get(start + offset);
-                        int hour = Integer.parseInt(data.get(1).split(":")[0]);
+                        String[] timeParts = data.get(1).split(":");
+                        int hour = Integer.parseInt(timeParts[0]), minute = Integer.parseInt(timeParts[1]);
                         item.setBackground(surface(true)); item.setPadding(dp(2), dp(4), dp(2), dp(4));
-                        item.addView(new ClockFaceView(getContext(), hour), new LayoutParams(-1, dp(74)));
+                        item.addView(new ClockFaceView(getContext(), hour, minute), new LayoutParams(-1, dp(74)));
                         TextView name = text(data.get(0), true); name.setTextSize(12); name.setGravity(Gravity.CENTER);
                         item.addView(name, new LayoutParams(-1, -2));
                         TextView time = text(data.get(1), false); time.setTextSize(12); time.setGravity(Gravity.CENTER);

@@ -53,4 +53,47 @@ public class SmartOcrTextTest {
         assertEquals(11, SmartOcrText.captionHour("एकादशवादनम्"));
         assertEquals(-1, SmartOcrText.captionHour("द्वादशवादनतः"));
     }
+    @Test public void fractionalCaptionTimesFromBook() {
+        String raw="12 12 12\n3 6 9\nसपाद द्विवादनम् सार्ध त्रिवादनम् पादोन चतुर्वादनम्\n"
+                +"12 12\n10 2 6 6\nदश-पल-पूर्व-द्वादशवादनम् दश-पल-उत्तर-द्वादशवादनम्";
+        StructuredOcr.Document doc=StructuredOcr.parse(raw);
+        assertEquals(raw,doc.raw);
+        assertEquals(2,doc.blocks.size());
+        assertEquals("2:15",doc.blocks.get(0).rows.get(0).get(1));
+        assertEquals("3:30",doc.blocks.get(0).rows.get(1).get(1));
+        assertEquals("3:45",doc.blocks.get(0).rows.get(2).get(1));
+        assertEquals("11:50",doc.blocks.get(1).rows.get(0).get(1));
+        assertEquals("12:10",doc.blocks.get(1).rows.get(1).get(1));
+        assertEquals("4:30",SmartOcrText.captionTime("सार्धचतुर्वादनम्"));
+        assertEquals("8:00",SmartOcrText.captionTime("अष्टवादनम्"));
+        assertEquals("11:45",SmartOcrText.captionTime("पादोन द्वादशवादनम्"));
+    }
+    @Test public void oldNumericHeaderDoesNotPreventParagraphReflow() {
+        String raw="केः समग्रुः?\n4\n(What is the time? ) 5\nघड़ी में समय देखना और पूछने वाले व्यक्ति को बताना, यह\nआपको ज्ञात ही है। यह कार्य आप कर सकते हैं।";
+        String upgraded=StructuredOcr.upgradeStoredText(raw);
+        assertTrue(upgraded.contains("यह आपको ज्ञात"));
+        assertTrue(upgraded.contains("\n4\n"));
+        assertEquals(upgraded,StructuredOcr.upgradeStoredText(upgraded));
+        assertEquals(raw,StructuredOcr.parse(raw).raw);
+    }
+    @Test public void automaticUpgradePreservesExerciseBlanksAndTable() {
+        String raw="अहं ______ वादने उत्तिष्ठामि।\nततः ______ विद्यालयं गच्छामि।\n\nनाम\tअंक\nअजय\t45";
+        assertEquals(raw,StructuredOcr.upgradeStoredText(raw));
+    }
+    @Test public void freshOcrMustNotDropExistingTokens() {
+        String raw="This is a long saved sentence with important details for study.";
+        assertEquals(raw,StructuredOcr.selectAutomaticReread(raw,"This is a wrong sentence."));
+        assertEquals("New content",StructuredOcr.selectAutomaticReread("","New content"));
+        assertEquals(raw,StructuredOcr.selectAutomaticReread(raw,raw));
+    }
+    @Test public void freshOcrMayRecoverSmallAdditionalSourceCoverage() {
+        String raw="This is a long saved sentence with important details for study.";
+        String fresh="This is a long saved sentence with important details for daily study.";
+        assertEquals(fresh,StructuredOcr.selectAutomaticReread(raw,fresh));
+    }
+    @Test public void allNineteenReferenceCaptionsInFourPageTimeLesson() {
+        String[] captions={"द्वादशवादनम्","एकवादनम्","द्विवादनम्","त्रिवादनम्","चतुर्वादनम्","पञ्चवादनम्","षड्वादनम्","सप्तवादनम्","अष्टवादनम्","नववादनम्","दशवादनम्","एकादश वादनम्","सपाद द्विवादनम्","सार्ध त्रिवादनम्","पादोन चतुर्वादनम्","दश-पल-पूर्व-द्वादशवादनम्","दश-पल-उत्तर-द्वादशवादनम्","अष्टवादनम्","सार्धचतुर्वादनम्"};
+        String[] expected={"12:00","1:00","2:00","3:00","4:00","5:00","6:00","7:00","8:00","9:00","10:00","11:00","2:15","3:30","3:45","11:50","12:10","8:00","4:30"};
+        for(int i=0;i<captions.length;i++)assertEquals(expected[i],SmartOcrText.captionTime(captions[i]));
+    }
 }

@@ -198,7 +198,7 @@ public final class PdfOcrReview {
                             try{text=recognize(bitmap,lang);}finally{bitmap.recycle();}
                         }
                     }catch(Exception e){text="";}
-                    if(!text.trim().isEmpty())processed.put(i,limit(text.trim()));
+                    if(!text.trim().isEmpty())processed.put(i,limit(com.tridev.studysaathi.data.content.structured.StructuredOcr.upgradeStoredText(text.trim())));
                     else failures++;
                     final int done=i-a+1;
                     ui(()->{progress.setProgress(done);status.setText("OCR जारी • "+done+"/"+(b-a+1)+" पेज");});
@@ -315,3 +315,4 @@ public final class PdfOcrReview {
         listener.onClosed();
     }
 }
+

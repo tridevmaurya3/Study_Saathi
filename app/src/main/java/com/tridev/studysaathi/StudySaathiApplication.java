@@ -57,6 +57,7 @@ public final class StudySaathiApplication
         AppAppearancePreferences.applySavedAppearance(this);
         PhotoBookContextIndex.initialize(this);
         ExactStudyContextResolver.initialize(this);
+        com.tridev.studysaathi.data.content.structured.SavedOcrUpgrade.start(this);
         initializeFirebaseAppCheck();
         registerActivityLifecycleCallbacks(this);
 
@@ -257,3 +258,4 @@ public final class StudySaathiApplication
         insetConfiguredActivities.remove(activity);
     }
 }
+

@@ -21,6 +21,7 @@ public final class SchoolBookChapterPageRepository {
 
     @NonNull
     private final SchoolBookChapterPageDao pageDao;
+    private final Context appContext;
     private final StudySaathiDatabase database;
 
     @NonNull
@@ -29,6 +30,7 @@ public final class SchoolBookChapterPageRepository {
     public SchoolBookChapterPageRepository(
             @NonNull Context context
     ) {
+        appContext = context.getApplicationContext();
         database =
                 StudySaathiDatabase.getInstance(
                         context.getApplicationContext()
@@ -53,6 +55,8 @@ public final class SchoolBookChapterPageRepository {
                             chapterRowId
                     );
 
+            for (SchoolBookChapterPageEntity page : pages)
+                com.tridev.studysaathi.data.content.structured.SavedOcrUpgrade.upgradeStored(appContext,pageDao,page);
             postPages(callback, pages);
         }, callback::onError);
     }
@@ -69,6 +73,8 @@ public final class SchoolBookChapterPageRepository {
                             chapterRowId
                     );
 
+            for (SchoolBookChapterPageEntity page : pages)
+                com.tridev.studysaathi.data.content.structured.SavedOcrUpgrade.upgradeStored(appContext,pageDao,page);
             postPages(callback, pages);
         }, callback::onError);
     }
@@ -93,6 +99,7 @@ public final class SchoolBookChapterPageRepository {
                             pageOrder
                     );
 
+            com.tridev.studysaathi.data.content.structured.SavedOcrUpgrade.upgradeStored(appContext,pageDao,page);
             mainThreadHandler.post(
                     () -> callback.onSuccess(page)
             );
@@ -477,3 +484,4 @@ public final class SchoolBookChapterPageRepository {
         );
     }
 }
+
