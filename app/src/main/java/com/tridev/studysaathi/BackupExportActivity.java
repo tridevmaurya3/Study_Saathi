@@ -159,12 +159,25 @@ public class BackupExportActivity
     private TextView backupField(String value){
         TextView field=new TextView(this);field.setText(value);field.setTextSize(15);
         field.setTextColor(getColor(R.color.ss_text_primary));field.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        field.setPadding(dp(12),0,dp(12),0);field.setMinHeight(dp(48));field.setSingleLine(true);
+        field.setSingleLine(true);field.setPadding(dp(12),0,dp(12),0);field.setMinHeight(dp(44));
         field.setBackground(backupShape(getColor(R.color.ss_blue_soft),getColor(R.color.ss_blue_border),12));
-        android.graphics.drawable.Drawable arrow=getDrawable(android.R.drawable.arrow_down_float);
-        if(arrow!=null){arrow=arrow.mutate();arrow.setTint(getColor(R.color.ss_primary));arrow.setBounds(0,0,dp(16),dp(16));field.setCompoundDrawables(null,null,arrow,null);}
+        android.graphics.drawable.Drawable arrow=new android.graphics.drawable.Drawable(){
+            private final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            @Override public void draw(android.graphics.Canvas canvas){
+                android.graphics.Rect b=getBounds();paint.setColor(getColor(R.color.ss_primary));paint.setStyle(android.graphics.Paint.Style.STROKE);
+                paint.setStrokeWidth(dp(2));paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);paint.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+                android.graphics.Path path=new android.graphics.Path();
+                path.moveTo(b.left+b.width()*.20f,b.top+b.height()*.35f);
+                path.lineTo(b.exactCenterX(),b.top+b.height()*.65f);
+                path.lineTo(b.left+b.width()*.80f,b.top+b.height()*.35f);canvas.drawPath(path,paint);
+            }
+            @Override public void setAlpha(int alpha){paint.setAlpha(alpha);}
+            @Override public void setColorFilter(android.graphics.ColorFilter filter){paint.setColorFilter(filter);}
+            @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
+        };
+        arrow.setBounds(0,0,dp(18),dp(18));field.setCompoundDrawables(null,null,arrow,null);
         field.setFocusable(true);field.setClickable(true);
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);field.setLayoutParams(lp);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(44));lp.topMargin=dp(3);lp.bottomMargin=dp(8);field.setLayoutParams(lp);
         return field;
     }
     private void backupOptions(TextView anchor,String[] options,java.util.function.IntConsumer selected){
@@ -199,24 +212,31 @@ public class BackupExportActivity
         }
         return picker;
     }
-    private void styleBackupButtons(androidx.appcompat.app.AlertDialog dialog){
-        Button cancel=dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE);
-        Button save=dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE);
-        if(cancel!=null){
-            cancel.setAllCaps(false);cancel.setTextColor(getColor(R.color.ss_primary));
-            cancel.setBackground(backupShape(getColor(R.color.ss_blue_soft),0,12));
-            cancel.setPadding(dp(14),0,dp(14),0);
-        }
-        if(save!=null){
-            save.setAllCaps(false);save.setTextColor(getColor(R.color.ss_on_primary));
-            save.setBackground(backupShape(getColor(R.color.ss_primary),0,12));save.setPadding(dp(14),0,dp(14),0);
-        }
+    private androidx.appcompat.widget.AppCompatButton backupAction(String label,boolean primary){
+        androidx.appcompat.widget.AppCompatButton button=new androidx.appcompat.widget.AppCompatButton(this);
+        button.setAllCaps(false);button.setText(label);button.setTextSize(14);
+        button.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);
+        button.setTextColor(getColor(primary?R.color.ss_on_primary:R.color.ss_primary));
+        button.setSingleLine(true);button.setMinWidth(0);button.setMinimumWidth(0);
+        button.setBackgroundTintList(null);button.setSupportBackgroundTintList(null);
+        button.setBackground(backupShape(getColor(primary?R.color.ss_primary:R.color.ss_blue_soft),0,12));
+        button.setPadding(dp(8),0,dp(8),0);
+        return button;
+    }
+    private void backupActions(LinearLayout body,androidx.appcompat.app.AlertDialog dialog,String positive,Runnable onSave){
+        LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,dp(48));rowParams.topMargin=dp(12);
+        androidx.appcompat.widget.AppCompatButton cancel=backupAction("Cancel",false),save=backupAction(positive,true);
+        LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,-1,1);left.rightMargin=dp(5);
+        LinearLayout.LayoutParams right=new LinearLayout.LayoutParams(0,-1,1);right.leftMargin=dp(5);
+        row.addView(cancel,left);row.addView(save,right);body.addView(row,rowParams);
+        cancel.setOnClickListener(v->dialog.dismiss());save.setOnClickListener(v->onSave.run());
     }
     private String backupTime(int hour,int minute){
         return String.format(Locale.US,"%02d:%02d %s",hour%12==0?12:hour%12,minute,hour<12?"AM":"PM");
     }
     private void selectBackupTime(int[] time,Runnable changed){
-        LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(16),dp(4),dp(16),dp(8));
+        LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(16),dp(4),dp(16),dp(16));
         TextView hint=fieldLabel("Scroll to select time");hint.setGravity(android.view.Gravity.CENTER);body.addView(hint);
         LinearLayout headings=new LinearLayout(this);
         for(String label:new String[]{"Hour","Minute","AM / PM"}){
@@ -237,15 +257,14 @@ public class BackupExportActivity
         LinearLayout wheels=new LinearLayout(this);
         for(NumberPicker picker:new NumberPicker[]{hour,minute,period})wheels.addView(picker,new LinearLayout.LayoutParams(0,-1,1));
         wheelFrame.addView(wheels,new FrameLayout.LayoutParams(-1,-1));body.addView(wheelFrame,new LinearLayout.LayoutParams(-1,dp(156)));
-        androidx.appcompat.app.AlertDialog dialog=new MaterialAlertDialogBuilder(this).setTitle("Select backup time").setView(body)
-            .setNegativeButton("Cancel",null).setPositiveButton("Set time",(d,w)->{
-                time[0]=hour.getValue()%12+period.getValue()*12;time[1]=minute.getValue();changed.run();
-            }).create();
-        dialog.setOnShowListener(d->styleBackupButtons(dialog));dialog.show();
+        androidx.appcompat.app.AlertDialog dialog=new MaterialAlertDialogBuilder(this).setTitle("Select backup time").setView(body).create();
+        backupActions(body,dialog,"Set time",()->{
+            time[0]=hour.getValue()%12+period.getValue()*12;time[1]=minute.getValue();changed.run();dialog.dismiss();
+        });dialog.show();
     }
     private void showSchedule(String type){
         SharedPreferences p=schedule(type);
-        LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(18),dp(8),dp(18),dp(8));
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(18),dp(8),dp(18),dp(16));
         String[] frequencies={"Daily","Weekly","Monthly","Custom"};
         String[] weekdays={"Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"};
         String[] dates=new String[31];for(int i=0;i<dates.length;i++)dates[i]=String.valueOf(i+1);
@@ -274,9 +293,11 @@ public class BackupExportActivity
             else if("Monthly".equals(mode))backupOptions(day,dates,i->monthday[0]=i+1);
             else if("Custom".equals(mode)){
                 NumberPicker wheel=backupWheel(1,365,interval[0],null);
-                androidx.appcompat.app.AlertDialog custom=new MaterialAlertDialogBuilder(this).setTitle("Interval in days").setView(wheel)
-                    .setNegativeButton("Cancel",null).setPositiveButton("Set interval",(d,w)->{interval[0]=wheel.getValue();updateDay.run();}).create();
-                custom.setOnShowListener(d->styleBackupButtons(custom));custom.show();
+                LinearLayout content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);
+                content.setPadding(dp(18),dp(4),dp(18),dp(16));
+                content.addView(wheel,new LinearLayout.LayoutParams(-1,dp(156)));
+                androidx.appcompat.app.AlertDialog custom=new MaterialAlertDialogBuilder(this).setTitle("Interval in days").setView(content).create();
+                backupActions(content,custom,"Set interval",()->{interval[0]=wheel.getValue();updateDay.run();custom.dismiss();});custom.show();
             }
         });updateDay.run();
         int[] time={BackupSchedule.hour(p),BackupSchedule.minute(p)};
@@ -306,10 +327,8 @@ public class BackupExportActivity
         }
         ScrollView scroll=new ScrollView(this);scroll.addView(panel);
         String name=type.equals("local")?"Local":type.equals("drive")?"Google Drive":"Cloud";
-        androidx.appcompat.app.AlertDialog dialog=new MaterialAlertDialogBuilder(this).setTitle(name+" Backup Settings").setView(scroll).setNegativeButton("Cancel",null).setPositiveButton("Save settings",null).create();
-        dialog.setOnShowListener(d->{
-            styleBackupButtons(dialog);
-            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener(v->{
+        androidx.appcompat.app.AlertDialog dialog=new MaterialAlertDialogBuilder(this).setTitle(name+" Backup Settings").setView(scroll).create();
+        backupActions(panel,dialog,"Save settings",()->{
                 String mode=freq.getText().toString();
                 SharedPreferences.Editor edit=p.edit().putString("frequency",mode).putInt("custom_days",interval[0])
                     .putInt("hour",time[0]).putInt("minute",time[1]).putBoolean("wifi",wifi.isChecked())
@@ -327,7 +346,6 @@ public class BackupExportActivity
                 edit.putInt("weekday",weekday[0]).putInt("monthday",monthday[0]).apply();
                 if(type.equals("drive"))DriveAutoBackup.reschedule(this);else BackupSchedule.schedule(this,type);
                 refreshDestinations();showDriveState();dialog.dismiss();
-            });
         });dialog.show();
     }
     private void setupDestinations(Bundle state){
