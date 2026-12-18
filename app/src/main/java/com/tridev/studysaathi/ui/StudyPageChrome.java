@@ -216,13 +216,13 @@ public final class StudyPageChrome {
         if (labels.getChildCount() < 2 || !(labels.getChildAt(0) instanceof TextView)
                 || !(labels.getChildAt(1) instanceof TextView)) return;
         TextView title = (TextView) labels.getChildAt(0);
-        title.setTextSize(16);
+        title.setTextSize(activity instanceof com.tridev.studysaathi.LessonActivity ? 20 : 16);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         title.setTextColor(activity.getColor(R.color.ss_text_primary));
         title.setEllipsize(TextUtils.TruncateAt.END);
         title.setMaxLines(2);
         TextView subtitle = (TextView) labels.getChildAt(1);
-        subtitle.setTextSize(11);
+        subtitle.setTextSize(activity instanceof com.tridev.studysaathi.LessonActivity ? 13 : 11);
         subtitle.setMaxLines(2);
         subtitle.setEllipsize(TextUtils.TruncateAt.END);
         subtitle.setTextColor(activity.getColor(R.color.ss_text_secondary));
@@ -279,3 +279,4 @@ public final class StudyPageChrome {
         return Math.round(size * context.getResources().getDisplayMetrics().density);
     }
 }
+

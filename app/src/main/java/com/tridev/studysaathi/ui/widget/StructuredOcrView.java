@@ -126,12 +126,12 @@ public final class StructuredOcrView extends LinearLayout {
         android.widget.ImageView picture=new android.widget.ImageView(getContext());
         picture.setAdjustViewBounds(true);picture.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         picture.setImageBitmap(bitmap);picture.setContentDescription("Original scan region");
-        LayoutParams lp=new LayoutParams(-1,-2);lp.bottomMargin=dp(4);addView(picture,lp);
+        LayoutParams lp=new LayoutParams(-1,-2);lp.bottomMargin=dp(3);addView(picture,lp);
     }
     private void savedTextToggle() {
         TextView toggle=text(showSavedText?"Hide saved OCR":"Show saved OCR for comparison",true);
         toggle.setTextColor(color(R.color.ss_primary));toggle.setTextSize(14);
-        toggle.setPadding(0,dp(8),0,dp(8));toggle.setOnClickListener(v->{showSavedText=!showSavedText;render();});
+        toggle.setPadding(0,dp(5),0,dp(5));toggle.setMinHeight(dp(40));toggle.setGravity(Gravity.CENTER_VERTICAL);toggle.setFocusable(true);toggle.setOnClickListener(v->{showSavedText=!showSavedText;render();});
         addView(toggle,new LayoutParams(-1,-2));
         if(showSavedText)addView(text(raw,false),new LayoutParams(-1,-2));
     }
@@ -152,7 +152,7 @@ public final class StructuredOcrView extends LinearLayout {
         view.setTextColor(color(R.color.ss_text_primary));
         view.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize);
         view.setTextIsSelectable(true);
-        view.setLineSpacing(dp(3), 1.0f);
+        view.setLineSpacing(dp(2), 1.08f);
         if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         return view;
     }
@@ -174,12 +174,11 @@ public final class StructuredOcrView extends LinearLayout {
                 if(part.figure){
                     addOriginal(part.image);
                 } else if(!part.text.trim().isEmpty()) {
-                    TextView status=text("Digital text · check against source",false);
-                    status.setTextSize(13);addView(status);
-                    renderText(part.text);
+                    renderText(part.text, true);
                     // Independent crop OCR is not silently certified; source can be expanded.
                     TextView verify=text("View original text region",false);
                     verify.setTextColor(color(R.color.ss_primary));verify.setTextSize(13);
+                    verify.setMinHeight(dp(40));verify.setGravity(Gravity.CENTER_VERTICAL);verify.setFocusable(true);
                     android.widget.ImageView original=new android.widget.ImageView(getContext());
                     original.setAdjustViewBounds(true);original.setImageBitmap(part.image);
                     original.setVisibility(GONE);
@@ -207,7 +206,13 @@ public final class StructuredOcrView extends LinearLayout {
         }
         renderText(raw);
     }
-    private void renderText(String raw) {
+    private void renderText(String raw) { renderText(raw, false); }
+    private void addSourceStatus() {
+        TextView status=text("Digital text · check against source",false);
+        status.setTextSize(13);status.setTextColor(color(R.color.ss_text_secondary));
+        LayoutParams lp=new LayoutParams(-1,-2);lp.bottomMargin=dp(4);addView(status,lp);
+    }
+    private void renderText(String raw, boolean sourceStatus) {
         String clean = raw.trim();
         String readable = (clean.startsWith("[") || clean.startsWith("{"))
                 && (clean.contains("\"question\"") || clean.contains("\"question_hindi\"") || clean.contains("\"BOOK_PAGE_OCR\""))
@@ -222,14 +227,19 @@ public final class StructuredOcrView extends LinearLayout {
                     LinearLayout contents=new LinearLayout(getContext());
                     contents.setOrientation(VERTICAL);
                     com.tridev.studysaathi.ui.OcrReadingView.render(contents, readable, textSize);
+                    if(sourceStatus)addSourceStatus();
                     addView(contents,new LayoutParams(-1,-2));
                     return;
                 }
             }
         }
+        boolean statusPending=sourceStatus;
         for (StructuredOcr.Block block : document.blocks) {
+            if(statusPending && block.kind != StructuredOcr.Kind.HEADING) {
+                addSourceStatus();statusPending=false;
+            }
             LayoutParams params = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
-            params.bottomMargin = dp(8);
+            params.bottomMargin = dp(5);
             if (block.kind == StructuredOcr.Kind.CLOCKS) {
                 LinearLayout clocks = new LinearLayout(getContext());
                 clocks.setOrientation(VERTICAL);
@@ -291,7 +301,7 @@ public final class StructuredOcrView extends LinearLayout {
                 if (block.kind == StructuredOcr.Kind.PARAGRAPH) view.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY);
                 if (heading) {
                     view.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize + 2);
-                    view.setPadding(0, dp(6), 0, dp(3));
+                    view.setPadding(0, dp(3), 0, dp(2));
                 } else if (block.kind == StructuredOcr.Kind.VERSE || block.kind == StructuredOcr.Kind.EQUATION) {
                     view.setBackground(surface(true));
                     view.setPadding(dp(10), dp(8), dp(10), dp(8));
@@ -299,6 +309,8 @@ public final class StructuredOcrView extends LinearLayout {
                 addView(view, params);
             }
         }
+        if(statusPending)addSourceStatus();
     }
 }
+
 
