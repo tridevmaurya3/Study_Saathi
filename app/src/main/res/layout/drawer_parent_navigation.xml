@@ -219,7 +219,7 @@
             android:layout_marginTop="5dp"
             android:layout_marginEnd="12dp"
             android:gravity="start|center_vertical"
-            android:text="Create Local Backup"
+            android:text="Backup &amp; Restore"
             android:textAllCaps="false"
             app:backgroundTint="@color/ss_blue_soft"
             app:strokeColor="@color/ss_blue_border"
@@ -227,7 +227,7 @@
             app:icon="@drawable/ic_study_box" />
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/buttonDrawerRestore"
+            android:id="@+id/buttonDrawerRestore" android:visibility="gone"
             style="@style/Widget.StudySaathi.Button.Outlined"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

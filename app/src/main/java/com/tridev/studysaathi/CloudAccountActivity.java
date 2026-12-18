@@ -1997,6 +1997,19 @@ public class CloudAccountActivity
                                         metadata
                                 );
                             }
+                            String action=getIntent().getStringExtra("backup_action");
+                            if(action!=null){
+                                getIntent().removeExtra("backup_action");
+                                FirebaseUser current=firebaseAuth.getCurrentUser();
+                                if(current!=null&&current.isEmailVerified()&&firebaseUser.getUid().equals(current.getUid())){
+                                    binding.cardCloudBackup.post(()->{
+                                        if(isFinishing()||isDestroyed())return;
+                                        binding.cardCloudBackup.requestRectangleOnScreen(new android.graphics.Rect(0,0,binding.cardCloudBackup.getWidth(),binding.cardCloudBackup.getHeight()),true);
+                                        if("upload".equals(action))requestCloudBackupUpload();
+                                        else if("restore".equals(action))requestCloudBackupRestore();
+                                    });
+                                }
+                            }
                         });
                     }
 

@@ -1,518 +1,124 @@
-<?xml version="1.0" encoding="utf-8"?>
-<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/backupExportRoot"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/bg_app_soft_mix">
-
-    <androidx.core.widget.NestedScrollView
-        android:id="@+id/contentBackupExport"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:clipToPadding="false"
-        android:fillViewport="true"
-        android:overScrollMode="never">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingStart="12dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="12dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:tag="study_page_header">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/buttonBack"
-                    style="@style/Widget.Material3.Button.TextButton"
-                    android:layout_width="52dp"
-                    android:layout_height="52dp"
-                    android:contentDescription="@string/back"
-                    android:insetLeft="0dp"
-                    android:insetTop="0dp"
-                    android:insetRight="0dp"
-                    android:insetBottom="0dp"
-                    android:minWidth="0dp"
-                    android:text="←"
-                    android:textColor="@color/ss_text_primary"
-                    android:textSize="28sp"
-                    app:cornerRadius="16dp" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        style="@style/TextAppearance.StudySaathi.Heading"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Full Backup"
-                        android:textSize="24sp" />
-
-                    <TextView
-                        style="@style/TextAppearance.StudySaathi.Body"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp"
-                        android:text="Local storage or Google Drive"
-                        android:textSize="13sp" />
-
+<?xml version="1.0" ?>
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/backupExportRoot" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/bg_app_soft_mix">
+    <androidx.core.widget.NestedScrollView android:id="@+id/contentBackupExport" android:layout_width="match_parent" android:layout_height="match_parent" android:clipToPadding="false" android:fillViewport="true" android:overScrollMode="never">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingStart="12dp" android:paddingTop="8dp" android:paddingEnd="12dp" android:paddingBottom="12dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:tag="study_page_header">
+                <com.google.android.material.button.MaterialButton android:id="@+id/buttonBack" style="@style/Widget.Material3.Button.TextButton" android:layout_width="52dp" android:layout_height="52dp" android:contentDescription="@string/back" android:insetLeft="0dp" android:insetTop="0dp" android:insetRight="0dp" android:insetBottom="0dp" android:minWidth="0dp" android:text="←" android:textColor="@color/ss_text_primary" android:textSize="28sp" app:cornerRadius="16dp"/>
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_weight="1" android:orientation="vertical">
+                    <TextView style="@style/TextAppearance.StudySaathi.Heading" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Backup &amp; Restore" android:textSize="21sp"/>
+                    <TextView style="@style/TextAppearance.StudySaathi.Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="Manage your study data" android:textSize="13sp"/>
                 </LinearLayout>
-
             </LinearLayout>
-
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                app:cardBackgroundColor="@color/ss_green_soft"
-                app:cardCornerRadius="23dp"
-                app:cardElevation="0dp"
-                app:strokeColor="@color/ss_green_border"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="14dp">
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-rounded"
-                        android:text="Complete backup archive"
-                        android:textColor="@color/ss_text_primary"
-                        android:textSize="19sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="7dp"
-                        android:fontFamily="sans-serif"
-                        android:lineSpacingExtra="3dp"
-                        android:text="Choose Local storage or Google Drive in the file picker. Study data, OCR and available original scan files are packaged in a ZIP archive."
-                        android:textColor="@color/ss_text_secondary"
-                        android:textSize="14sp" />
-
-                </LinearLayout>
-
-            </com.google.android.material.card.MaterialCardView>
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:fontFamily="sans-serif-rounded"
-                android:text="@string/backup_summary_title"
-                android:textColor="@color/ss_text_primary"
-                android:textSize="20sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="@string/backup_summary_description"
-                android:textColor="@color/ss_text_secondary"
-                android:textSize="13sp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:orientation="horizontal">
-
-                <com.google.android.material.card.MaterialCardView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    app:cardBackgroundColor="@color/ss_blue_soft"
-                    app:cardCornerRadius="18dp"
-                    app:cardElevation="0dp"
-                    app:strokeColor="@color/ss_blue_border"
-                    app:strokeWidth="1dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center"
-                        android:orientation="vertical"
-                        android:padding="12dp">
-
-                        <TextView
-                            android:id="@+id/textBackupProfiles"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="—"
-                            android:textColor="@color/ss_primary"
-                            android:textSize="27sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="@string/backup_profiles_label"
-                            android:textColor="@color/ss_text_secondary"
-                            android:textSize="11sp" />
-
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Backup Summary" android:textColor="@color/ss_text_primary" android:textSize="20sp" android:textStyle="bold" android:layout_marginTop="8dp"/>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Saved records and preference entries" android:textSize="11sp" android:textColor="@color/ss_text_secondary"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                <com.google.android.material.card.MaterialCardView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_margin="3dp" app:cardBackgroundColor="@color/ss_blue_soft" app:strokeColor="@color/ss_blue_border" app:strokeWidth="1dp" app:cardElevation="0dp" app:cardCornerRadius="14dp">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="8dp">
+                        <TextView android:id="@+id/textBackupProfiles" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:textColor="@color/ss_primary" android:textSize="23sp" android:gravity="center" android:textStyle="bold"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Profiles" android:textColor="@color/ss_text_secondary" android:textSize="10sp" android:gravity="center" android:singleLine="true" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="11sp" android:autoSizeStepGranularity="1sp" android:minHeight="17dp"/>
                     </LinearLayout>
-
                 </com.google.android.material.card.MaterialCardView>
-
-                <com.google.android.material.card.MaterialCardView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
-                    app:cardBackgroundColor="@color/ss_teal_soft"
-                    app:cardCornerRadius="18dp"
-                    app:cardElevation="0dp"
-                    app:strokeColor="@color/ss_teal_border"
-                    app:strokeWidth="1dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center"
-                        android:orientation="vertical"
-                        android:padding="12dp">
-
-                        <TextView
-                            android:id="@+id/textBackupLessons"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="—"
-                            android:textColor="@color/ss_secondary"
-                            android:textSize="27sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="@string/backup_lessons_label"
-                            android:textColor="@color/ss_text_secondary"
-                            android:textSize="11sp" />
-
+                <com.google.android.material.card.MaterialCardView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_margin="3dp" app:cardBackgroundColor="@color/ss_teal_soft" app:strokeColor="@color/ss_teal_border" app:strokeWidth="1dp" app:cardElevation="0dp" app:cardCornerRadius="14dp">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="8dp">
+                        <TextView android:id="@+id/textBackupLessons" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:textColor="@color/ss_secondary" android:textSize="23sp" android:gravity="center" android:textStyle="bold"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Lesson Progress" android:textColor="@color/ss_text_secondary" android:textSize="10sp" android:gravity="center" android:singleLine="true" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="11sp" android:autoSizeStepGranularity="1sp" android:minHeight="17dp"/>
                     </LinearLayout>
-
                 </com.google.android.material.card.MaterialCardView>
-
+                <com.google.android.material.card.MaterialCardView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_margin="3dp" app:cardBackgroundColor="@color/ss_purple_soft" app:strokeColor="@color/ss_purple_border" app:strokeWidth="1dp" app:cardElevation="0dp" app:cardCornerRadius="14dp">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="8dp">
+                        <TextView android:id="@+id/textBackupQuizzes" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:textColor="@color/ss_purple_ink" android:textSize="23sp" android:gravity="center" android:textStyle="bold"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Quiz Attempts" android:textColor="@color/ss_text_secondary" android:textSize="10sp" android:gravity="center" android:singleLine="true" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="11sp" android:autoSizeStepGranularity="1sp" android:minHeight="17dp"/>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:orientation="horizontal">
-
-                <com.google.android.material.card.MaterialCardView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    app:cardBackgroundColor="@color/ss_purple_soft"
-                    app:cardCornerRadius="18dp"
-                    app:cardElevation="0dp"
-                    app:strokeColor="@color/ss_purple_border"
-                    app:strokeWidth="1dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center"
-                        android:orientation="vertical"
-                        android:padding="12dp">
-
-                        <TextView
-                            android:id="@+id/textBackupQuizzes"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="—"
-                            android:textColor="@color/ss_primary_dark"
-                            android:textSize="27sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="@string/backup_quizzes_label"
-                            android:textColor="@color/ss_text_secondary"
-                            android:textSize="11sp" />
-
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                <com.google.android.material.card.MaterialCardView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_margin="3dp" app:cardBackgroundColor="@color/ss_yellow_soft" app:strokeColor="@color/ss_yellow_border" app:strokeWidth="1dp" app:cardElevation="0dp" app:cardCornerRadius="14dp">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="8dp">
+                        <TextView android:id="@+id/textBackupDoubts" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:textColor="@color/ss_warning" android:textSize="23sp" android:gravity="center" android:textStyle="bold"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Doubts" android:textColor="@color/ss_text_secondary" android:textSize="10sp" android:gravity="center" android:singleLine="true" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="11sp" android:autoSizeStepGranularity="1sp" android:minHeight="17dp"/>
                     </LinearLayout>
-
                 </com.google.android.material.card.MaterialCardView>
-
-                <com.google.android.material.card.MaterialCardView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
-                    app:cardBackgroundColor="@color/ss_yellow_soft"
-                    app:cardCornerRadius="18dp"
-                    app:cardElevation="0dp"
-                    app:strokeColor="@color/ss_yellow_border"
-                    app:strokeWidth="1dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center"
-                        android:orientation="vertical"
-                        android:padding="12dp">
-
-                        <TextView
-                            android:id="@+id/textBackupDoubts"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="—"
-                            android:textColor="@color/ss_warning"
-                            android:textSize="27sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="@string/backup_doubts_label"
-                            android:textColor="@color/ss_text_secondary"
-                            android:textSize="11sp" />
-
+                <com.google.android.material.card.MaterialCardView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_margin="3dp" app:cardBackgroundColor="@color/ss_green_soft" app:strokeColor="@color/ss_green_border" app:strokeWidth="1dp" app:cardElevation="0dp" app:cardCornerRadius="14dp">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="8dp">
+                        <TextView android:id="@+id/textBackupNotes" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:textColor="@color/ss_primary" android:textSize="23sp" android:gravity="center" android:textStyle="bold"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Notes" android:textColor="@color/ss_text_secondary" android:textSize="10sp" android:gravity="center" android:singleLine="true" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="11sp" android:autoSizeStepGranularity="1sp" android:minHeight="17dp"/>
                     </LinearLayout>
-
                 </com.google.android.material.card.MaterialCardView>
-
+                <com.google.android.material.card.MaterialCardView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_margin="3dp" app:cardBackgroundColor="@color/ss_red_soft" app:strokeColor="@color/ss_red_border" app:strokeWidth="1dp" app:cardElevation="0dp" app:cardCornerRadius="14dp">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="8dp">
+                        <TextView android:id="@+id/textBackupBookmarks" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:textColor="@color/ss_error" android:textSize="23sp" android:gravity="center" android:textStyle="bold"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Bookmarks" android:textColor="@color/ss_text_secondary" android:textSize="10sp" android:gravity="center" android:singleLine="true" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="11sp" android:autoSizeStepGranularity="1sp" android:minHeight="17dp"/>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
-
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                app:cardBackgroundColor="@color/ss_surface"
-                app:cardCornerRadius="18dp"
-                app:cardElevation="0dp"
-                app:strokeColor="@color/ss_outline"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:padding="12dp">
-
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/backup_preferences_label"
-                        android:textColor="@color/ss_text_primary"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/textBackupPreferenceItems"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="—"
-                        android:textColor="@color/ss_primary"
-                        android:textSize="22sp"
-                        android:textStyle="bold" />
-
-                </LinearLayout>
-
-            </com.google.android.material.card.MaterialCardView>
-
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="22dp"
-                app:cardBackgroundColor="@color/ss_blue_soft"
-                app:cardCornerRadius="20dp"
-                app:cardElevation="0dp"
-                app:strokeColor="@color/ss_blue_border"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="14dp">
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/backup_included_title"
-                        android:textColor="@color/ss_text_primary"
-                        android:textSize="16sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="7dp"
-                        android:lineSpacingExtra="3dp"
-                        android:text="Includes profiles, curriculum, notes, progress, OCR, original scan images, stored book files and digital diagrams."
-                        android:textColor="@color/ss_text_secondary"
-                        android:textSize="13sp" />
-
-                </LinearLayout>
-
-            </com.google.android.material.card.MaterialCardView>
-
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                app:cardBackgroundColor="@color/ss_red_soft"
-                app:cardCornerRadius="20dp"
-                app:cardElevation="0dp"
-                app:strokeColor="@color/ss_red_border"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="14dp">
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/backup_privacy_title"
-                        android:textColor="@color/ss_error"
-                        android:textSize="16sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="7dp"
-                        android:lineSpacingExtra="3dp"
-                        android:text="Keep the archive in a private location. It contains your personal study data and is not password encrypted."
-                        android:textColor="@color/ss_text_secondary"
-                        android:textSize="13sp" />
-
-                </LinearLayout>
-
-            </com.google.android.material.card.MaterialCardView>
-
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                app:cardBackgroundColor="@color/ss_purple_soft"
-                app:cardCornerRadius="18dp"
-                app:cardElevation="0dp"
-                app:strokeColor="@color/ss_outline"
-                app:strokeWidth="1dp">
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="12dp">
-                    <com.google.android.material.materialswitch.MaterialSwitch
-                        android:id="@+id/switchDriveAuto"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:drawableStart="@drawable/ic_study_cloud"
-                        android:drawablePadding="8dp"
-                        android:text="Google Drive Auto Backup"
-                        android:textColor="@color/ss_text_primary"
-                        android:textSize="16sp"
-                        android:textStyle="bold" />
-                    <TextView
-                        android:id="@+id/textDriveAutoStatus"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp"
-                        android:text="Disabled · Connect your verified Google account"
-                        android:textColor="@color/ss_text_secondary"
-                        android:textSize="12sp" />
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:text="Full backup · OCR, notes, original PDF / images. Older backups are retained."
-                        android:textColor="@color/ss_text_secondary"
-                        android:textSize="12sp" />
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/buttonDriveBackupNow"
-                            style="@style/Widget.StudySaathi.Button.Primary"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:layout_marginEnd="4dp"
-                            android:text="Backup Now"
-                            android:textAllCaps="false"/>
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/buttonDriveReconnect"
-                            style="@style/Widget.StudySaathi.Button.Outlined"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="Choose account"
-                            android:textAllCaps="false"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                <com.google.android.material.card.MaterialCardView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_margin="3dp" app:cardBackgroundColor="@color/ss_blue_soft" app:strokeColor="@color/ss_blue_border" app:strokeWidth="1dp" app:cardElevation="0dp" app:cardCornerRadius="14dp">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="8dp">
+                        <TextView android:id="@+id/textBackupGoals" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:textColor="@color/ss_primary" android:textSize="23sp" android:gravity="center" android:textStyle="bold"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Goals" android:textColor="@color/ss_text_secondary" android:textSize="10sp" android:gravity="center" android:singleLine="true" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="11sp" android:autoSizeStepGranularity="1sp" android:minHeight="17dp"/>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+                <com.google.android.material.card.MaterialCardView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_margin="3dp" app:cardBackgroundColor="@color/ss_teal_soft" app:strokeColor="@color/ss_teal_border" app:strokeWidth="1dp" app:cardElevation="0dp" app:cardCornerRadius="14dp">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="8dp">
+                        <TextView android:id="@+id/textBackupReminders" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:textColor="@color/ss_secondary" android:textSize="23sp" android:gravity="center" android:textStyle="bold"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Reminders" android:textColor="@color/ss_text_secondary" android:textSize="10sp" android:gravity="center" android:singleLine="true" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="11sp" android:autoSizeStepGranularity="1sp" android:minHeight="17dp"/>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+                <com.google.android.material.card.MaterialCardView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_margin="3dp" app:cardBackgroundColor="@color/ss_purple_soft" app:strokeColor="@color/ss_purple_border" app:strokeWidth="1dp" app:cardElevation="0dp" app:cardCornerRadius="14dp">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="8dp">
+                        <TextView android:id="@+id/textBackupPreferenceItems" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:textColor="@color/ss_purple_ink" android:textSize="23sp" android:gravity="center" android:textStyle="bold"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Other Preferences" android:textColor="@color/ss_text_secondary" android:textSize="10sp" android:gravity="center" android:singleLine="true" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="11sp" android:autoSizeStepGranularity="1sp" android:minHeight="17dp"/>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Backup options" android:textColor="@color/ss_text_primary" android:textSize="18sp" android:textStyle="bold" android:layout_marginTop="8dp"/>
+            <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" app:cardBackgroundColor="@color/ss_blue_soft" app:strokeColor="@color/ss_blue_border" app:strokeWidth="1dp" app:cardElevation="0dp" app:cardCornerRadius="14dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="8dp">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                        <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:singleLine="true" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="12sp" android:autoSizeMaxTextSize="16sp" android:autoSizeStepGranularity="1sp" android:minHeight="22dp" android:textStyle="bold" android:textColor="@color/ss_text_primary" android:text="Local Backup"/>
+                        <androidx.appcompat.widget.SwitchCompat android:id="@+id/switchLocalAuto" android:layout_width="wrap_content" android:layout_height="48dp" android:text="Auto" android:contentDescription="Local Backup automatic backup" android:drawablePadding="4dp" android:textColor="@color/ss_text_primary" android:textSize="12sp" android:textStyle="normal" android:thumb="@drawable/backup_switch_thumb" app:track="@drawable/backup_switch_track" app:switchMinWidth="44dp" app:showText="false"/>
+                    </LinearLayout>
+                    <TextView android:id="@+id/textLastBackup" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="No backup yet" android:textColor="@color/ss_text_secondary" android:textSize="12sp"/>
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                        <com.google.android.material.button.MaterialButton android:id="@+id/buttonCreateBackup" style="@style/Widget.StudySaathi.Button.Primary" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:layout_marginEnd="3dp" android:minWidth="0dp" android:minHeight="0dp" android:paddingStart="2dp" android:paddingEnd="2dp" android:textSize="11sp" android:singleLine="true" android:textAllCaps="false" android:text="Back up now" app:cornerRadius="14dp"/>
+                        <com.google.android.material.button.MaterialButton android:id="@+id/buttonLocalRestore" style="@style/Widget.StudySaathi.Button.Outlined" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:layout_marginEnd="3dp" android:minWidth="0dp" android:minHeight="0dp" android:paddingStart="2dp" android:paddingEnd="2dp" android:textSize="11sp" android:singleLine="true" android:textAllCaps="false" android:text="Restore" app:cornerRadius="14dp"/>
+                        <com.google.android.material.button.MaterialButton android:id="@+id/buttonLocalSettings" style="@style/Widget.StudySaathi.Button.Outlined" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:layout_marginEnd="3dp" android:minWidth="0dp" android:minHeight="0dp" android:paddingStart="2dp" android:paddingEnd="2dp" android:textSize="11sp" android:singleLine="true" android:textAllCaps="false" android:text="Settings" app:cornerRadius="14dp"/>
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
-
-            <TextView
-                android:id="@+id/textLastBackup"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:gravity="center"
-                android:text="@string/backup_last_backup_none"
-                android:textColor="@color/ss_text_secondary"
-                android:textSize="13sp" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/buttonCreateBackup"
-                style="@style/Widget.StudySaathi.Button.Primary"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="15dp"
-                android:text="Create Full Backup"
-                android:textAllCaps="false"
-                android:textSize="16sp" />
-
+            <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" app:cardBackgroundColor="@color/ss_green_soft" app:strokeColor="@color/ss_green_border" app:strokeWidth="1dp" app:cardElevation="0dp" app:cardCornerRadius="14dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="8dp">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                        <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:singleLine="true" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="12sp" android:autoSizeMaxTextSize="16sp" android:autoSizeStepGranularity="1sp" android:minHeight="22dp" android:textStyle="bold" android:textColor="@color/ss_text_primary" android:text="Google Drive Backup"/>
+                        <androidx.appcompat.widget.SwitchCompat android:id="@+id/switchDriveAuto" android:layout_width="wrap_content" android:layout_height="48dp" android:text="Auto" android:contentDescription="Google Drive Backup automatic backup" android:drawablePadding="4dp" android:textColor="@color/ss_text_primary" android:textSize="12sp" android:textStyle="normal" android:thumb="@drawable/backup_switch_thumb" app:track="@drawable/backup_switch_track" app:switchMinWidth="44dp" app:showText="false"/>
+                    </LinearLayout>
+                    <TextView android:id="@+id/textDriveAutoStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Choose account" android:textColor="@color/ss_text_secondary" android:textSize="12sp"/>
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                        <com.google.android.material.button.MaterialButton android:id="@+id/buttonDriveBackupNow" style="@style/Widget.StudySaathi.Button.Primary" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:layout_marginEnd="3dp" android:minWidth="0dp" android:minHeight="0dp" android:paddingStart="2dp" android:paddingEnd="2dp" android:textSize="11sp" android:singleLine="true" android:textAllCaps="false" android:text="Back up now" app:cornerRadius="14dp"/>
+                        <com.google.android.material.button.MaterialButton android:id="@+id/buttonDriveRestore" style="@style/Widget.StudySaathi.Button.Outlined" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:layout_marginEnd="3dp" android:minWidth="0dp" android:minHeight="0dp" android:paddingStart="2dp" android:paddingEnd="2dp" android:textSize="11sp" android:singleLine="true" android:textAllCaps="false" android:text="Restore" app:cornerRadius="14dp"/>
+                        <com.google.android.material.button.MaterialButton android:id="@+id/buttonDriveSettings" style="@style/Widget.StudySaathi.Button.Outlined" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:layout_marginEnd="3dp" android:minWidth="0dp" android:minHeight="0dp" android:paddingStart="2dp" android:paddingEnd="2dp" android:textSize="11sp" android:singleLine="true" android:textAllCaps="false" android:text="Settings" app:cornerRadius="14dp"/>
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                        <com.google.android.material.button.MaterialButton android:id="@+id/buttonDriveReconnect" style="@style/Widget.StudySaathi.Button.Outlined" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:layout_marginEnd="3dp" android:minWidth="0dp" android:minHeight="0dp" android:paddingStart="2dp" android:paddingEnd="2dp" android:textSize="11sp" android:singleLine="true" android:textAllCaps="false" android:text="Choose account" app:cornerRadius="14dp"/>
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" app:cardBackgroundColor="@color/ss_purple_soft" app:strokeColor="@color/ss_purple_border" app:strokeWidth="1dp" app:cardElevation="0dp" app:cardCornerRadius="14dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="8dp">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                        <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:singleLine="true" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="12sp" android:autoSizeMaxTextSize="16sp" android:autoSizeStepGranularity="1sp" android:minHeight="22dp" android:textStyle="bold" android:textColor="@color/ss_text_primary" android:text="Cloud Backup"/>
+                        <androidx.appcompat.widget.SwitchCompat android:id="@+id/switchCloudAuto" android:layout_width="wrap_content" android:layout_height="48dp" android:text="Auto" android:contentDescription="Cloud Backup automatic backup" android:drawablePadding="4dp" android:textColor="@color/ss_text_primary" android:textSize="12sp" android:textStyle="normal" android:thumb="@drawable/backup_switch_thumb" app:track="@drawable/backup_switch_track" app:switchMinWidth="44dp" app:showText="false"/>
+                    </LinearLayout>
+                    <TextView android:id="@+id/textCloudStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Cloud account" android:textColor="@color/ss_text_secondary" android:textSize="12sp"/>
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                        <com.google.android.material.button.MaterialButton android:id="@+id/buttonCloudNow" style="@style/Widget.StudySaathi.Button.Primary" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:layout_marginEnd="3dp" android:minWidth="0dp" android:minHeight="0dp" android:paddingStart="2dp" android:paddingEnd="2dp" android:textSize="11sp" android:singleLine="true" android:textAllCaps="false" android:text="Back up now" app:cornerRadius="14dp"/>
+                        <com.google.android.material.button.MaterialButton android:id="@+id/buttonCloudRestore" style="@style/Widget.StudySaathi.Button.Outlined" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:layout_marginEnd="3dp" android:minWidth="0dp" android:minHeight="0dp" android:paddingStart="2dp" android:paddingEnd="2dp" android:textSize="11sp" android:singleLine="true" android:textAllCaps="false" android:text="Restore" app:cornerRadius="14dp"/>
+                        <com.google.android.material.button.MaterialButton android:id="@+id/buttonCloudSettings" style="@style/Widget.StudySaathi.Button.Outlined" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:layout_marginEnd="3dp" android:minWidth="0dp" android:minHeight="0dp" android:paddingStart="2dp" android:paddingEnd="2dp" android:textSize="11sp" android:singleLine="true" android:textAllCaps="false" android:text="Settings" app:cornerRadius="14dp"/>
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ZIP archives include original scans and personal study data. Keep them private; they are not password encrypted." android:textColor="@color/ss_text_secondary" android:textSize="11sp" android:layout_marginTop="8dp"/>
         </LinearLayout>
-
     </androidx.core.widget.NestedScrollView>
-
-    <com.google.android.material.progressindicator.CircularProgressIndicator
-        android:id="@+id/progressBackupExport"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:layout_gravity="center"
-        android:visibility="gone"
-        app:indicatorColor="@color/ss_primary"
-        app:indicatorSize="48dp"
-        app:trackColor="@color/ss_blue_soft"
-        app:trackThickness="5dp" />
-
+    <com.google.android.material.progressindicator.CircularProgressIndicator android:id="@+id/progressBackupExport" android:layout_width="48dp" android:layout_height="48dp" android:layout_gravity="center" android:visibility="gone" app:indicatorColor="@color/ss_primary" app:indicatorSize="48dp" app:trackColor="@color/ss_blue_soft" app:trackThickness="5dp"/>
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
-
-

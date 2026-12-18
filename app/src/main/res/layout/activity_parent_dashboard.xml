@@ -579,14 +579,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="7dp"
-                android:text="Create Local Backup"
+                android:text="Backup &amp; Restore"
                 android:textAllCaps="false"
                 android:textSize="15sp"
                 app:backgroundTint="@color/ss_blue_soft"
                 app:strokeColor="@color/ss_blue_border" />
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/buttonParentRestoreImport"
+                android:id="@+id/buttonParentRestoreImport" android:visibility="gone"
                 style="@style/Widget.StudySaathi.Button.Outlined"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

@@ -1,6 +1,11 @@
 package com.tridev.studysaathi;
 
 import android.content.SharedPreferences;
+import android.content.Intent;
+import android.widget.*;
+import android.text.format.DateFormat;
+import com.tridev.studysaathi.backup.BackupSchedule;
+import com.tridev.studysaathi.backup.BackupAssetPolicy;
 import android.accounts.AccountManager;
 import com.google.android.gms.common.AccountPicker;
 import android.database.Cursor;
@@ -75,33 +80,172 @@ public class BackupExportActivity
     private ActivityResultLauncher<IntentSenderRequest> driveConsent;
     private String pendingDriveUid="", pendingDriveEmail="";
     private ActivityResultLauncher<android.content.Intent> driveAccountPicker;
-    private boolean updatingDrive;
+    private boolean updatingDrive, updatingDestinations, pendingDriveAuto, pendingLocalAuto, pendingLocalNow;
+    private ActivityResultLauncher<Uri> localFolderPicker;
+    private final SharedPreferences.OnSharedPreferenceChangeListener destinationListener=(prefs,key)->runOnUiThread(this::refreshDestinations);
+    private String currentUid(){com.google.firebase.auth.FirebaseUser u=com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();return u==null?"":u.getUid();}
+    private SharedPreferences schedule(String type){return BackupSchedule.prefs(this,type);}
+    private void refreshDestinations(){
+        if(binding==null)return;
+        updatingDestinations=true;
+        for(String type:new String[]{"local","cloud"}){
+            SharedPreferences p=schedule(type);
+            boolean same=currentUid().equals(p.getString("uid",""));
+            boolean enabled=same&&p.getBoolean("enabled",false);
+            (type.equals("local")?binding.switchLocalAuto:binding.switchCloudAuto).setChecked(enabled);
+            String info=same?p.getString("status",type.equals("local")?"Choose a device folder":"Study Saathi cloud account"):"Account changed · configure backup";
+            long last=same?p.getLong("last_success",0):0;
+            if(last>0)info+=" · "+java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(last));
+            if(enabled)info+=" · "+BackupSchedule.frequency(p)+" "+String.format(Locale.US,"%02d:%02d",BackupSchedule.hour(p),BackupSchedule.minute(p));
+            if(type.equals("local"))binding.textLastBackup.setText(info);
+            else binding.textCloudStatus.setText(info);
+        }
+        updatingDestinations=false;
+    }
+    private boolean verifyCloud(){
+        if(DriveAutoBackup.currentUser()!=null)return true;
+        Snackbar.make(binding.getRoot(),"Sign in to a verified Study Saathi account first.",Snackbar.LENGTH_LONG).show();return false;
+    }
+    private void chooseLocalFolder(boolean auto,boolean now){
+        pendingLocalAuto=auto;pendingLocalNow=now;localFolderPicker.launch(null);
+    }
+    private void setDestinationAuto(String type,boolean enabled){
+        SharedPreferences p=schedule(type);
+        if(enabled){
+            if(type.equals("cloud")&&!verifyCloud()){refreshDestinations();return;}
+            if(type.equals("local")&&(p.getString("folder","").isEmpty()||!currentUid().equals(p.getString("uid","")))){chooseLocalFolder(true,false);refreshDestinations();return;}
+            if(type.equals("cloud")){
+                refreshDestinations();
+                new MaterialAlertDialogBuilder(this).setTitle("Enable cloud auto backup?")
+                    .setMessage("Automatic uploads replace the latest regular cloud backup. Password-protected backups are not overwritten. Cloud limits still apply.")
+                    .setNegativeButton(android.R.string.cancel,null)
+                    .setPositiveButton("Enable",(d,w)->saveAuto(type,true)).show();return;
+            }
+        }
+        saveAuto(type,enabled);
+    }
+    private void saveAuto(String type,boolean enabled){
+        SharedPreferences.Editor editor=schedule(type).edit().putBoolean("enabled",enabled);if(enabled)editor.putString("uid",currentUid());editor.apply();
+        BackupSchedule.schedule(this,type);refreshDestinations();
+    }
+    private void backupLocalNow(){
+        SharedPreferences p=schedule("local");
+        if(p.getString("folder","").isEmpty()||!currentUid().equals(p.getString("uid",""))){chooseLocalFolder(false,true);return;}
+        BackupSchedule.now(this,"local");Snackbar.make(binding.getRoot(),"Local backup queued",Snackbar.LENGTH_SHORT).show();
+    }
+    private void openRestore(String source){
+        Intent i=new Intent(this,BackupRestoreActivity.class);i.putExtra("backup_source",source);startActivity(i);
+    }
+    private void openCloud(String action){
+        Intent i=new Intent(this,CloudAccountActivity.class);i.putExtra("backup_action",action);startActivity(i);
+    }
+    private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
+    private TextView fieldLabel(String label){TextView v=new TextView(this);v.setText(label);v.setTextColor(getColor(R.color.ss_text_primary));v.setTextSize(13);return v;}
+    private androidx.appcompat.widget.SwitchCompat settingSwitch(String text,boolean value){
+        androidx.appcompat.widget.SwitchCompat v=new androidx.appcompat.widget.SwitchCompat(this);
+        v.setText(text);v.setTextSize(13);v.setMinHeight(dp(48));v.setSwitchMinWidth(dp(44));
+        v.setThumbResource(R.drawable.backup_switch_thumb);v.setTrackResource(R.drawable.backup_switch_track);v.setChecked(value);return v;
+    }
+    private void showSchedule(String type){
+        SharedPreferences p=schedule(type);
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(18),dp(8),dp(18),dp(8));
+        String[] frequencies={"Daily","Weekly","Monthly","Custom"};
+        panel.addView(fieldLabel("Frequency"));
+        AutoCompleteTextView freq=new AutoCompleteTextView(this);freq.setInputType(0);
+        freq.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_dropdown_item_1line,frequencies));
+        freq.setText(BackupSchedule.frequency(p),false);freq.setOnClickListener(v->freq.showDropDown());panel.addView(freq);
+        EditText days=new EditText(this);days.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);days.setHint("Custom interval in days");days.setText(String.valueOf(p.getInt("custom_days",2)));days.setVisibility("Custom".equals(freq.getText().toString())?View.VISIBLE:View.GONE);panel.addView(days);
+        freq.setOnItemClickListener((parent,view,pos,id)->days.setVisibility("Custom".equals(freq.getText().toString())?View.VISIBLE:View.GONE));
+        int[] time={BackupSchedule.hour(p),BackupSchedule.minute(p)};
+        panel.addView(fieldLabel("Backup time"));
+        com.google.android.material.button.MaterialButton timeButton=new com.google.android.material.button.MaterialButton(this);
+        Runnable setTime=()->timeButton.setText(String.format(Locale.US,"%02d:%02d",time[0],time[1]));setTime.run();
+        timeButton.setOnClickListener(v->{
+            com.google.android.material.timepicker.MaterialTimePicker picker=new com.google.android.material.timepicker.MaterialTimePicker.Builder()
+                .setTimeFormat(DateFormat.is24HourFormat(this)?com.google.android.material.timepicker.TimeFormat.CLOCK_24H:com.google.android.material.timepicker.TimeFormat.CLOCK_12H)
+                .setHour(time[0]).setMinute(time[1]).setTitleText("Backup time").build();
+            picker.addOnPositiveButtonClickListener(w->{time[0]=picker.getHour();time[1]=picker.getMinute();setTime.run();});
+            picker.show(getSupportFragmentManager(),"backup_time");
+        });panel.addView(timeButton);
+        androidx.appcompat.widget.SwitchCompat wifi=settingSwitch("Wi-Fi only",p.getBoolean("wifi",false)), charging=settingSwitch("While charging",p.getBoolean("charging",false)),battery=settingSwitch("Battery not low",p.getBoolean("battery",true));
+        panel.addView(wifi);panel.addView(charging);panel.addView(battery);
+        TextView explanation=fieldLabel("Runs at or after the selected time when Android and conditions permit.");panel.addView(explanation);
+        com.google.android.material.button.MaterialButton history=new com.google.android.material.button.MaterialButton(this);
+        history.setText("Last backup status");history.setOnClickListener(v->{
+            SharedPreferences state=type.equals("drive")?DriveAutoBackup.preferences(this):p;
+            boolean same=type.equals("drive")?DriveAutoBackup.configured(this):currentUid().equals(p.getString("uid",""));
+            long last=same?state.getLong("last_success",0):0;
+            new MaterialAlertDialogBuilder(this).setTitle("Last backup")
+                .setMessage(last==0?"No verified backup on this device yet.":java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(last))+"\n"+state.getString("status","Completed"))
+                .setPositiveButton("Close",null).show();
+        });panel.addView(history);
+        if(type.equals("local")){
+            com.google.android.material.button.MaterialButton folder=new com.google.android.material.button.MaterialButton(this);folder.setText("Choose device folder");folder.setOnClickListener(v->chooseLocalFolder(false,false));panel.addView(folder);
+        }
+        if(type.equals("drive")){
+            com.google.android.material.button.MaterialButton account=new com.google.android.material.button.MaterialButton(this);account.setText("Choose Google account");account.setOnClickListener(v->{pendingDriveAuto=DriveAutoBackup.enabled(this);chooseDriveAccount();});panel.addView(account);
+        }
+        ScrollView scroll=new ScrollView(this);scroll.addView(panel);
+        String name=type.equals("local")?"Local":type.equals("drive")?"Google Drive":"Cloud";
+        androidx.appcompat.app.AlertDialog dialog=new MaterialAlertDialogBuilder(this).setTitle(name+" Backup Settings").setView(scroll).setNegativeButton("Cancel",null).setPositiveButton("Save settings",null).create();
+        dialog.setOnShowListener(d->dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener(v->{
+            int interval=2;try{interval=Integer.parseInt(days.getText().toString());}catch(Exception ignored){}
+            if("Custom".equals(freq.getText().toString())&&(interval<1||interval>365)){days.setError("Enter 1–365 days");return;}
+            p.edit().putString("frequency",freq.getText().toString()).putInt("custom_days",interval).putInt("hour",time[0]).putInt("minute",time[1]).putBoolean("wifi",wifi.isChecked()).putBoolean("charging",charging.isChecked()).putBoolean("battery",battery.isChecked()).apply();
+            if(type.equals("drive"))DriveAutoBackup.reschedule(this);else BackupSchedule.schedule(this,type);
+            refreshDestinations();showDriveState();dialog.dismiss();
+        }));dialog.show();
+    }
+    private void setupDestinations(Bundle state){
+        if(state!=null){pendingDriveAuto=state.getBoolean("pendingDriveAuto");pendingLocalAuto=state.getBoolean("pendingLocalAuto");pendingLocalNow=state.getBoolean("pendingLocalNow");}
+        localFolderPicker=registerForActivityResult(new ActivityResultContracts.OpenDocumentTree(),uri->{
+            if(uri==null){pendingLocalAuto=false;pendingLocalNow=false;refreshDestinations();return;}
+            if(!"com.android.externalstorage.documents".equals(uri.getAuthority())){Snackbar.make(binding.getRoot(),"Select a device storage folder, not a cloud provider.",Snackbar.LENGTH_LONG).show();refreshDestinations();return;}
+            try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                SharedPreferences p=schedule("local");boolean enabled=pendingLocalAuto||(currentUid().equals(p.getString("uid",""))&&p.getBoolean("enabled",false));
+                p.edit().putString("folder",uri.toString()).putString("uid",currentUid()).putBoolean("enabled",enabled).putString("status","Device folder selected").commit();
+                BackupSchedule.schedule(this,"local");if(pendingLocalNow)BackupSchedule.now(this,"local");
+            }catch(Exception e){Snackbar.make(binding.getRoot(),"Folder permission unavailable",Snackbar.LENGTH_LONG).show();}
+            pendingLocalAuto=false;pendingLocalNow=false;refreshDestinations();
+        });
+        binding.switchLocalAuto.setOnCheckedChangeListener((b,v)->{if(!updatingDestinations)setDestinationAuto("local",v);});
+        binding.switchCloudAuto.setOnCheckedChangeListener((b,v)->{if(!updatingDestinations)setDestinationAuto("cloud",v);});
+        binding.buttonLocalSettings.setOnClickListener(v->showSchedule("local"));
+        binding.buttonDriveSettings.setOnClickListener(v->showSchedule("drive"));
+        binding.buttonCloudSettings.setOnClickListener(v->showSchedule("cloud"));
+        binding.buttonLocalRestore.setOnClickListener(v->openRestore("Local"));
+        binding.buttonDriveRestore.setOnClickListener(v->openRestore("Google Drive"));
+        binding.buttonCloudNow.setOnClickListener(v->openCloud("upload"));
+        binding.buttonCloudRestore.setOnClickListener(v->openCloud("restore"));
+        refreshDestinations();
+    }
     private final SharedPreferences.OnSharedPreferenceChangeListener driveStateListener=(prefs,key)->runOnUiThread(this::showDriveState);
 
     @Override protected void onStart(){
         super.onStart();
         DriveAutoBackup.preferences(this).registerOnSharedPreferenceChangeListener(driveStateListener);
         showDriveState();
+        schedule("local").registerOnSharedPreferenceChangeListener(destinationListener);schedule("cloud").registerOnSharedPreferenceChangeListener(destinationListener);refreshDestinations();
     }
     @Override protected void onStop(){
         DriveAutoBackup.preferences(this).unregisterOnSharedPreferenceChangeListener(driveStateListener);
-        super.onStop();
+        schedule("local").unregisterOnSharedPreferenceChangeListener(destinationListener);schedule("cloud").unregisterOnSharedPreferenceChangeListener(destinationListener);super.onStop();
     }
     @Override protected void onSaveInstanceState(@NonNull Bundle out) {
-        out.putString("pendingDriveUid",pendingDriveUid);out.putString("pendingDriveEmail",pendingDriveEmail);super.onSaveInstanceState(out);
+        out.putBoolean("pendingDriveAuto",pendingDriveAuto);out.putBoolean("pendingLocalAuto",pendingLocalAuto);out.putBoolean("pendingLocalNow",pendingLocalNow);out.putString("pendingDriveUid",pendingDriveUid);out.putString("pendingDriveEmail",pendingDriveEmail);super.onSaveInstanceState(out);
     }
     private void showDriveState(){
         if(binding==null)return;
         boolean enabled=DriveAutoBackup.enabled(this);
         SharedPreferences prefs=DriveAutoBackup.preferences(this);
         updatingDrive=true;binding.switchDriveAuto.setChecked(enabled);updatingDrive=false;
-        binding.buttonDriveBackupNow.setEnabled(enabled);
+        binding.buttonDriveBackupNow.setEnabled(DriveAutoBackup.configured(this));
         binding.buttonDriveReconnect.setVisibility(View.VISIBLE);
         binding.buttonDriveReconnect.setEnabled(pendingDriveUid.isEmpty());
-        binding.buttonDriveReconnect.setText(enabled?"Change account":"Choose account");
-        String detail=enabled?DriveAutoBackup.selectedEmail(this)+" · Daily (network required)\n"+prefs.getString("status","Scheduled"):"Disabled · Choose a Google Drive account";
+        binding.buttonDriveReconnect.setText(DriveAutoBackup.configured(this)?"Change account":"Choose account");
+        String detail=DriveAutoBackup.configured(this)?DriveAutoBackup.selectedEmail(this)+" · "+(enabled?BackupSchedule.frequency(schedule("drive"))+" "+String.format(Locale.US,"%02d:%02d",BackupSchedule.hour(schedule("drive")),BackupSchedule.minute(schedule("drive"))):"Manual")+"\n"+prefs.getString("status","Ready"):"Choose a Google Drive account";
         long last=prefs.getLong("last_success",0);
-        if(enabled&&last>0)detail+="\nLast verified: "+java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(last))+" · "+android.text.format.Formatter.formatFileSize(this,prefs.getLong("bytes",0));
+        if(DriveAutoBackup.configured(this)&&last>0)detail+="\nLast verified: "+java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(last))+" · "+android.text.format.Formatter.formatFileSize(this,prefs.getLong("bytes",0));
         binding.textDriveAutoStatus.setText(detail);
     }
     private void chooseDriveAccount(){
@@ -139,7 +283,7 @@ public class BackupExportActivity
         if(isFinishing()||isDestroyed())return;
         FirebaseUser user=DriveAutoBackup.currentUser();
         if(user==null||!user.getUid().equals(pendingDriveUid)||pendingDriveEmail.isEmpty()||!DriveAutoBackup.granted(result)){driveConsentFailed();return;}
-        DriveAutoBackup.enable(this,user,pendingDriveEmail);pendingDriveUid="";pendingDriveEmail="";
+        DriveAutoBackup.configure(this,user,pendingDriveEmail,pendingDriveAuto);pendingDriveUid="";pendingDriveEmail="";
         binding.switchDriveAuto.setEnabled(true);showDriveState();
     }
     private void setupDriveBackup(Bundle state){
@@ -159,8 +303,9 @@ public class BackupExportActivity
         binding.switchDriveAuto.setOnCheckedChangeListener((button,checked)->{
             if(updatingDrive)return;
             if(checked){
-                showDriveState();
-                new MaterialAlertDialogBuilder(this).setTitle("Enable daily Google Drive backup?")
+                if(DriveAutoBackup.configured(this)){DriveAutoBackup.setAutomatic(this,true);showDriveState();return;}
+                pendingDriveAuto=true;showDriveState();
+                new MaterialAlertDialogBuilder(this).setTitle("Enable Google Drive auto backup?")
                     .setMessage("Full archives include original scans and personal study data. Each successful backup is saved as a new ZIP file in the Google Drive account you choose. Backups are not password encrypted.")
                     .setNegativeButton(android.R.string.cancel,null).setPositiveButton("Choose account",(d,w)->chooseDriveAccount()).show();
             }else {DriveAutoBackup.disable(this);showDriveState();}
@@ -169,7 +314,7 @@ public class BackupExportActivity
         binding.buttonDriveReconnect.setOnClickListener(v->new MaterialAlertDialogBuilder(this)
             .setTitle("Choose Google Drive account")
             .setMessage("Full backups include original scans and personal study data. Select the Google account where you want to store them. Existing backups in other accounts stay untouched. ZIP backups are not password encrypted.")
-            .setNegativeButton(android.R.string.cancel,null).setPositiveButton("Choose account",(d,w)->chooseDriveAccount()).show());
+            .setNegativeButton(android.R.string.cancel,null).setPositiveButton("Choose account",(d,w)->{pendingDriveAuto=DriveAutoBackup.enabled(this);chooseDriveAccount();}).show());
         showDriveState();
     }
 
@@ -188,10 +333,10 @@ public class BackupExportActivity
                 StudySaathiDatabase.getInstance(this);
 
         binding.buttonCreateBackup.setText("Create full backup · Local / Drive");
-        registerCreateDocumentLauncher();
         setupDriveBackup(savedInstanceState);
+        setupDestinations(savedInstanceState);
         setupClickListeners();
-        showLastBackupStatus();
+        refreshDestinations();
         loadBackupOverview();
     }
 
@@ -231,9 +376,7 @@ public class BackupExportActivity
                 return;
             }
 
-            createBackupDocumentLauncher.launch(
-                    createBackupFileName()
-            );
+            backupLocalNow();
         });
     }
 
@@ -275,7 +418,7 @@ public class BackupExportActivity
                                         countDatabaseRows(
                                                 "doubt_history"
                                         ),
-                                        countSharedPreferenceItems()
+                                        countPreferenceCategories()
                                 );
 
                         runOnUiThread(() -> {
@@ -336,28 +479,16 @@ public class BackupExportActivity
         return 0;
     }
 
-    private int countSharedPreferenceItems() {
-        int totalItems = 0;
-
-        for (File preferenceFile
-                : getSharedPreferenceFiles()) {
-
-            String preferenceName =
-                    removeXmlExtension(
-                            preferenceFile.getName()
-                    );
-
-            if (!preferenceName.startsWith("study_saathi_")
-                    || preferenceName.equals("study_saathi_cloud_state")
-                    || preferenceName.equals("study_saathi_backup_state")) continue;
-            SharedPreferences sharedPreferences =
-                    getSharedPreferences(preferenceName, MODE_PRIVATE);
-
-            totalItems +=
-                    sharedPreferences.getAll().size();
+    private int[] countPreferenceCategories() {
+        int[] totals=new int[5];
+        for(File file:getSharedPreferenceFiles()){
+            String name=removeXmlExtension(file.getName());
+            if(!BackupAssetPolicy.isUserPreference(name))continue;
+            int count=getSharedPreferences(name,MODE_PRIVATE).getAll().size();
+            int category=name.equals("study_saathi_notes_v2")||name.equals("study_saathi_chapter_notes_v1")||name.equals("study_note_draft_v2")?0:name.contains("bookmark")?1:name.contains("goal")?2:name.contains("reminder")?3:4;
+            totals[category]+=count;
         }
-
-        return totalItems;
+        return totals;
     }
 
     private void showBackupOverview(
@@ -387,11 +518,11 @@ public class BackupExportActivity
                 )
         );
 
-        binding.textBackupPreferenceItems.setText(
-                String.valueOf(
-                        backupOverview.preferenceItemCount
-                )
-        );
+        binding.textBackupNotes.setText(String.valueOf(backupOverview.categories[0]));
+        binding.textBackupBookmarks.setText(String.valueOf(backupOverview.categories[1]));
+        binding.textBackupGoals.setText(String.valueOf(backupOverview.categories[2]));
+        binding.textBackupReminders.setText(String.valueOf(backupOverview.categories[3]));
+        binding.textBackupPreferenceItems.setText(String.valueOf(backupOverview.categories[4]));
     }
 
     private void exportBackupToUri(
@@ -1029,8 +1160,8 @@ public class BackupExportActivity
 
         binding.buttonCreateBackup.setText(
                 exporting
-                        ? R.string.backup_creating_button
-                        : R.string.backup_create_button
+                        ? "Backing up"
+                        : "Back up now"
         );
 
         binding.contentBackupExport.setAlpha(
@@ -1046,14 +1177,14 @@ public class BackupExportActivity
         private final int lessonProgressCount;
         private final int quizAttemptCount;
         private final int doubtCount;
-        private final int preferenceItemCount;
+        private final int[] categories;
 
         BackupOverview(
                 int profileCount,
                 int lessonProgressCount,
                 int quizAttemptCount,
                 int doubtCount,
-                int preferenceItemCount
+                int[] categories
         ) {
             this.profileCount = profileCount;
             this.lessonProgressCount =
@@ -1061,8 +1192,7 @@ public class BackupExportActivity
             this.quizAttemptCount =
                     quizAttemptCount;
             this.doubtCount = doubtCount;
-            this.preferenceItemCount =
-                    preferenceItemCount;
+            this.categories=categories;
         }
     }
 }

@@ -6,6 +6,9 @@ on:
     branches: [master]
     paths:
       - '.github/workflows/android-build.yml'
+      - 'app/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
 
 permissions:
   contents: read

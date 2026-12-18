@@ -136,6 +136,14 @@ public class BackupRestoreActivity
         showLastRestoreStatus();
 
         handleIncomingManagedCloudBackup();
+        String source=getIntent().getStringExtra("backup_source");
+        if("Local".equals(source)||"Google Drive".equals(source)){
+            binding.buttonChooseBackupFile.setText("Choose "+source+" backup");
+            binding.buttonChooseBackupFile.post(()->{
+                if(!isFinishing()&&!isDestroyed()&&selectedBackupJson==null&&!operationInProgress)binding.buttonChooseBackupFile.performClick();
+            });
+            getIntent().removeExtra("backup_source");
+        }
     }
 
     @Override protected void onDestroy() {

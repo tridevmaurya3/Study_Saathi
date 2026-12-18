@@ -633,13 +633,13 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="7dp"
                     android:gravity="start|center_vertical"
-                    android:text="@string/settings_backup_export_button"
+                    android:text="Backup &amp; Restore"
                     android:textAllCaps="false"
                     android:textSize="15sp"
                     app:backgroundTint="@color/ss_green_soft"
                     app:strokeColor="@color/ss_green_border" />
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/buttonOpenBackupRestore"
+                    android:id="@+id/buttonOpenBackupRestore" android:visibility="gone"
                     style="@style/Widget.StudySaathi.Button.Outlined"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

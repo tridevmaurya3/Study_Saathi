@@ -30,6 +30,9 @@ public final class DriveBackupWorker extends Worker {
         Context c=getApplicationContext();String uid=getInputData().getString("uid");
         String email=getInputData().getString("drive_email"), selection=getInputData().getString("selection_id");
         if(uid==null||!DriveAutoBackup.matches(c,uid,email,selection)||isStopped())return Result.success();
+        boolean automatic=getInputData().getBoolean("automatic",false);
+        if(automatic&&(!DriveAutoBackup.enabled(c)||!BackupSchedule.due(c,"drive")))return Result.success();
+        if(automatic&&!BackupSchedule.wifiReady(c,"drive"))return retry();
         File archive=null;
         try{
             FirebaseUser u=DriveAutoBackup.currentUser();
@@ -53,6 +56,7 @@ public final class DriveBackupWorker extends Worker {
             String id=upload(uid,email,selection,grant.getAccessToken(),archive,name);
             requireSession(uid,email,selection);
             DriveAutoBackup.success(c,uid,email,selection,id,archive.length());
+            if(automatic)BackupSchedule.completed(c,"drive");
             return Result.success();
         }catch(DriveHttpException failure){
             DriveAutoBackup.status(c,uid,email,selection,failure.code==401?"Permission expired · reconnect Google Drive":
