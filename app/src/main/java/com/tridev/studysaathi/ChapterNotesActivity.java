@@ -1,976 +1,135 @@
 package com.tridev.studysaathi;
 
-import android.content.Intent;
-import android.content.SharedPreferences;
-import android.os.Bundle;
-import android.text.Editable;
-import android.text.TextWatcher;
-import android.view.View;
-import android.widget.ArrayAdapter;
-
+import android.Manifest;
+import android.app.*;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
+import android.os.*;
+import android.text.*;
+import android.view.*;
+import android.widget.*;
+import android.net.Uri;
+import android.speech.*;
+import android.provider.MediaStore;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
-
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.snackbar.Snackbar;
-import com.tridev.studysaathi.data.catalog.ChapterCatalog;
-import com.tridev.studysaathi.data.catalog.SubjectCatalog;
-import com.tridev.studysaathi.data.local.entity.StudentProfileEntity;
-import com.tridev.studysaathi.data.repository.StudentProfileRepository;
-import com.tridev.studysaathi.databinding.ActivityChapterNotesBinding;
-import com.tridev.studysaathi.model.ChapterItem;
-import com.tridev.studysaathi.model.SubjectItem;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-
-public class ChapterNotesActivity
-        extends AppCompatActivity {
-
-    public static final String EXTRA_PREFILL_SUBJECT =
-            "extra_notes_prefill_subject";
-
-    public static final String EXTRA_PREFILL_CHAPTER =
-            "extra_notes_prefill_chapter";
-
-    private static final String NOTES_PREFERENCES_NAME =
-            "study_saathi_chapter_notes_v1";
-
-    private static final int MAX_NOTE_LENGTH =
-            3000;
-
-    private ActivityChapterNotesBinding binding;
-
-    private StudentProfileRepository
-            studentProfileRepository;
-
-    private SharedPreferences notesPreferences;
-
-    private StudentProfileEntity activeStudentProfile;
-
-    private final List<String> subjectOptions =
-            new ArrayList<>();
-
-    private final List<ChapterItem> chapterItems =
-            new ArrayList<>();
-
-    private final List<String> chapterOptions =
-            new ArrayList<>();
-
-    private String selectedSubject = "";
-    private String selectedChapter = "";
-    private String selectedChapterDescription = "";
-
-    private String loadedNoteText = "";
-
-    private String prefillSubject = "";
-    private String prefillChapter = "";
-
-    private boolean updatingDropdowns;
-    private boolean loadingNoteText;
-
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-
-        binding =
-                ActivityChapterNotesBinding.inflate(
-                        getLayoutInflater()
-                );
-
-        setContentView(binding.getRoot());
-
-        studentProfileRepository =
-                new StudentProfileRepository(this);
-
-        notesPreferences =
-                getSharedPreferences(
-                        NOTES_PREFERENCES_NAME,
-                        MODE_PRIVATE
-                );
-
-        readPrefillInformation();
-        setupClickListeners();
-        setupNoteTextListener();
-        loadActiveProfile();
-    }
-
-    @Override
-    protected void onPause() {
-        saveCurrentDraftIfChanged();
-        super.onPause();
-    }
-
-    private void readPrefillInformation() {
-        Intent intent = getIntent();
-
-        if (intent == null) {
-            return;
-        }
-
-        prefillSubject =
-                safeText(
-                        intent.getStringExtra(
-                                EXTRA_PREFILL_SUBJECT
-                        )
-                );
-
-        prefillChapter =
-                safeText(
-                        intent.getStringExtra(
-                                EXTRA_PREFILL_CHAPTER
-                        )
-                );
-    }
-
-    private void setupClickListeners() {
-        binding.buttonBack.setOnClickListener(view -> {
-            saveCurrentDraftIfChanged();
-
-            getOnBackPressedDispatcher()
-                    .onBackPressed();
-        });
-
-        binding.buttonViewAllNotes
-                .setOnClickListener(view ->
-                        openAllNotesLibrary()
-                );
-
-        binding.buttonSaveNote.setOnClickListener(view ->
-                saveCurrentNote(true)
-        );
-
-        binding.buttonClearNote.setOnClickListener(view ->
-                confirmClearCurrentNote()
-        );
-
-        binding.buttonOpenLesson.setOnClickListener(view ->
-                openSelectedLesson()
-        );
-
-        binding.dropdownNoteSubject.setOnItemClickListener(
-                (parent, view, position, id) -> {
-                    if (updatingDropdowns
-                            || position < 0
-                            || position >= subjectOptions.size()) {
-                        return;
-                    }
-
-                    saveCurrentDraftIfChanged();
-
-                    selectedSubject =
-                            subjectOptions.get(position);
-
-                    setupChapterDropdown("");
-                }
-        );
-
-        binding.dropdownNoteChapter.setOnItemClickListener(
-                (parent, view, position, id) -> {
-                    if (updatingDropdowns
-                            || position < 0
-                            || position >= chapterItems.size()) {
-                        return;
-                    }
-
-                    saveCurrentDraftIfChanged();
-
-                    applySelectedChapter(position);
-                    loadCurrentNote();
-                }
-        );
-    }
-
-    private void setupNoteTextListener() {
-        binding.editChapterNote.addTextChangedListener(
-                new TextWatcher() {
-                    @Override
-                    public void beforeTextChanged(
-                            CharSequence text,
-                            int start,
-                            int count,
-                            int after
-                    ) {
-                        // No action required.
-                    }
-
-                    @Override
-                    public void onTextChanged(
-                            CharSequence text,
-                            int start,
-                            int before,
-                            int count
-                    ) {
-                        updateCharacterCount();
-
-                        if (loadingNoteText) {
-                            return;
-                        }
-
-                        updateActionButtons();
-                    }
-
-                    @Override
-                    public void afterTextChanged(
-                            Editable editable
-                    ) {
-                        // No action required.
-                    }
-                }
-        );
-    }
-
-    private void loadActiveProfile() {
-        showLoadingState(true);
-
-        studentProfileRepository.getActiveProfile(
-                new StudentProfileRepository
-                        .SingleProfileCallback() {
-                    @Override
-                    public void onSuccess(
-                            StudentProfileEntity studentProfile
-                    ) {
-                        if (isFinishing() || isDestroyed()) {
-                            return;
-                        }
-
-                        showLoadingState(false);
-
-                        if (studentProfile == null) {
-                            showNoProfileState();
-                            return;
-                        }
-
-                        activeStudentProfile =
-                                studentProfile;
-
-                        showStudentInformation(
-                                studentProfile
-                        );
-
-                        setupSubjectDropdown();
-                    }
-
-                    @Override
-                    public void onError(
-                            @NonNull Exception exception
-                    ) {
-                        if (isFinishing() || isDestroyed()) {
-                            return;
-                        }
-
-                        showLoadingState(false);
-                        showNoProfileState();
-
-                        Snackbar.make(
-                                binding.getRoot(),
-                                R.string.chapter_notes_profile_failed,
-                                Snackbar.LENGTH_LONG
-                        ).show();
-                    }
-                }
-        );
-    }
-
-    private void showStudentInformation(
-            @NonNull StudentProfileEntity studentProfile
-    ) {
-        binding.textNotesStudent.setText(
-                getString(
-                        R.string.chapter_notes_student_format,
-                        studentProfile.getStudentName(),
-                        studentProfile.getEducationBoard(),
-                        studentProfile.getStudentClass()
-                )
-        );
-
-        binding.buttonViewAllNotes.setEnabled(
-                true
-        );
-    }
-
-    private void setupSubjectDropdown() {
-        subjectOptions.clear();
-
-        if (activeStudentProfile == null) {
-            showUnavailableState(
-                    R.string.chapter_notes_no_subjects
-            );
-
-            return;
-        }
-
-        List<SubjectItem> subjectItems =
-                SubjectCatalog.getSubjectsForClass(
-                        activeStudentProfile
-                                .getStudentClass()
-                );
-
-        for (SubjectItem subjectItem : subjectItems) {
-            String subjectName =
-                    safeText(
-                            subjectItem.getSubjectName()
-                    );
-
-            if (!subjectName.isEmpty()
-                    && !containsIgnoreCase(
-                    subjectOptions,
-                    subjectName
-            )) {
-                subjectOptions.add(subjectName);
-            }
-        }
-
-        if (subjectOptions.isEmpty()) {
-            showUnavailableState(
-                    R.string.chapter_notes_no_subjects
-            );
-
-            return;
-        }
-
-        ArrayAdapter<String> subjectAdapter =
-                new ArrayAdapter<>(
-                        this,
-                        R.layout.item_professional_dropdown,
-                        subjectOptions
-                );
-
-        binding.dropdownNoteSubject.setAdapter(
-                subjectAdapter
-        );
-
-        selectedSubject =
-                findMatchingValue(
-                        subjectOptions,
-                        prefillSubject
-                );
-
-        if (selectedSubject.isEmpty()) {
-            selectedSubject =
-                    subjectOptions.get(0);
-        }
-
-        updatingDropdowns = true;
-
-        binding.dropdownNoteSubject.setText(
-                selectedSubject,
-                false
-        );
-
-        updatingDropdowns = false;
-
-        binding.dropdownNoteSubject.setEnabled(true);
-
-        String requestedChapter =
-                prefillChapter;
-
-        prefillSubject = "";
-        prefillChapter = "";
-
-        setupChapterDropdown(
-                requestedChapter
-        );
-    }
-
-    private void setupChapterDropdown(
-            @NonNull String requestedChapter
-    ) {
-        chapterItems.clear();
-        chapterOptions.clear();
-
-        if (activeStudentProfile == null
-                || selectedSubject.isEmpty()) {
-
-            showUnavailableState(
-                    R.string.chapter_notes_no_chapters
-            );
-
-            return;
-        }
-
-        List<ChapterItem> availableChapters =
-                ChapterCatalog.getChapters(
-                        activeStudentProfile
-                                .getEducationBoard(),
-                        activeStudentProfile
-                                .getStudentClass(),
-                        selectedSubject
-                );
-
-        chapterItems.addAll(
-                availableChapters
-        );
-
-        for (ChapterItem chapterItem : chapterItems) {
-            chapterOptions.add(
-                    safeText(
-                            chapterItem.getChapterTitle()
-                    )
-            );
-        }
-
-        if (chapterItems.isEmpty()) {
-            selectedChapter = "";
-            selectedChapterDescription = "";
-
-            updatingDropdowns = true;
-
-            binding.dropdownNoteChapter.setText(
-                    "",
-                    false
-            );
-
-            updatingDropdowns = false;
-
-            binding.dropdownNoteChapter.setEnabled(false);
-
-            showUnavailableState(
-                    R.string.chapter_notes_no_chapters
-            );
-
-            return;
-        }
-
-        ArrayAdapter<String> chapterAdapter =
-                new ArrayAdapter<>(
-                        this,
-                        R.layout.item_professional_dropdown,
-                        chapterOptions
-                );
-
-        binding.dropdownNoteChapter.setAdapter(
-                chapterAdapter
-        );
-
-        int selectedPosition =
-                findMatchingPosition(
-                        chapterOptions,
-                        requestedChapter
-                );
-
-        if (selectedPosition < 0) {
-            selectedPosition = 0;
-        }
-
-        applySelectedChapter(
-                selectedPosition
-        );
-
-        updatingDropdowns = true;
-
-        binding.dropdownNoteChapter.setText(
-                selectedChapter,
-                false
-        );
-
-        updatingDropdowns = false;
-
-        binding.dropdownNoteChapter.setEnabled(true);
-
-        binding.cardNoteEditor.setVisibility(
-                View.VISIBLE
-        );
-
-        binding.cardNotesUnavailable.setVisibility(
-                View.GONE
-        );
-
-        loadCurrentNote();
-    }
-
-    private void applySelectedChapter(int position) {
-        if (position < 0
-                || position >= chapterItems.size()) {
-            selectedChapter = "";
-            selectedChapterDescription = "";
-            return;
-        }
-
-        ChapterItem selectedItem =
-                chapterItems.get(position);
-
-        selectedChapter =
-                safeText(
-                        selectedItem.getChapterTitle()
-                );
-
-        selectedChapterDescription =
-                safeText(
-                        selectedItem.getChapterDescription()
-                );
-
-        updatingDropdowns = true;
-
-        binding.dropdownNoteChapter.setText(
-                selectedChapter,
-                false
-        );
-
-        updatingDropdowns = false;
-    }
-
-    private void loadCurrentNote() {
-        if (!hasValidSelection()) {
-            showUnavailableState(
-                    R.string.chapter_notes_no_chapters
-            );
-
-            return;
-        }
-
-        String savedNote =
-                notesPreferences.getString(
-                        createCurrentNoteKey(),
-                        ""
-                );
-
-        if (savedNote == null) {
-            savedNote = "";
-        }
-
-        loadedNoteText = savedNote;
-
-        loadingNoteText = true;
-
-        binding.editChapterNote.setText(
-                savedNote
-        );
-
-        binding.editChapterNote.setSelection(
-                binding.editChapterNote.length()
-        );
-
-        loadingNoteText = false;
-
-        updateCharacterCount();
-        updateActionButtons();
-
-        binding.cardNoteEditor.setVisibility(
-                View.VISIBLE
-        );
-
-        binding.cardNotesUnavailable.setVisibility(
-                View.GONE
-        );
-    }
-
-    private void saveCurrentDraftIfChanged() {
-        if (!hasValidSelection()) {
-            return;
-        }
-
-        String currentText =
-                getCurrentNoteText();
-
-        if (currentText.equals(
-                loadedNoteText
-        )) {
-            return;
-        }
-
-        saveCurrentNote(false);
-    }
-
-    private void saveCurrentNote(
-            boolean showConfirmation
-    ) {
-        if (!hasValidSelection()) {
-            if (showConfirmation) {
-                Snackbar.make(
-                        binding.getRoot(),
-                        R.string.chapter_notes_select_chapter_first,
-                        Snackbar.LENGTH_SHORT
-                ).show();
-            }
-
-            return;
-        }
-
-        String currentNote =
-                getCurrentNoteText();
-
-        SharedPreferences.Editor editor =
-                notesPreferences.edit();
-
-        if (currentNote.trim().isEmpty()) {
-            editor.remove(
-                    createCurrentNoteKey()
-            );
-        } else {
-            editor.putString(
-                    createCurrentNoteKey(),
-                    currentNote
-            );
-        }
-
-        editor.apply();
-
-        loadedNoteText = currentNote;
-
-        updateActionButtons();
-
-        if (showConfirmation) {
-            Snackbar.make(
-                    binding.getRoot(),
-                    currentNote.trim().isEmpty()
-                            ? R.string.chapter_notes_empty_removed
-                            : R.string.chapter_notes_saved,
-                    Snackbar.LENGTH_SHORT
-            ).show();
-        }
-    }
-
-    private void confirmClearCurrentNote() {
-        if (!hasValidSelection()) {
-            return;
-        }
-
-        String currentNote =
-                getCurrentNoteText();
-
-        if (currentNote.trim().isEmpty()) {
-            Snackbar.make(
-                    binding.getRoot(),
-                    R.string.chapter_notes_already_empty,
-                    Snackbar.LENGTH_SHORT
-            ).show();
-
-            return;
-        }
-
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(
-                        R.string.chapter_notes_clear_title
-                )
-                .setMessage(
-                        getString(
-                                R.string.chapter_notes_clear_message_format,
-                                selectedChapter
-                        )
-                )
-                .setNegativeButton(
-                        R.string.doubt_action_cancel,
-                        null
-                )
-                .setPositiveButton(
-                        R.string.chapter_notes_clear_action,
-                        (dialog, which) ->
-                                clearCurrentNote()
-                )
-                .show();
-    }
-
-    private void clearCurrentNote() {
-        if (!hasValidSelection()) {
-            return;
-        }
-
-        notesPreferences.edit()
-                .remove(
-                        createCurrentNoteKey()
-                )
-                .apply();
-
-        loadedNoteText = "";
-
-        loadingNoteText = true;
-        binding.editChapterNote.setText("");
-        loadingNoteText = false;
-
-        updateCharacterCount();
-        updateActionButtons();
-
-        Snackbar.make(
-                binding.getRoot(),
-                R.string.chapter_notes_cleared,
-                Snackbar.LENGTH_SHORT
-        ).show();
-    }
-
-    private void openSelectedLesson() {
-        saveCurrentDraftIfChanged();
-
-        if (activeStudentProfile == null
-                || !hasValidSelection()) {
-
-            Snackbar.make(
-                    binding.getRoot(),
-                    R.string.chapter_notes_select_chapter_first,
-                    Snackbar.LENGTH_SHORT
-            ).show();
-
-            return;
-        }
-
-        Intent lessonIntent = new Intent(
-                ChapterNotesActivity.this,
-                LessonActivity.class
-        );
-
-        lessonIntent.putExtra(
-                LessonActivity.EXTRA_SUBJECT_NAME,
-                selectedSubject
-        );
-
-        lessonIntent.putExtra(
-                LessonActivity.EXTRA_CHAPTER_TITLE,
-                selectedChapter
-        );
-
-        lessonIntent.putExtra(
-                LessonActivity.EXTRA_CHAPTER_DESCRIPTION,
-                selectedChapterDescription
-        );
-
-        lessonIntent.putExtra(
-                LessonActivity.EXTRA_STUDENT_CLASS,
-                activeStudentProfile.getStudentClass()
-        );
-
-        lessonIntent.putExtra(
-                LessonActivity.EXTRA_EDUCATION_BOARD,
-                activeStudentProfile.getEducationBoard()
-        );
-
-        startActivity(lessonIntent);
-    }
-
-    private void openAllNotesLibrary() {
-        saveCurrentDraftIfChanged();
-
-        if (activeStudentProfile == null) {
-            Snackbar.make(
-                    binding.getRoot(),
-                    R.string.chapter_notes_profile_required,
-                    Snackbar.LENGTH_SHORT
-            ).show();
-
-            return;
-        }
-
-        Intent libraryIntent = new Intent(
-                ChapterNotesActivity.this,
-                AllChapterNotesActivity.class
-        );
-
-        startActivity(libraryIntent);
-    }
-
-    private void updateCharacterCount() {
-        int characterCount =
-                binding.editChapterNote.length();
-
-        binding.textNoteCharacterCount.setText(
-                getString(
-                        R.string.chapter_notes_character_count_format,
-                        characterCount,
-                        MAX_NOTE_LENGTH
-                )
-        );
-    }
-
-    private void updateActionButtons() {
-        boolean selectionAvailable =
-                hasValidSelection();
-
-        String currentText =
-                getCurrentNoteText();
-
-        binding.buttonSaveNote.setEnabled(
-                selectionAvailable
-        );
-
-        binding.buttonClearNote.setEnabled(
-                selectionAvailable
-                        && !currentText.trim().isEmpty()
-        );
-
-        binding.buttonOpenLesson.setEnabled(
-                selectionAvailable
-        );
-    }
-
-    private void showUnavailableState(
-            int messageResource
-    ) {
-        binding.cardNoteEditor.setVisibility(
-                View.GONE
-        );
-
-        binding.cardNotesUnavailable.setVisibility(
-                View.VISIBLE
-        );
-
-        binding.textNotesUnavailable.setText(
-                messageResource
-        );
-
-        binding.buttonSaveNote.setEnabled(false);
-        binding.buttonClearNote.setEnabled(false);
-        binding.buttonOpenLesson.setEnabled(false);
-    }
-
-    private void showNoProfileState() {
-        activeStudentProfile = null;
-
-        selectedSubject = "";
-        selectedChapter = "";
-        selectedChapterDescription = "";
-        loadedNoteText = "";
-
-        binding.textNotesStudent.setText(
-                R.string.create_profile_to_continue
-        );
-
-        binding.buttonViewAllNotes.setEnabled(
-                false
-        );
-
-        binding.dropdownNoteSubject.setText(
-                "",
-                false
-        );
-
-        binding.dropdownNoteChapter.setText(
-                "",
-                false
-        );
-
-        binding.dropdownNoteSubject.setEnabled(false);
-        binding.dropdownNoteChapter.setEnabled(false);
-
-        showUnavailableState(
-                R.string.chapter_notes_profile_required
-        );
-    }
-
-    private boolean hasValidSelection() {
-        return activeStudentProfile != null
-                && activeStudentProfile.getProfileId() > 0L
-                && !selectedSubject.isEmpty()
-                && !selectedChapter.isEmpty();
-    }
-
-    @NonNull
-    private String createCurrentNoteKey() {
-        if (activeStudentProfile == null) {
-            return "invalid_note";
-        }
-
-        return "profile_"
-                + activeStudentProfile.getProfileId()
-                + "_subject_"
-                + normalizeForKey(selectedSubject)
-                + "_chapter_"
-                + normalizeForKey(selectedChapter);
-    }
-
-    @NonNull
-    private String getCurrentNoteText() {
-        Editable editable =
-                binding.editChapterNote.getText();
-
-        if (editable == null) {
-            return "";
-        }
-
-        return editable.toString();
-    }
-
-    private int findMatchingPosition(
-            @NonNull List<String> values,
-            String requestedValue
-    ) {
-        String normalizedRequested =
-                normalizeText(requestedValue);
-
-        if (normalizedRequested.isEmpty()) {
-            return -1;
-        }
-
-        for (int position = 0;
-             position < values.size();
-             position++) {
-
-            if (normalizeText(
-                    values.get(position)
-            ).equals(normalizedRequested)) {
-
-                return position;
-            }
-        }
-
-        return -1;
-    }
-
-    @NonNull
-    private String findMatchingValue(
-            @NonNull List<String> values,
-            String requestedValue
-    ) {
-        int matchingPosition =
-                findMatchingPosition(
-                        values,
-                        requestedValue
-                );
-
-        if (matchingPosition < 0) {
-            return "";
-        }
-
-        return values.get(matchingPosition);
-    }
-
-    private boolean containsIgnoreCase(
-            @NonNull List<String> values,
-            @NonNull String requiredValue
-    ) {
-        String normalizedRequired =
-                normalizeText(requiredValue);
-
-        for (String value : values) {
-            if (normalizeText(value)
-                    .equals(normalizedRequired)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    @NonNull
-    private String normalizeForKey(String value) {
-        return normalizeText(value)
-                .replaceAll(
-                        "[^\\p{L}\\p{N}]+",
-                        "_"
-                );
-    }
-
-    @NonNull
-    private String normalizeText(String value) {
-        return safeText(value)
-                .toLowerCase(Locale.ROOT);
-    }
-
-    @NonNull
-    private String safeText(String value) {
-        if (value == null) {
-            return "";
-        }
-
-        return value.trim();
-    }
-
-    private void showLoadingState(boolean loading) {
-        binding.progressChapterNotes.setVisibility(
-                loading ? View.VISIBLE : View.GONE
-        );
-
-        binding.contentChapterNotes.setVisibility(
-                loading ? View.INVISIBLE : View.VISIBLE
-        );
-    }
+import com.tridev.studysaathi.data.local.entity.*;
+import com.tridev.studysaathi.data.repository.*;
+import com.tridev.studysaathi.data.notes.*;
+import com.tridev.studysaathi.data.notes.StudyNotesStore.Note;
+import com.tridev.studysaathi.navigation.ExactSchoolBookLessonContract;
+import java.util.*;
+import java.io.*;
+import org.json.*;
+
+public class ChapterNotesActivity extends AppCompatActivity {
+ public static final String EXTRA_PREFILL_SUBJECT="extra_notes_prefill_subject",EXTRA_PREFILL_CHAPTER="extra_notes_prefill_chapter";
+ private static final String[] TYPES={"Text Note","Checklist","Trackable Note"},CATEGORIES={"Definitions","Formulas","Important Points","Question & Answer","Vocabulary","Homework","Revision","Exam Preparation"},PRIORITIES={"Normal","Important","Exam Priority"},PAPERS={"Plain","Dotted","Lined","Graph","Notebook","Pastel","Floral","Warm Paper","Mint","Lavender","Grid"},COLORS={"Blue","Green","Amber","Pink","Neutral","Lavender"};
+ private final List<Scope> scopes=new ArrayList<>(); private final List<SchoolSubjectEntity> subjects=new ArrayList<>();
+ private StudyNotesStore store;private StudentProfileEntity profile;private LinearLayout root,body,list,header;private EditText title,content;private Note draft;private Scope selected;
+ private String subjectFilter="",chapterFilter="",status="All active",typeFilter="All types",categoryFilter="All categories",sort="Pinned / Latest",query="";
+ private int loadToken;private boolean ready,rendering,editing;private SpeechRecognizer recognizer; private static final int FILE=815,CAMERA=816,MIC=817;private EditText voiceTarget;
+ private static final class Scope {final SchoolSubjectEntity s;final SchoolBookChapterEntity ch;Scope(SchoolSubjectEntity s,SchoolBookChapterEntity c){this.s=s;ch=c;}String label(){return "Chapter "+ch.getChapterNumber()+" — "+ch.getDisplayTitle();}}
+ @Override protected void onCreate(Bundle state){super.onCreate(state);store=new StudyNotesStore(this);getOnBackPressedDispatcher().addCallback(this,new androidx.activity.OnBackPressedCallback(true){public void handleOnBackPressed(){if(editing)cancelEditor();else finish();}});screen("Smart Study Notes","Loading confirmed curriculum…");add(body,label("Loading…",15,false,R.color.ss_text_secondary),0);load();}
+ @Override protected void onResume(){super.onResume();if(profile!=null){final long old=profile.getProfileId();new StudentProfileRepository(this).getActiveProfile(new StudentProfileRepository.SingleProfileCallback(){public void onSuccess(StudentProfileEntity p){if(isFinishing()||isDestroyed())return;if(p==null||p.getProfileId()!=old){capture();if(editing&&draft!=null)saveDraftRecovery();editing=false;draft=null;profile=null;subjectFilter="";chapterFilter="";screen("Smart Study Notes","Changing student…");load();}}public void onError(@NonNull Exception e){}});}}
+ @Override protected void onPause(){super.onPause();capture();if(editing&&draft!=null&&profile!=null&&draft.profile==profile.getProfileId()&&(!draft.title.isEmpty()||!draft.content.isEmpty()))saveDraftRecovery();}
+ @Override protected void onDestroy(){if(recognizer!=null)recognizer.destroy();loadToken++;super.onDestroy();}
+ private boolean live(int t){return t==loadToken&&!isFinishing()&&!isDestroyed();}
+ private void load(){int token=++loadToken;ready=false;new StudentProfileRepository(this).getActiveProfile(new StudentProfileRepository.SingleProfileCallback(){public void onSuccess(StudentProfileEntity p){if(!live(token))return;profile=p;if(p==null){showList();return;}new SchoolSubjectRepository(ChapterNotesActivity.this).getSubjectsForProfile(p.getProfileId(),true,new SchoolSubjectRepository.SubjectsCallback(){public void onSuccess(@NonNull List<SchoolSubjectEntity> ss){if(!live(token))return;subjects.clear();subjects.addAll(ss);scopes.clear();loadChapters(token,0);}public void onError(@NonNull Exception e){if(live(token)){showList();toast("Curriculum unavailable");}}});}public void onError(@NonNull Exception e){if(live(token)){showList();toast("Profile unavailable");}}});}
+ private void loadChapters(int token,int i){if(!live(token))return;if(i>=subjects.size()){ready=true;showList();recoverDraft();return;}SchoolSubjectEntity s=subjects.get(i);new ChildSchoolBookChapterRepository(this).getChildChaptersForSubject(s.getSubjectRowId(),new ChildSchoolBookChapterRepository.ChildChaptersCallback(){public void onSuccess(@NonNull ChildSchoolBookChapterRepository.ChildChapterResult r){if(!live(token))return;for(SchoolBookChapterEntity c:r.getChapters())scopes.add(new Scope(s,c));loadChapters(token,i+1);}public void onError(@NonNull Exception e){if(live(token))loadChapters(token,i+1);}});}
+ private int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}private int c(int res){return getColor(res);}
+ private GradientDrawable shape(int fill,int line,int round){GradientDrawable d=new GradientDrawable();d.setColor(c(fill));d.setCornerRadius(dp(round));if(line!=0)d.setStroke(dp(1),c(line));return d;}
+ private LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
+ private LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
+ private void add(LinearLayout target,View v,int gap){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(gap);target.addView(v,p);}
+ private void cell(LinearLayout target,View v,int gap){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMarginEnd(dp(gap));target.addView(v,p);}
+ private TextView label(String s,int sp,boolean bold,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(sp);t.setTextColor(c(color));if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
+ private LinearLayout card(int res){LinearLayout l=col();l.setPadding(dp(10),dp(9),dp(10),dp(9));l.setBackground(shape(res,R.color.ss_outline,16));return l;}
+ private MaterialButton button(String s,boolean main,Runnable r){MaterialButton b=new MaterialButton(this);b.setText(s);b.setTextSize(14);b.setAllCaps(false);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(dp(44));b.setInsetTop(0);b.setInsetBottom(0);b.setPadding(dp(6),0,dp(6),0);b.setCornerRadius(dp(14));b.setBackgroundTintList(ColorStateList.valueOf(c(main?R.color.ss_primary:R.color.ss_surface)));b.setTextColor(c(main?android.R.color.white:R.color.ss_primary));b.setStrokeWidth(main?0:dp(1));b.setStrokeColor(ColorStateList.valueOf(c(R.color.ss_outline)));b.setOnClickListener(v->r.run());return b;}
+ private void screen(String heading,String subtitle){root=col();root.setPadding(dp(10),dp(6),dp(10),dp(8));root.setBackgroundResource(R.drawable.bg_app_soft_mix);header=row();header.setTag("study_page_header");header.setPadding(dp(6),dp(4),dp(6),dp(4));header.setBackground(shape(R.color.ss_surface,R.color.ss_outline,18));MaterialButton b=button("←",false,()->{if(editing)cancelEditor();else finish();});b.setId(R.id.study_header_back);header.addView(b,new LinearLayout.LayoutParams(dp(40),dp(44)));LinearLayout texts=col();add(texts,label(heading,20,true,R.color.ss_text_primary),0);add(texts,label(subtitle,12,false,R.color.ss_text_secondary),1);header.addView(texts,new LinearLayout.LayoutParams(0,-2,1));add(root,header,0);
+  ScrollView sc=new ScrollView(this);sc.setFillViewport(true);body=col();body.setPadding(0,dp(6),0,dp(6));sc.addView(body,new ScrollView.LayoutParams(-1,-2));root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);com.tridev.studysaathi.ui.StudyPageChrome.apply(this);}
+ private String sub(){return profile==null?"No active student":profile.getStudentName()+" • "+profile.getEducationBoard()+" • Class "+profile.getStudentClass();}
+ private TextView field(String key,String value,int fill,Runnable action){TextView t=label(key+"\n"+value+"  ▾",13,true,R.color.ss_text_primary);t.setPadding(dp(10),dp(7),dp(8),dp(7));t.setMinHeight(dp(44));t.setMaxLines(2);t.setBackground(shape(fill,R.color.ss_outline,13));t.setOnClickListener(v->action.run());return t;}
+ private void popup(View anchor,String[] values,String current,java.util.function.Consumer<String> callback){LinearLayout items=col();items.setPadding(dp(5),dp(5),dp(5),dp(5));items.setBackground(shape(R.color.ss_surface,R.color.ss_outline,14));ScrollView sc=new ScrollView(this);sc.addView(items);int width=Math.min(getResources().getDisplayMetrics().widthPixels-dp(24),Math.max(dp(170),anchor.getWidth()));for(String s:values){Paint p=new Paint();p.setTextSize(dp(14));width=Math.min(getResources().getDisplayMetrics().widthPixels-dp(24),Math.max(width,(int)p.measureText(s)+dp(50)));}PopupWindow pw=new PopupWindow(sc,width,Math.min(dp(264),dp(40*values.length+10)),true);pw.setBackgroundDrawable(shape(R.color.ss_surface,R.color.ss_outline,14));pw.setElevation(dp(8));pw.setOutsideTouchable(true);for(String s:values){TextView t=label((s.equals(current)?"✓  ":"   ")+s,14,s.equals(current),s.equals(current)?R.color.ss_primary:R.color.ss_text_primary);t.setSingleLine(true);t.setEllipsize(TextUtils.TruncateAt.END);t.setGravity(Gravity.CENTER_VERTICAL);t.setPadding(dp(8),0,dp(8),0);if(s.equals(current))t.setBackground(shape(R.color.ss_blue_soft,0,10));items.addView(t,new LinearLayout.LayoutParams(-1,dp(40)));t.setOnClickListener(v->{pw.dismiss();callback.accept(s);});}pw.showAsDropDown(anchor,0,dp(3),Gravity.END);}
+ private View choice(String name,String value,int fill,String[] values,java.util.function.Consumer<String> f){TextView t=field(name,value,fill,()->{});t.setOnClickListener(v->popup(t,values,value,f));return t;}
+ private void dialog(String heading,View content,String positive,Runnable action){MaterialAlertDialogBuilder b=new MaterialAlertDialogBuilder(this).setTitle(heading).setView(content).setNegativeButton("Cancel",null);if(positive!=null)b.setPositiveButton(positive,(d,w)->action.run());b.show();}
+ private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
+ private List<Note> notes(){if(profile==null)return new ArrayList<>();List<Note> all=store.list(profile.getProfileId());if(ready)for(Note n:all)if(!n.legacy.isEmpty()&&n.chapterId==0){Scope match=legacyMatch(n);if(match!=null){link(n,match);n.title=match.ch.getDisplayTitle();store.save(n);}}return all;}
+ private Scope legacyMatch(Note n){Scope found=null;for(Scope sc:scopes){boolean matches=false;for(String s:new String[]{sc.s.getSubjectNameEnglish(),sc.s.getSubjectNameHindi(),sc.s.getBilingualDisplayName()})for(String ch:new String[]{sc.ch.getDisplayTitle(),sc.ch.getChapterTitleEnglish(),sc.ch.getChapterTitleHindi()})if(!s.isEmpty()&&!ch.isEmpty()&&StudyNoteRules.legacyKey(n.profile,s,ch).equals(n.legacy))matches=true;if(matches){if(found!=null)return null;found=sc;}}return found;}
+ private void link(Note n,Scope sc){n.subjectId=sc.s.getSubjectRowId();n.bookId=sc.ch.getBookRowId();n.chapterId=sc.ch.getChapterRowId();n.subject=sc.s.getBilingualDisplayName();n.chapter=sc.label();}
+ private Scope exact(Note n){for(Scope sc:scopes)if(n.subjectId==sc.s.getSubjectRowId()&&n.bookId==sc.ch.getBookRowId()&&n.chapterId==sc.ch.getChapterRowId())return sc;return null;}
+ private String[] subjectChoices(boolean all){List<String> s=new ArrayList<>();if(all)s.add("All subjects");for(SchoolSubjectEntity a:subjects)if(!s.contains(a.getBilingualDisplayName()))s.add(a.getBilingualDisplayName());return s.toArray(new String[0]);}
+ private String[] chapterChoices(String s,boolean all){List<String> v=new ArrayList<>();if(all)v.add("All chapters");for(Scope sc:scopes)if(s.isEmpty()||s.equals("All subjects")||s.equals(sc.s.getBilingualDisplayName()))v.add(sc.label());return v.toArray(new String[0]);}
+ private void showList(){editing=false;draft=null;selected=null;title=null;content=null;screen("Smart Study Notes",sub());if(profile==null){add(body,label("Select a student profile first.",15,false,R.color.ss_text_secondary),0);return;}List<Note> all=notes();int pending=0,done=0,pinned=0;for(Note n:all)if(!n.archived){if(n.tracked()&&n.done())done++;else if(n.tracked())pending++;if(n.pinned)pinned++;}LinearLayout stats=row();String[] labs={"All notes","Pending","Completed","Pinned"};int[] counts={all.size(),pending,done,pinned},fills={R.color.ss_blue_soft,R.color.ss_yellow_soft,R.color.ss_green_soft,R.color.ss_purple_soft};for(int i=0;i<4;i++){final String k=i==0?"All notes":labs[i];LinearLayout b=card(fills[i]);TextView num=label(""+counts[i],22,true,R.color.ss_primary);num.setGravity(Gravity.CENTER);add(b,num,0);TextView tt=label(labs[i],11,true,R.color.ss_text_primary);tt.setGravity(Gravity.CENTER);add(b,tt,0);b.setOnClickListener(v->{status=k;showList();});cell(stats,b,i==3?0:4);}add(body,stats,0);
+  EditText search=new EditText(this);search.setSingleLine(true);search.setTextSize(14);search.setHint("Search study notes");search.setText(query);search.setPadding(dp(10),dp(7),dp(10),dp(7));search.setBackground(shape(R.color.ss_surface,R.color.ss_outline,13));add(body,search,6);
+  LinearLayout filters=row();cell(filters,choice("Subject",subjectFilter.isEmpty()?"All subjects":subjectFilter,R.color.ss_blue_soft,subjectChoices(true),v->{subjectFilter=v.equals("All subjects")?"":v;chapterFilter="";showList();}),4);cell(filters,choice("Chapter",chapterFilter.isEmpty()?"All chapters":chapterFilter,R.color.ss_green_soft,chapterChoices(subjectFilter,true),v->{chapterFilter=v.equals("All chapters")?"":v;showList();}),0);add(body,filters,5);
+  LinearLayout f2=row();cell(f2,choice("Status",status,R.color.ss_yellow_soft,new String[]{"All active","Pending","Completed","Pinned","Archived","Legacy Notes","All notes"},v->{status=v;showList();}),4);cell(f2,choice("Sort",sort,R.color.ss_purple_soft,new String[]{"Pinned / Latest","Oldest First","Title A–Z","Reminder First","Chapter Order"},v->{sort=v;showList();}),4);cell(f2,button("Filters",false,this::moreFilters),0);add(body,f2,4);
+  add(body,button("+ Add Note",true,()->newNote("")),6);
+  LinearLayout quick=row();EditText q=new EditText(this);q.setSingleLine(true);q.setTextSize(14);q.setHint("Quick note title…");q.setBackground(shape(R.color.ss_surface,R.color.ss_outline,12));q.setPadding(dp(10),dp(8),dp(10),dp(8));cell(quick,q,4);quick.addView(button("+",false,()->newNote(q.getText().toString())),new LinearLayout.LayoutParams(dp(48),-2));add(body,quick,4);
+  list=col();add(body,list,5);renderList();search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int n,int z){}public void onTextChanged(CharSequence s,int a,int b,int n){query=s.toString();renderList();}public void afterTextChanged(Editable e){}});
+ }
+ private void moreFilters(){LinearLayout b=card(R.color.ss_surface);add(b,choice("Type",typeFilter,R.color.ss_blue_soft,new String[]{"All types","Text Note","Checklist","Trackable Note"},v->{typeFilter=v;renderList();}),0);List<String> cats=new ArrayList<>();cats.add("All categories");cats.addAll(Arrays.asList(CATEGORIES));for(Note n:notes())if(!cats.contains(n.category))cats.add(n.category);add(b,choice("Category",categoryFilter,R.color.ss_yellow_soft,cats.toArray(new String[0]),v->{categoryFilter=v;renderList();}),5);dialog("Notes filters",b,"Done",()->showList());}
+ private void renderList(){if(list==null||editing)return;list.removeAllViews();List<Note> all=notes();Comparator<Note> comparator=(a,b)->{if(sort.equals("Title A–Z"))return a.title.compareToIgnoreCase(b.title);if(sort.equals("Oldest First"))return Long.compare(a.updated,b.updated);if(sort.equals("Reminder First"))return Long.compare(a.reminder>0?a.reminder:Long.MAX_VALUE,b.reminder>0?b.reminder:Long.MAX_VALUE);if(sort.equals("Chapter Order"))return Long.compare(a.chapterId,b.chapterId);if(a.pinned!=b.pinned)return a.pinned?-1:1;return Long.compare(b.updated,a.updated);};all.sort(comparator);int shown=0;for(Note n:all){if(!subjectFilter.isEmpty()&&!subjectFilter.equals(n.subject)||!chapterFilter.isEmpty()&&!chapterFilter.equals(n.chapter))continue;if(!typeFilter.equals("All types")&&!typeFilter.equals(n.type)||!categoryFilter.equals("All categories")&&!categoryFilter.equals(n.category))continue;if(status.equals("Archived")?!n.archived:!status.equals("All notes")&&n.archived)continue;if(status.equals("Pending")&&(!n.tracked()||n.done())||status.equals("Completed")&&!n.done()||status.equals("Pinned")&&!n.pinned||status.equals("Legacy Notes")&&n.legacy.isEmpty())continue;if(!(n.title+" "+n.content+" "+n.chapter+" "+n.subject).toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT)))continue;shown++;noteCard(n);}if(shown==0)add(list,label("No matching notes. Add a note to get started.",14,false,R.color.ss_text_secondary),8);}
+ private void noteCard(Note n){LinearLayout card=card(color(n.color));LinearLayout h=row();cell(h,label(n.subject+" • "+n.chapter,12,true,R.color.ss_primary),3);MaterialButton more=button("⋮",false,()->{});more.setOnClickListener(v->actions(n,more));h.addView(more,new LinearLayout.LayoutParams(dp(38),dp(40)));add(card,h,0);add(card,label(n.title,17,true,R.color.ss_text_primary),0);TextView content=label(n.content,14,false,R.color.ss_text_primary);content.setMaxLines(3);content.setEllipsize(TextUtils.TruncateAt.END);add(card,content,4);add(card,label(n.category+" • "+n.type+(n.pinned?" • Pinned":"")+(exact(n)==null?" • Chapter not linked":""),12,false,R.color.ss_text_secondary),4);
+  if("Checklist".equals(n.type)){add(card,label(StudyNoteRules.done(n.content)+" / "+StudyNoteRules.total(n.content)+" completed • "+StudyNoteRules.progress(n.content)+"%",13,true,R.color.ss_primary),3);ProgressBar p=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);p.setProgress(StudyNoteRules.progress(n.content));add(card,p,3);}else if(n.tracked()){CheckBox ch=new CheckBox(this);ch.setText("Completed");ch.setChecked(n.completed);ch.setOnCheckedChangeListener((v,b)->{n.completed=b;store.save(n);renderList();});add(card,ch,2);}
+  LinearLayout bar=row();cell(bar,button("View",false,()->preview(n,false)),4);cell(bar,button("Edit",false,()->edit(n)),4);cell(bar,button(exact(n)==null?"Link Chapter":"Open Lesson",false,()->{if(exact(n)==null)edit(n);else openLesson(n);}),0);add(card,bar,5);add(list,card,5);}
+ private int color(String s){switch(s){case "Green":return R.color.ss_green_soft;case "Amber":return R.color.ss_yellow_soft;case "Pink":return R.color.ss_red_soft;case "Lavender":return R.color.ss_purple_soft;case "Neutral":return R.color.ss_surface;default:return R.color.ss_blue_soft;}}
+ private void actions(Note n,View anchor){List<String> a=new ArrayList<>(Arrays.asList("Update",n.pinned?"Unpin":"Pin","Copy Text","Share Note","Attachments"));if("Checklist".equals(n.type))a.add("Clear Done");if(exact(n)!=null)a.add("Open Lesson");a.add(n.archived?"Restore":"Archive");a.add("Remove");popup(anchor,a.toArray(new String[0]),"",v->{switch(v){case "Update":edit(n);break;case "Pin":case "Unpin":n.pinned=!n.pinned;store.save(n);renderList();break;case "Copy Text":copy(n.content);break;case "Share Note":share(n);break;case "Attachments":attachments(n,false);break;case "Clear Done":n.content=StudyNoteRules.clearDone(n.content);store.save(n);renderList();break;case "Open Lesson":openLesson(n);break;case "Archive":case "Restore":n.archived=!n.archived;store.save(n);StudyNoteReminder.schedule(this,n);renderList();break;case "Remove":confirmRemove(n);break;}});}
+ private void confirmRemove(Note n){new MaterialAlertDialogBuilder(this).setTitle("Remove note?").setMessage("Remove this note from your list? Original legacy data is retained.").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->{n.deleted=true;store.save(n);StudyNoteReminder.cancel(this,n);renderList();com.google.android.material.snackbar.Snackbar.make(root,"Note removed",5000).setAction("Undo",v->{n.deleted=false;store.save(n);StudyNoteReminder.schedule(this,n);renderList();}).show();}).show();}
+ private void copy(String s){((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Study note",s));toast("Copied");}
+ private void share(Note n){Intent i=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,n.title+"\n"+n.content);startActivity(Intent.createChooser(i,"Share study note"));}
+ private void openLesson(Note n){Scope sc=exact(n);if(sc==null){toast("Link a confirmed chapter first");return;}Intent i=new Intent(this,LessonActivity.class).putExtra(LessonActivity.EXTRA_SUBJECT_NAME,sc.s.getBilingualDisplayName()).putExtra(LessonActivity.EXTRA_CHAPTER_TITLE,sc.ch.getDisplayTitle()).putExtra(LessonActivity.EXTRA_CHAPTER_DESCRIPTION,sc.ch.getChapterDescription()).putExtra(LessonActivity.EXTRA_STUDENT_CLASS,profile.getStudentClass()).putExtra(LessonActivity.EXTRA_EDUCATION_BOARD,profile.getEducationBoard()).putExtra(LessonActivity.EXTRA_EXPECTED_PROFILE_ID,profile.getProfileId());ExactSchoolBookLessonContract.putExactChapterRowId(i,sc.ch.getChapterRowId());startActivity(i);}
+ private void newNote(String t){if(profile==null)return;Note n=new Note();n.profile=profile.getProfileId();n.title=t;String ps=getIntent().getStringExtra(EXTRA_PREFILL_SUBJECT),pc=getIntent().getStringExtra(EXTRA_PREFILL_CHAPTER);for(Scope sc:scopes){if((!subjectFilter.isEmpty()&&subjectFilter.equals(sc.s.getBilingualDisplayName())&&chapterFilter.equals(sc.label()))||ps!=null&&pc!=null&&(ps.equalsIgnoreCase(sc.s.getSubjectNameEnglish())||ps.equalsIgnoreCase(sc.s.getBilingualDisplayName()))&&(pc.equalsIgnoreCase(sc.ch.getDisplayTitle())||pc.equalsIgnoreCase(sc.label()))){link(n,sc);break;}}edit(n);}
+ private void edit(Note n){capture();draft=n.copy();selected=exact(draft);editing=true;showEditor();}
+ private void capture(){if(!editing||draft==null||rendering)return;if(title!=null)draft.title=title.getText().toString();if(content!=null)draft.content=content.getText().toString();}
+ private void saveDraftRecovery(){getSharedPreferences("study_note_draft_v2",0).edit().putString(""+draft.profile,draft.json().toString()).apply();}
+ private void clearDraftRecovery(){if(profile!=null)getSharedPreferences("study_note_draft_v2",0).edit().remove(""+profile.getProfileId()).apply();}
+ private void recoverDraft(){if(profile==null)return;String s=getSharedPreferences("study_note_draft_v2",0).getString(""+profile.getProfileId(),"");if(s.isEmpty())return;try{Note n=Note.read(s);if(n.profile!=profile.getProfileId())return;new MaterialAlertDialogBuilder(this).setTitle("Restore unsaved note?").setMessage(n.title.isEmpty()?"Unsaved draft":n.title).setNegativeButton("Discard",(d,w)->clearDraftRecovery()).setPositiveButton("Restore",(d,w)->edit(n)).show();}catch(JSONException ignored){}}
+ private void cancelEditor(){capture();new MaterialAlertDialogBuilder(this).setTitle("Discard unsaved changes?").setNegativeButton("Continue editing",null).setPositiveButton("Discard",(d,w)->{clearDraftRecovery();showList();}).show();}
+ private void chooseScope(boolean subject){capture();if(subject){String[] choices=subjectChoices(false);if(choices.length==0){toast("No enabled school subjects");return;}selectList("Select Subject",choices,s->{draft.subject=s;draft.subjectId=0;draft.bookId=0;draft.chapterId=0;draft.chapter="";selected=null;showEditor();chooseScope(false);});}else{List<Scope> available=new ArrayList<>();for(Scope sc:scopes)if(draft.subject.isEmpty()||draft.subject.equals(sc.s.getBilingualDisplayName()))available.add(sc);if(available.isEmpty()){toast("No parent-confirmed chapters");return;}String[] a=new String[available.size()];for(int i=0;i<a.length;i++)a[i]=available.get(i).label();selectIndex("Select confirmed chapter",a,i->{selected=available.get(i);link(draft,selected);showEditor();});}}
+ private void selectList(String h,String[] a,java.util.function.Consumer<String> cb){selectIndex(h,a,i->cb.accept(a[i]));}
+ private void selectIndex(String h,String[] a,java.util.function.IntConsumer cb){LinearLayout box=col();ScrollView sc=new ScrollView(this);sc.addView(box);for(int i=0;i<a.length;i++){final int n=i;TextView b=label(a[i],15,false,R.color.ss_text_primary);b.setPadding(dp(12),dp(10),dp(12),dp(10));add(box,b,2);b.setTag(n);}androidx.appcompat.app.AlertDialog d=new MaterialAlertDialogBuilder(this).setTitle(h).setView(sc).setNegativeButton("Cancel",null).create();for(int i=0;i<box.getChildCount();i++){View v=box.getChildAt(i);v.setOnClickListener(w->{d.dismiss();cb.accept((int)w.getTag());});}d.show();}
+ private EditText input(String hint,String text,boolean multi){EditText e=new EditText(this);e.setTextSize(15);e.setHint(hint);e.setText(text);e.setSingleLine(!multi);e.setGravity(Gravity.TOP|Gravity.START);e.setPadding(dp(10),dp(9),dp(10),dp(9));e.setBackground(shape(R.color.ss_surface,R.color.ss_outline,13));return e;}
+ private void showEditor(){if(draft==null)return;rendering=true;screen("Add Study Note",sub());Icon palette=new Icon("palette",R.color.ss_purple_soft,R.color.ss_purple_ink,this::paper);header.addView(palette,new LinearLayout.LayoutParams(dp(38),dp(38)));
+  LinearLayout scope=row();cell(scope,field("Subject",draft.subject.isEmpty()?"Select subject":draft.subject,R.color.ss_blue_soft,()->chooseScope(true)),4);cell(scope,field("Chapter",draft.chapter.isEmpty()?"Select chapter":draft.chapter,R.color.ss_green_soft,()->chooseScope(false)),0);add(body,scope,0);add(body,label(exact(draft)!=null?"✓ Parent Confirmed Chapter":"Select a confirmed chapter • previous notes remain editable",11,true,R.color.ss_text_secondary),3);
+  LinearLayout tr=row();title=input("Title",draft.title,false);cell(tr,title,4);Icon mic=new Icon("mic",R.color.ss_purple_soft,R.color.ss_purple_ink,()->voice(title));tr.addView(mic,new LinearLayout.LayoutParams(dp(42),dp(42)));cell(tr,choice("Note type",draft.type,R.color.ss_blue_soft,TYPES,v->{capture();if(!draft.type.equals(v)){if("Checklist".equals(v)&&!draft.content.isEmpty()&&StudyNoteRules.total(draft.content)==0){StringBuilder b=new StringBuilder();for(String line:draft.content.split("\n"))if(!line.trim().isEmpty())b.append("[ ] ").append(line).append('\n');draft.content=b.toString().trim();}draft.type=v;showEditor();}}),0);add(body,tr,5);
+  LinearLayout options=row();List<String> cat=new ArrayList<>(Arrays.asList(CATEGORIES));if(!cat.contains(draft.category))cat.add(draft.category);cat.add("+ Add Category");cell(options,choice("Category",draft.category,R.color.ss_yellow_soft,cat.toArray(new String[0]),v->{capture();if(v.equals("+ Add Category")){EditText e=input("Category","",false);dialog("Add category",e,"Add",()->{String s=e.getText().toString().trim();if(!s.isEmpty()){draft.category=s;showEditor();}});}else{draft.category=v;showEditor();}}),4);cell(options,choice("Priority",draft.priority,R.color.ss_purple_soft,PRIORITIES,v->{capture();draft.priority=v;showEditor();}),4);cell(options,choice("Card color",draft.color,R.color.ss_green_soft,COLORS,v->{capture();draft.color=v;showEditor();}),0);add(body,options,4);
+  LinearLayout rem=row();rem.addView(new Icon("alarm",R.color.ss_yellow_soft,R.color.ss_warning,this::reminder),new LinearLayout.LayoutParams(dp(40),dp(40)));cell(rem,button(draft.reminder==0?"Set date & time":android.text.format.DateFormat.format("dd MMM HH:mm",draft.reminder).toString(),false,this::reminder),3);rem.addView(new Icon("settings",R.color.ss_yellow_soft,R.color.ss_warning,this::reminder),new LinearLayout.LayoutParams(dp(40),dp(40)));add(body,rem,5);
+  LinearLayout paper=card(R.color.ss_surface);LinearLayout ph=row();cell(ph,label("Checklist".equals(draft.type)?"Checklist":"Write your note",17,true,R.color.ss_text_primary),4);ph.addView(new Icon("mic",R.color.ss_purple_soft,R.color.ss_purple_ink,()->voice(content)),new LinearLayout.LayoutParams(dp(40),dp(40)));add(paper,ph,0);
+  content=input("Write important learning points…",draft.content,true);content.setMinLines(8);content.setBackground(new PaperBackground(draft.paper));content.setFilters(new InputFilter[]{new InputFilter.LengthFilter(Math.max(3000,draft.content.length()))});if("Checklist".equals(draft.type)){content.setMinLines(3);String[] rows=draft.content.split("\n");for(int i=0;i<rows.length;i++)if(rows[i].startsWith("[ ] ")||rows[i].startsWith("[x] ")){final int ix=i;CheckBox ch=new CheckBox(this);ch.setText(rows[i].substring(4));ch.setChecked(rows[i].startsWith("[x] "));ch.setOnCheckedChangeListener((v,on)->{capture();draft.content=StudyNoteRules.toggle(draft.content,ix,on);showEditor();});add(paper,ch,0);}LinearLayout nr=row();EditText e=input("Add topic","",false);cell(nr,e,3);nr.addView(button("+",false,()->{capture();String t=e.getText().toString().trim();if(!t.isEmpty()){draft.content+=(draft.content.isEmpty()?"":"\n")+"[ ] "+t;showEditor();}}),new LinearLayout.LayoutParams(dp(42),-2));add(paper,nr,3);}add(paper,content,4);TextView count=label(content.length()+" / "+Math.max(3000,draft.content.length()),11,false,R.color.ss_text_secondary);count.setGravity(Gravity.END);add(paper,count,3);content.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int n,int z){}public void onTextChanged(CharSequence s,int a,int b,int n){count.setText(s.length()+" / "+Math.max(3000,draft.content.length()));}public void afterTextChanged(Editable e){}});add(body,paper,5);
+  LinearLayout tools=row();for(String icon:new String[]{"gallery","camera","file","book","pin"}){int fill=icon.equals("gallery")?R.color.ss_blue_soft:icon.equals("camera")?R.color.ss_green_soft:icon.equals("file")?R.color.ss_purple_soft:icon.equals("book")?R.color.ss_teal_soft:R.color.ss_yellow_soft;int ink=icon.equals("gallery")?R.color.ss_primary:icon.equals("camera")?R.color.ss_success:icon.equals("file")?R.color.ss_purple_ink:icon.equals("book")?R.color.ss_secondary:R.color.ss_warning;Icon v=new Icon(icon,fill,ink,()->{capture();switch(icon){case "gallery":pickFile("image/*");break;case "camera":camera();break;case "file":attachMenu();break;case "book":if(exact(draft)!=null){try{draft.files.put(new JSONObject().put("name",draft.chapter).put("chapter",draft.chapterId));showEditor();}catch(JSONException ignored){}}else toast("Select a confirmed chapter");break;case "pin":draft.pinned=!draft.pinned;showEditor();break;}});LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(42),dp(42));lp.setMarginEnd(dp(4));tools.addView(v,lp);}add(body,tools,4);if(draft.files.length()>0)add(body,button("Attachments ("+draft.files.length()+")",false,()->attachments(draft,true)),4);add(body,label(draft.pinned?"Private note • Pinned":"Private note",12,true,R.color.ss_secondary),5);
+  if("Trackable Note".equals(draft.type)){CheckBox cb=new CheckBox(this);cb.setText("Completed");cb.setChecked(draft.completed);cb.setOnCheckedChangeListener((v,b)->draft.completed=b);add(body,cb,0);}
+  LinearLayout footer=row();cell(footer,button("Cancel",false,this::cancelEditor),4);cell(footer,button("Preview",false,()->{capture();preview(draft,true);}),4);cell(footer,button("Save Note",true,this::save),0);add(root,footer,5);rendering=false;
+ }
+ private void save(){capture();if(profile==null||draft.profile!=profile.getProfileId())return;if(draft.title.trim().isEmpty()){title.setError("Title required");return;}if(draft.chapterId==0&&draft.legacy.isEmpty()){toast("Select a confirmed chapter");return;}if(draft.chapterId>0&&exact(draft)==null&&draft.legacy.isEmpty()){toast("Chapter no longer confirmed");return;}if(!store.save(draft)){toast("Save failed; draft retained");return;}StudyNoteReminder.schedule(this,draft);if(draft.reminder>0&&Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},818);clearDraftRecovery();toast("Note saved");showList();}
+ private void preview(Note n,boolean editor){LinearLayout b=card(R.color.ss_surface);TextView content=label(n.content,16,false,R.color.ss_text_primary);content.setTextIsSelectable(true);content.setPadding(dp(12),dp(12),dp(12),dp(12));content.setBackground(new PaperBackground(n.paper));add(b,label(n.subject+" • "+n.chapter,12,true,R.color.ss_primary),0);add(b,content,5);LinearLayout actions=row();cell(actions,button("Copy",false,()->copy(n.content)),4);cell(actions,button("Share",false,()->share(n)),0);add(b,actions,5);if(n.files.length()>0)add(b,button("Attachments",false,()->attachments(n,false)),4);ScrollView sc=new ScrollView(this);sc.addView(b);dialog(n.title.isEmpty()?"Note preview":n.title,sc,"Close",()->{});}
+ private void paper(){capture();LinearLayout gallery=col();androidx.appcompat.app.AlertDialog d=new MaterialAlertDialogBuilder(this).setTitle("Choose paper style").setView(gallery).setNegativeButton("Cancel",null).create();for(int i=0;i<PAPERS.length;i+=3){LinearLayout line=row();for(int j=i;j<Math.min(PAPERS.length,i+3);j++){String name=PAPERS[j];LinearLayout tile=card(name.equals(draft.paper)?R.color.ss_blue_soft:R.color.ss_surface);View sample=new View(this);sample.setBackground(new PaperBackground(name));tile.addView(sample,new LinearLayout.LayoutParams(-1,dp(47)));TextView t=label((name.equals(draft.paper)?"✓ ":"")+name,12,true,R.color.ss_primary);t.setGravity(Gravity.CENTER);add(tile,t,2);tile.setOnClickListener(v->{d.dismiss();draft.paper=name;showEditor();});cell(line,tile,3);}add(gallery,line,4);}d.show();}
+ private final class PaperBackground extends android.graphics.drawable.Drawable{final Paint paint=new Paint(3);final String style;PaperBackground(String s){style=s;}public void draw(Canvas canvas){Rect b=getBounds();paint.setColor(Color.parseColor(style.equals("Mint")?"#EAF8EF":style.equals("Lavender")?"#F3EAFF":style.equals("Pastel")?"#FFF0F3":style.equals("Warm Paper")?"#FFEDCA":"#FFFDF5"));canvas.drawRoundRect(new RectF(b),dp(12),dp(12),paint);paint.setColor(0xffd9d5c5);paint.setStrokeWidth(dp(1));if(style.equals("Dotted")){for(int x=b.left+dp(10);x<b.right;x+=dp(15))for(int y=b.top+dp(10);y<b.bottom;y+=dp(15))canvas.drawCircle(x,y,1,paint);}if(Arrays.asList("Lined","Notebook","Graph","Grid").contains(style)){for(int y=b.top+dp(23);y<b.bottom;y+=dp(22))canvas.drawLine(b.left,y,b.right,y,paint);if(style.equals("Graph")||style.equals("Grid"))for(int x=b.left+dp(22);x<b.right;x+=dp(22))canvas.drawLine(x,b.top,x,b.bottom,paint);if(style.equals("Notebook")){paint.setColor(0xffdfa8a8);canvas.drawLine(b.left+dp(20),b.top,b.left+dp(20),b.bottom,paint);}}if(style.equals("Floral")){paint.setColor(0xffe0a6bb);for(int i=0;i<5;i++)canvas.drawCircle(b.left+dp(12+i*13),b.top+dp(8),dp(3),paint);}}public void setAlpha(int a){}public void setColorFilter(ColorFilter f){}public int getOpacity(){return PixelFormat.TRANSLUCENT;}}
+ private final class Icon extends View{final Paint p=new Paint(3);final String kind;final int ink;Icon(String k,int fill,int i,Runnable action){super(ChapterNotesActivity.this);kind=k;ink=c(i);setBackground(shape(fill,R.color.ss_outline,12));setContentDescription(k);setFocusable(true);setOnClickListener(v->action.run());}protected void onDraw(Canvas c){super.onDraw(c);c.save();c.translate(getWidth()/2f,getHeight()/2f);float s=dp(22)/24f;c.scale(s,s);p.setColor(ink);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.8f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);Path a=new Path();switch(kind){case "gallery":c.drawRoundRect(-10,-9,10,9,2,2,p);c.drawCircle(-4,-3,2,p);a.moveTo(-9,6);a.lineTo(-3,0);a.lineTo(2,5);a.lineTo(6,0);a.lineTo(10,4);break;case "camera":a.moveTo(-10,-6);a.lineTo(-5,-6);a.lineTo(-3,-10);a.lineTo(3,-10);a.lineTo(5,-6);a.lineTo(10,-6);a.lineTo(10,9);a.lineTo(-10,9);a.close();c.drawCircle(0,1,4,p);break;case "file":c.rotate(40);a.moveTo(-6,-4);a.lineTo(-6,5);a.cubicTo(-6,13,6,13,6,5);a.lineTo(6,-7);a.cubicTo(6,-13,-2,-13,-2,-7);a.lineTo(-2,5);a.cubicTo(-2,8,2,8,2,5);a.lineTo(2,-5);break;case "book":a.moveTo(-10,-9);a.quadTo(-3,-11,0,-6);a.quadTo(5,-11,10,-9);a.lineTo(10,9);a.quadTo(4,7,0,10);a.quadTo(-4,7,-10,9);a.close();a.moveTo(0,-6);a.lineTo(0,10);break;case "pin":a.moveTo(-8,-9);a.lineTo(8,-9);a.lineTo(4,-4);a.lineTo(4,2);a.lineTo(8,5);a.lineTo(-8,5);a.lineTo(-4,2);a.lineTo(-4,-4);a.close();a.moveTo(0,5);a.lineTo(0,12);if(draft!=null&&draft.pinned)p.setStyle(Paint.Style.FILL_AND_STROKE);break;case "mic":c.drawRoundRect(-3,-9,3,4,3,3,p);c.drawArc(-7,-6,7,8,0,180,false,p);a.moveTo(0,8);a.lineTo(0,12);a.moveTo(-4,12);a.lineTo(4,12);break;case "alarm":c.drawRoundRect(-9,-7,9,9,2,2,p);c.drawLine(-9,-2,9,-2,p);c.drawLine(-4,-10,-4,-4,p);c.drawLine(4,-10,4,-4,p);c.drawCircle(0,3,2,p);break;case "settings":c.drawCircle(0,0,7,p);c.drawCircle(0,0,3,p);for(int i=0;i<8;i++){c.save();c.rotate(i*45);c.drawLine(0,-7,0,-11,p);c.restore();}break;default:a.moveTo(0,-10);a.cubicTo(-12,-10,-12,8,-2,10);a.cubicTo(3,11,3,5,0,3);a.cubicTo(-3,0,13,5,10,-4);a.quadTo(8,-10,0,-10);c.drawCircle(-4,-4,1,p);c.drawCircle(3,-5,1,p);c.drawCircle(7,-1,1,p);}
+ c.drawPath(a,p);c.restore();}}
+ private void attachMenu(){capture();LinearLayout box=col();androidx.appcompat.app.AlertDialog dialog=new MaterialAlertDialogBuilder(this).setTitle("Add attachment").setView(box).setNegativeButton("Cancel",null).create();String[] names={"Gallery","Camera","PDF / Document","Chapter reference"},icons={"gallery","camera","file","book"};int[] fills={R.color.ss_blue_soft,R.color.ss_green_soft,R.color.ss_purple_soft,R.color.ss_teal_soft},inks={R.color.ss_primary,R.color.ss_success,R.color.ss_purple_ink,R.color.ss_secondary};for(int i=0;i<4;i+=2){LinearLayout r=row();for(int j=i;j<i+2;j++){int k=j;Runnable click=()->{dialog.dismiss();if(k==0)pickFile("image/*");else if(k==1)camera();else if(k==2)pickFile("*/*");else attachChapter();};LinearLayout tile=card(fills[j]);Icon pict=new Icon(icons[j],fills[j],inks[j],click);LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(dp(46),dp(46));size.gravity=Gravity.CENTER;tile.addView(pict,size);TextView lab=label(names[j],13,true,inks[j]);lab.setGravity(Gravity.CENTER);add(tile,lab,3);tile.setOnClickListener(v->click.run());cell(r,tile,4);}add(box,r,4);}dialog.show();}
+ private void attachChapter(){if(exact(draft)==null){toast("Select chapter first");return;}try{draft.files.put(new JSONObject().put("name",draft.chapter).put("chapter",draft.chapterId));showEditor();}catch(JSONException ignored){}}
+ private void pickFile(String mime){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType(mime).addCategory(Intent.CATEGORY_OPENABLE);try{startActivityForResult(i,FILE);}catch(ActivityNotFoundException e){toast("File picker unavailable");}}
+ private void camera(){try{startActivityForResult(new Intent(MediaStore.ACTION_IMAGE_CAPTURE),CAMERA);}catch(ActivityNotFoundException e){toast("Camera unavailable");}}
+ @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(!editing||draft==null||result!=RESULT_OK||data==null)return;capture();try{if(req==FILE&&data.getData()!=null){Uri u=data.getData();String name="Attachment";try(android.database.Cursor cur=getContentResolver().query(u,null,null,null,null)){if(cur!=null&&cur.moveToFirst()){int i=cur.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);if(i>=0)name=cur.getString(i);}}try(InputStream in=getContentResolver().openInputStream(u)){addFile(in,name,getContentResolver().getType(u));}}else if(req==CAMERA&&data.getExtras()!=null){Bitmap b=(Bitmap)data.getExtras().get("data");if(b!=null){ByteArrayOutputStream o=new ByteArrayOutputStream();b.compress(Bitmap.CompressFormat.JPEG,90,o);addFile(new ByteArrayInputStream(o.toByteArray()),"Camera photo.jpg","image/jpeg");}}showEditor();}catch(Exception e){toast("Attachment not saved: "+e.getMessage());}}
+ private void addFile(InputStream stream,String name,String mime)throws Exception{if(stream==null)throw new IOException("File unavailable");File dir=new File(getFilesDir(),"study_note_files/"+draft.profile);if(!dir.exists()&&!dir.mkdirs())throw new IOException("Storage unavailable");File f=new File(dir,UUID.randomUUID().toString());long size=0;try(OutputStream out=new FileOutputStream(f)){byte[] b=new byte[8192];for(int got;(got=stream.read(b))!=-1;){size+=got;if(size>20*1024*1024)throw new IOException("Maximum 20 MB");out.write(b,0,got);}}catch(Exception e){f.delete();throw e;}draft.files.put(new JSONObject().put("name",name).put("file",f.getName()).put("mime",mime==null?"application/octet-stream":mime).put("size",size));}
+ private void attachments(Note n,boolean editable){LinearLayout b=col();if(n.files.length()==0)add(b,label("No attachments",14,false,R.color.ss_text_secondary),0);for(int i=0;i<n.files.length();i++){JSONObject j=n.files.optJSONObject(i);if(j==null)continue;int at=i;LinearLayout r=row();cell(r,button(j.optString("name","File"),false,()->openAttachment(n,j)),4);if(editable)r.addView(button("×",false,()->{n.files.remove(at);showEditor();}),new LinearLayout.LayoutParams(dp(40),-2));add(b,r,4);}dialog("Attachments",b,"Close",()->{});}
+ private void openAttachment(Note n,JSONObject j){if(j.has("chapter")){if(j.optLong("chapter")==n.chapterId)openLesson(n);else toast("Original chapter no longer selected");return;}String key=j.optString("file");if(!key.matches("[a-f0-9-]{36}"))return;File f=new File(getFilesDir(),"study_note_files/"+n.profile+"/"+key);if(!f.isFile()){toast("Attachment unavailable");return;}String mime=j.optString("mime");if(mime.startsWith("image/")){ImageView v=new ImageView(this);BitmapFactory.Options o=new BitmapFactory.Options();o.inSampleSize=2;v.setImageBitmap(BitmapFactory.decodeFile(f.getAbsolutePath(),o));v.setAdjustViewBounds(true);dialog(j.optString("name"),v,"Close",()->{});}else{try{Uri uri=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".fileprovider",f);Intent open=new Intent(Intent.ACTION_VIEW).setDataAndType(uri,mime.isEmpty()?"application/octet-stream":mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(open);}catch(RuntimeException e){toast("No compatible file viewer");}}}
+ private void voice(EditText t){if(t==null)return;voiceTarget=t;if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC);return;}if(!SpeechRecognizer.isRecognitionAvailable(this)){toast("Speech recognition unavailable");return;}if(recognizer!=null)recognizer.destroy();recognizer=SpeechRecognizer.createSpeechRecognizer(this);recognizer.setRecognitionListener(new RecognitionListener(){public void onReadyForSpeech(Bundle b){toast("Listening…");}public void onBeginningOfSpeech(){}public void onRmsChanged(float x){}public void onBufferReceived(byte[] b){}public void onEndOfSpeech(){}public void onError(int error){toast("Voice typing unavailable. Try again.");}public void onResults(Bundle b){ArrayList<String> r=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);if(editing&&t.isAttachedToWindow()&&r!=null&&!r.isEmpty())t.append((t.length()==0?"":" ")+r.get(0));}public void onPartialResults(Bundle b){}public void onEvent(int a,Bundle b){}});Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);recognizer.startListening(i);}
+ @Override public void onRequestPermissionsResult(int r,@NonNull String[] p,@NonNull int[] g){super.onRequestPermissionsResult(r,p,g);if(r==MIC&&g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)voice(voiceTarget);}
+ private void reminder(){capture();LinearLayout b=card(R.color.ss_surface);Calendar cal=Calendar.getInstance();cal.setTimeInMillis(draft.reminder>0?draft.reminder:System.currentTimeMillis()+3600000);CheckBox enabled=new CheckBox(this);enabled.setText("Enable reminder");enabled.setChecked(draft.reminder>0);add(b,enabled,0);
+ final int[] year={cal.get(Calendar.YEAR)},month={cal.get(Calendar.MONTH)+1},day={cal.get(Calendar.DAY_OF_MONTH)},hour={cal.get(Calendar.HOUR_OF_DAY)},minute={cal.get(Calendar.MINUTE)};
+ LinearLayout date=row();String[] years=new String[6];int first=Calendar.getInstance().get(Calendar.YEAR);for(int i=0;i<years.length;i++)years[i]=""+(first+i);
+ cell(date,numberChoice("Year",year,years,R.color.ss_blue_soft),4);cell(date,numberChoice("Month",month,numbers(1,12),R.color.ss_green_soft),4);cell(date,numberChoice("Day",day,numbers(1,31),R.color.ss_yellow_soft),0);add(b,date,5);
+ LinearLayout time=row();cell(time,numberChoice("Hour (24h)",hour,numbers(0,23),R.color.ss_blue_soft),4);cell(time,numberChoice("Minute",minute,numbers(0,59),R.color.ss_green_soft),0);add(b,time,5);
+ final String[] repeat={draft.repeat};TextView r=field("Repeat",repeat[0],R.color.ss_purple_soft,()->{});r.setOnClickListener(v->popup(r,new String[]{"Once","Daily","Weekly"},repeat[0],value->{repeat[0]=value;r.setText("Repeat\n"+value+"  ▾");}));add(b,r,5);
+ final int[] before={draft.before};add(b,numberChoice("Notify before (min)",before,new String[]{"0","5","10","15","30","60"},R.color.ss_yellow_soft),5);
+ dialog("Smart reminder • local notification",b,"Save",()->{try{cal.clear();cal.setLenient(false);cal.set(year[0],month[0]-1,day[0],hour[0],minute[0],0);long next=cal.getTimeInMillis();if(enabled.isChecked()&&next-before[0]*60000L<=System.currentTimeMillis()){toast("Select a future reminder time");return;}draft.reminder=enabled.isChecked()?next:0;draft.repeat=repeat[0];draft.before=before[0];showEditor();}catch(IllegalArgumentException invalid){toast("Invalid calendar date");}});}
+ private String[] numbers(int min,int max){String[] a=new String[max-min+1];for(int i=min;i<=max;i++)a[i-min]=String.valueOf(i);return a;}
+ private View numberChoice(String key,int[] n,String[] values,int color){TextView t=field(key,String.valueOf(n[0]),color,()->{});t.setOnClickListener(v->popup(t,values,String.valueOf(n[0]),s->{n[0]=Integer.parseInt(s);t.setText(key+"\n"+s+"  ▾");}));return t;}
 }

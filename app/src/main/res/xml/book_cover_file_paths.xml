@@ -41,4 +41,5 @@
     <cache-path name="scan_share_exports" path="scan_share/" />
     <cache-path name="study_photo_editor" path="study_photo_editor/" />
 
+    <files-path name="study_note_files" path="study_note_files/" />
 </paths>

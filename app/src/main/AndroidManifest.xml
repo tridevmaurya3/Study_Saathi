@@ -284,6 +284,7 @@
 
         <activity android:name=".DoubtBoxActivity" android:exported="false" />
         <activity android:name=".FocusTimerActivity" android:exported="false" />
+        <receiver android:name=".data.notes.StudyNoteReminder" android:exported="false" />
         <receiver android:name=".FocusTimerReminderReceiver" android:exported="false" />
         <activity
             android:name=".DashboardActivity"
