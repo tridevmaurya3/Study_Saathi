@@ -258,6 +258,18 @@ public final class SchoolBookChapterPageRepository {
         return hash != null && !hashes.add(hash);
     }
 
+    /** Compare-and-set prevents an older AI draft from replacing a concurrent edit or rescan. */
+    public void applyReviewedOcr(long chapterId, long pageId, String imagePath, String before,
+                                 String reviewed, @NonNull OperationCallback callback) {
+        execute(() -> {
+            validateChapterRowId(chapterId);
+            if (reviewed.trim().isEmpty()) throw new IllegalArgumentException("Review text is required.");
+            ensureUpdated(pageDao.upgradeOcrIfUnchanged(chapterId, pageId, imagePath, before,
+                    reviewed, System.currentTimeMillis()));
+            postOperationSuccess(callback);
+        }, callback::onError);
+    }
+
     public void updateDigitalText(long chapterId, long pageId, @NonNull String title, @NonNull String text,
                                   @NonNull OperationCallback callback) {
         execute(() -> {

@@ -69,6 +69,10 @@ public final class SchoolBookChapterPageReviewActivity
 
     private int currentPageIndex = 0;
     private boolean savingApproval = false;
+    private boolean geminiRunning;
+    private volatile boolean geminiStopRequested;
+    private final java.util.concurrent.ExecutorService geminiWorker = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private java.util.concurrent.Future<?> geminiJob;
 
     @NonNull
     public static Intent createIntent(
@@ -156,6 +160,7 @@ public final class SchoolBookChapterPageReviewActivity
         boolean has = !pages.isEmpty();
         binding.chapterPageReviewSourceCard.setVisibility(has && !showOcr ? View.VISIBLE : View.GONE);
         binding.chapterPageReviewMatterCard.setVisibility(has && showOcr ? View.VISIBLE : View.GONE);
+        binding.geminiOcrCard.setVisibility(has && showOcr ? View.VISIBLE : View.GONE);
         binding.chapterReviewOriginalTab.setChecked(!showOcr);
         binding.chapterReviewOcrTab.setChecked(showOcr);
     }
@@ -199,10 +204,28 @@ public final class SchoolBookChapterPageReviewActivity
         binding.chapterReviewEditText.setOnClickListener(view -> editPageText());
         binding.chapterReviewRawOcr.setOnClickListener(v -> {
             boolean raw = !binding.chapterPageReviewExplanationTextView.isRawMode();
+            com.tridev.studysaathi.data.content.scanner.GeminiOcrDraft draft = currentGeminiDraft();
+            SchoolBookChapterPageEntity current = getCurrentPage();
+            if (draft != null && current != null) {
+                binding.chapterPageReviewExplanationTextView.setText(raw ? draft.before : current.getRawOcrText());
+            }
             binding.chapterPageReviewExplanationTextView.setRawMode(raw);
             binding.chapterReviewRawOcr.setText(raw ? "Smart OCR" : "Raw OCR");
         });
-        binding.chapterReviewCompareOcr.setOnClickListener(v -> compareOcr());
+        binding.chapterReviewCompareOcr.setOnClickListener(v -> {
+            if (currentGeminiDraft() != null) showGeminiComparison();
+            else compareOcr();
+        });
+        binding.geminiImprovePage.setOnClickListener(v -> {
+            if (currentGeminiDraft() != null) showGeminiComparison();
+            else confirmGemini(false);
+        });
+        binding.geminiImproveChapter.setOnClickListener(v -> confirmGemini(true));
+        binding.geminiCancel.setOnClickListener(v -> {
+            geminiStopRequested = true;
+            binding.geminiCancel.setEnabled(false);
+            binding.geminiStatus.setText("Stopping after saved drafts…");
+        });
         binding.chapterReviewCropDiagram.setOnClickListener(view -> cropDiagram());
         binding.chapterReviewShareDigital.setOnClickListener(view -> shareDigitalChapter());
 
@@ -220,7 +243,7 @@ public final class SchoolBookChapterPageReviewActivity
     private boolean reviewResumed;
     @Override protected void onResume() {
         super.onResume();
-        if (reviewResumed && chapterRowId > 0) loadPages();
+        if (reviewResumed && chapterRowId > 0 && !geminiRunning && !savingApproval) loadPages();
         reviewResumed = true;
     }
 
@@ -339,6 +362,7 @@ public final class SchoolBookChapterPageReviewActivity
                 );
 
         binding.chapterReviewRawOcr.setText("Raw OCR");
+        binding.chapterPageReviewExplanationTextView.setRawMode(false);
         binding.chapterPageReviewExplanationTextView
                 .setText(page.getRawOcrText().trim().isEmpty()
                         ? getString(R.string.study_scan_no_text) + "\n\n" + createPageMatter(page)
@@ -370,6 +394,146 @@ public final class SchoolBookChapterPageReviewActivity
         binding.chapterPageReviewApprovedCheckBox.setVisibility(View.VISIBLE);
         updateReviewTab();
         updateButtons();
+    }
+
+    private com.tridev.studysaathi.data.content.scanner.GeminiOcrDraft currentGeminiDraft() {
+        SchoolBookChapterPageEntity page = getCurrentPage();
+        return page == null ? null : com.tridev.studysaathi.data.content.scanner.GeminiOcrDraft.read(this, page);
+    }
+
+    private void refreshGeminiStatus() {
+        if (binding == null || geminiRunning) return;
+        int ready = 0;
+        for (SchoolBookChapterPageEntity page : pages)
+            if (com.tridev.studysaathi.data.content.scanner.GeminiOcrDraft.read(this, page) != null) ready++;
+        com.tridev.studysaathi.data.content.scanner.GeminiOcrDraft draft = currentGeminiDraft();
+        SchoolBookChapterPageEntity page = getCurrentPage();
+        String state = draft == null ? "Online · Original scans stay safe" :
+                (page.getRawOcrText().equals(draft.proposed) ? "Gemini Enhanced · Accepted" : "Gemini draft ready · Review");
+        binding.geminiStatus.setText(state + (pages.isEmpty() ? "" : " · " + ready + "/" + pages.size() + " prepared"));
+        binding.geminiImprovePage.setText(draft == null ? "Improve This Page" : "Review / Restore");
+        binding.geminiImproveChapter.setText("Improve All " + pages.size() + " Pages");
+    }
+
+    private void confirmGemini(boolean all) {
+        if (savingApproval || geminiRunning || pages.isEmpty()) return;
+        final List<SchoolBookChapterPageEntity> targets = new ArrayList<>();
+        if (all) targets.addAll(pages);
+        else if (getCurrentPage() != null) targets.add(getCurrentPage());
+        new MaterialAlertDialogBuilder(this).setTitle("Gemini Smart OCR")
+                .setMessage("Send " + targets.size() + " original textbook page(s) and existing OCR to Google Gemini? "
+                        + "Only send book pages you are permitted to upload; remove personal information. "
+                        + "Free-tier content may be used to improve Google products. "
+                        + "Drafts are saved individually; existing OCR and scans stay unchanged until you accept a draft.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Improve", (d,w) -> runGemini(targets)).show();
+    }
+
+    private void runGemini(List<SchoolBookChapterPageEntity> targets) {
+        if (savingApproval || geminiRunning) return;
+        geminiRunning = true;
+        geminiStopRequested = false;
+        savingApproval = true;
+        binding.geminiCancel.setEnabled(true);
+        updateButtons();
+        binding.chapterPageReviewSaveButton.setText("Processing…");
+        binding.geminiStatus.setText("Preparing 0/" + targets.size() + "…");
+        Context app = getApplicationContext();
+        geminiJob = geminiWorker.submit(() -> {
+            int completed = 0, failed = 0;
+            String reason = "";
+            try {
+                for (SchoolBookChapterPageEntity page : targets) {
+                    if (geminiStopRequested || Thread.currentThread().isInterrupted()) break;
+                    try {
+                        if (com.tridev.studysaathi.data.content.scanner.GeminiOcrDraft.read(app, page) == null) {
+                            String signature = com.tridev.studysaathi.data.content.scanner.GeminiOcrDraft.signature(app,page);
+                            String before = page.getRawOcrText();
+                            File original = DigitalChapterFiles.localScan(app, page.getPersistentPageImagePath());
+                            String proposed = com.tridev.studysaathi.data.content.scanner.GeminiChapterOcr.read(app, original, before);
+                            com.tridev.studysaathi.data.content.scanner.GeminiOcrDraft.save(app,page,signature,before,proposed);
+                        }
+                        completed++;
+                    } catch (InterruptedException stop) {
+                        Thread.currentThread().interrupt(); break;
+                    } catch (Exception error) {
+                        failed++;
+                        reason = readableMessage(error, "Gemini could not process this page.");
+                        // Stop on service failures; completed drafts remain ready and the next run skips them.
+                        break;
+                    }
+                    final int done = completed;
+                    runOnUiThread(() -> {
+                        if (canUpdateScreen()) binding.geminiStatus.setText("Prepared " + done + "/" + targets.size() + " pages");
+                    });
+                }
+            } finally {
+                final String summary = completed + "/" + targets.size() + " drafts prepared. "
+                        + (failed > 0 ? reason : "Review each draft before accepting.");
+                runOnUiThread(() -> {
+                    if (!canUpdateScreen()) return;
+                    geminiRunning = false; savingApproval = false;
+                    updateButtons();
+                    showMessage(summary);
+                    if (targets.size() == 1 && currentGeminiDraft() != null) showGeminiComparison();
+                });
+            }
+        });
+    }
+
+    private void showGeminiComparison() {
+        if (savingApproval || geminiRunning) return;
+        SchoolBookChapterPageEntity page = getCurrentPage();
+        com.tridev.studysaathi.data.content.scanner.GeminiOcrDraft draft = currentGeminiDraft();
+        if (page == null || draft == null) return;
+        boolean applied = page.getRawOcrText().equals(draft.proposed);
+        LinearLayout body = ScanDialogs.body(this);
+        ScanDialogs.heading(body, "Compare Gemini OCR", "Page " + page.getPageOrder() + " · Check the original scan before accepting.");
+        body.addView(ScanDialogs.label(this, "Gemini OCR", 16, true));
+        com.tridev.studysaathi.ui.widget.StructuredOcrView enhanced = new com.tridev.studysaathi.ui.widget.StructuredOcrView(this);
+        enhanced.setText(draft.proposed);
+        enhanced.setSourcePage(page.getPersistentPageImagePath());
+        body.addView(enhanced, new LinearLayout.LayoutParams(-1,-2));
+        ScanDialogs.divider(body);
+        body.addView(ScanDialogs.label(this, "Previous OCR", 16, true));
+        TextView original = ScanDialogs.label(this,draft.before,15,false);
+        original.setTextIsSelectable(true); body.addView(original);
+        androidx.appcompat.app.AlertDialog dialog = ScanDialogs.create(this, body);
+        com.google.android.material.button.MaterialButton use = ScanDialogs.button(this, applied ? "Restore Previous OCR" : "Accept Gemini OCR", true);
+        com.google.android.material.button.MaterialButton close = ScanDialogs.button(this,"Close",false);
+        body.addView(use); body.addView(close);
+        use.setOnClickListener(v -> {
+            if (savingApproval) return;
+            String expected = applied ? draft.proposed : draft.before;
+            String next = applied ? draft.before : draft.proposed;
+            if (next.trim().isEmpty()) { showMessage("Previous OCR was empty."); return; }
+            dialog.dismiss();
+            savingApproval = true; updateButtons();
+            pageRepository.applyReviewedOcr(chapterRowId,page.getChapterPageRowId(),page.getPersistentPageImagePath(),expected,next,
+                    new SchoolBookChapterPageRepository.OperationCallback() {
+                        @Override public void onSuccess() {
+                            if (!canUpdateScreen()) return;
+                            savingApproval = false;
+                            page.setRawOcrText(next);
+                            showCurrentPage();
+                            showMessage(applied ? "Previous OCR restored." : "Gemini OCR accepted. Original scan unchanged.");
+                        }
+                        @Override public void onError(@NonNull Exception error) {
+                            if (!canUpdateScreen()) return;
+                            savingApproval = false; updateButtons();
+                            showMessage("Page changed or could not be saved. Reopen the page.");
+                            loadPages();
+                        }
+                    });
+        });
+        close.setOnClickListener(v -> dialog.dismiss());
+        ScanDialogs.show(dialog,this);
+    }
+
+    @Override protected void onDestroy() {
+        if (geminiJob != null) geminiJob.cancel(true);
+        geminiWorker.shutdownNow();
+        super.onDestroy();
     }
 
     private void compareOcr() {
@@ -1084,6 +1248,13 @@ public final class SchoolBookChapterPageReviewActivity
     private void updateButtons() {
         boolean hasPages = !pages.isEmpty();
 
+        boolean available = hasPages && !savingApproval && !geminiRunning;
+        binding.geminiImprovePage.setEnabled(available);
+        binding.geminiImproveChapter.setEnabled(available);
+        binding.geminiCancel.setVisibility(geminiRunning ? View.VISIBLE : View.GONE);
+        binding.chapterReviewEditText.setEnabled(available);
+        binding.chapterReviewCompareOcr.setEnabled(available);
+        if (!geminiRunning) refreshGeminiStatus();
         binding.chapterReviewManagePages.setEnabled(hasPages && !savingApproval);
         binding.chapterReviewAddPages.setEnabled(!savingApproval);
         binding.chapterPageReviewPreviousButton
@@ -1126,6 +1297,7 @@ public final class SchoolBookChapterPageReviewActivity
 
     private void showEmptyState() {
         pages.clear();
+        binding.geminiOcrCard.setVisibility(View.GONE);
 
         binding.chapterPageReviewChapterTitleTextView
                 .setText(chapterTitle);

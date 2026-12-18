@@ -141,6 +141,68 @@
                 </com.google.android.material.card.MaterialCardView>
 
                 <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/geminiOcrCard"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:visibility="gone"
+                    app:cardCornerRadius="16dp"
+                    app:cardBackgroundColor="?attr/colorSecondaryContainer">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="10dp">
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Gemini Smart OCR"
+                            android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                            android:textColor="?attr/colorOnSecondaryContainer"
+                            android:textStyle="bold"/>
+                        <TextView
+                            android:id="@+id/geminiStatus"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Online · Original scans stay safe"
+                            android:textColor="?attr/colorOnSecondaryContainer"
+                            android:textAppearance="@style/TextAppearance.Material3.BodySmall"/>
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/geminiImprovePage"
+                                style="@style/Widget.Material3.Button.OutlinedButton"
+                                android:layout_width="0dp"
+                                android:layout_weight="1"
+                                android:layout_height="48dp"
+                                android:layout_marginEnd="4dp"
+                                android:paddingHorizontal="2dp"
+                                android:textSize="12sp"
+                                android:maxLines="1"
+                                android:text="Improve This Page"/>
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/geminiImproveChapter"
+                                android:layout_width="0dp"
+                                android:layout_weight="1"
+                                android:layout_height="48dp"
+                                android:paddingHorizontal="2dp"
+                                android:textSize="12sp"
+                                android:maxLines="1"
+                                android:text="Improve All Pages"/>
+                        </LinearLayout>
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/geminiCancel"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:visibility="gone"
+                            android:text="Stop after current page"/>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.card.MaterialCardView
                     android:id="@+id/chapterPageReviewMatterCard"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

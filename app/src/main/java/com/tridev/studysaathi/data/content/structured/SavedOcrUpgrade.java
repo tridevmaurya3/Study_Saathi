@@ -54,6 +54,7 @@ public final class SavedOcrUpgrade {
     /** Cheap layout-only upgrade before any page is returned for review or study. */
     public static void upgradeStored(Context context, SchoolBookChapterPageDao dao, SchoolBookChapterPageEntity page) {
         if(page==null)return;
+        if(com.tridev.studysaathi.data.content.scanner.GeminiOcrDraft.read(context,page)!=null)return;
         try {
             String previous=page.getRawOcrText();
             String updated=StructuredOcr.upgradeStoredText(previous);
@@ -65,6 +66,7 @@ public final class SavedOcrUpgrade {
 
     private static void upgradePage(Context app, SchoolBookChapterPageDao dao, SharedPreferences state,
                                     SchoolBookChapterPageEntity page) throws Exception {
+        if(com.tridev.studysaathi.data.content.scanner.GeminiOcrDraft.read(app,page)!=null)return;
         upgradeStored(app,dao,page);
         if(page.getPersistentPageImagePath().isEmpty()) return;
         File image=DigitalChapterFiles.localScan(app,page.getPersistentPageImagePath());
