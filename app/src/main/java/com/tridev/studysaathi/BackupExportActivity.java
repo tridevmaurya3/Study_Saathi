@@ -3,7 +3,6 @@ package com.tridev.studysaathi;
 import android.content.SharedPreferences;
 import android.content.Intent;
 import android.widget.*;
-import android.text.format.DateFormat;
 import com.tridev.studysaathi.backup.BackupSchedule;
 import com.tridev.studysaathi.backup.BackupAssetPolicy;
 import android.accounts.AccountManager;
@@ -151,27 +150,141 @@ public class BackupExportActivity
         v.setText(text);v.setTextSize(13);v.setMinHeight(dp(48));v.setSwitchMinWidth(dp(44));
         v.setThumbResource(R.drawable.backup_switch_thumb);v.setTrackResource(R.drawable.backup_switch_track);v.setChecked(value);return v;
     }
+    private android.graphics.drawable.GradientDrawable backupShape(int fill,int stroke,int radius){
+        android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
+        bg.setColor(fill);bg.setCornerRadius(dp(radius));
+        if(stroke!=0)bg.setStroke(dp(1),stroke);
+        return bg;
+    }
+    private TextView backupField(String value){
+        TextView field=new TextView(this);field.setText(value);field.setTextSize(15);
+        field.setTextColor(getColor(R.color.ss_text_primary));field.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        field.setPadding(dp(12),0,dp(12),0);field.setMinHeight(dp(48));field.setSingleLine(true);
+        field.setBackground(backupShape(getColor(R.color.ss_blue_soft),getColor(R.color.ss_blue_border),12));
+        android.graphics.drawable.Drawable arrow=getDrawable(android.R.drawable.arrow_down_float);
+        if(arrow!=null){arrow=arrow.mutate();arrow.setTint(getColor(R.color.ss_primary));arrow.setBounds(0,0,dp(16),dp(16));field.setCompoundDrawables(null,null,arrow,null);}
+        field.setFocusable(true);field.setClickable(true);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);field.setLayoutParams(lp);
+        return field;
+    }
+    private void backupOptions(TextView anchor,String[] options,java.util.function.IntConsumer selected){
+        LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);list.setPadding(dp(5),dp(5),dp(5),dp(5));
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.addView(list);
+        PopupWindow popup=new PopupWindow(scroll,anchor.getWidth(),Math.min(dp(280),dp(48*options.length+10)),true);
+        popup.setBackgroundDrawable(backupShape(getColor(R.color.ss_surface),getColor(R.color.ss_outline),14));
+        popup.setElevation(dp(8));popup.setOutsideTouchable(true);popup.setInputMethodMode(PopupWindow.INPUT_METHOD_NOT_NEEDED);
+        for(int i=0;i<options.length;i++){
+            final int index=i;boolean active=options[i].contentEquals(anchor.getText());
+            TextView row=new TextView(this);row.setText(options[i]+(active?"   ✓":""));row.setTextSize(15);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);row.setPadding(dp(12),0,dp(12),0);row.setSingleLine(true);
+            row.setTextColor(getColor(active?R.color.ss_primary:R.color.ss_text_primary));
+            if(active)row.setBackground(backupShape(getColor(R.color.ss_blue_soft),0,9));
+            list.addView(row,new LinearLayout.LayoutParams(-1,dp(48)));
+            row.setFocusable(true);row.setOnClickListener(v->{anchor.setText(options[index]);popup.dismiss();selected.accept(index);});
+        }
+        popup.showAsDropDown(anchor,0,dp(3));
+    }
+    private NumberPicker backupWheel(int min,int max,int value,String[] labels){
+        NumberPicker picker=new NumberPicker(this);picker.setMinValue(min);picker.setMaxValue(max);
+        if(labels!=null)picker.setDisplayedValues(labels);
+        picker.setValue(Math.max(min,Math.min(max,value)));picker.setWrapSelectorWheel(max-min>2);
+        picker.setDescendantFocusability(android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        if(android.os.Build.VERSION.SDK_INT>=29){
+            picker.setTextColor(getColor(R.color.ss_primary_dark));
+            picker.setTextSize(dp(24));picker.setSelectionDividerHeight(0);
+        }
+        for(int i=0;i<picker.getChildCount();i++)if(picker.getChildAt(i) instanceof EditText){
+            EditText input=(EditText)picker.getChildAt(i);input.setFocusable(false);input.setCursorVisible(false);
+            input.setShowSoftInputOnFocus(false);input.setTextColor(getColor(R.color.ss_primary_dark));
+        }
+        return picker;
+    }
+    private void styleBackupButtons(androidx.appcompat.app.AlertDialog dialog){
+        Button cancel=dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE);
+        Button save=dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE);
+        if(cancel!=null){
+            cancel.setAllCaps(false);cancel.setTextColor(getColor(R.color.ss_primary));
+            cancel.setBackground(backupShape(getColor(R.color.ss_blue_soft),0,12));
+            cancel.setPadding(dp(14),0,dp(14),0);
+        }
+        if(save!=null){
+            save.setAllCaps(false);save.setTextColor(getColor(R.color.ss_on_primary));
+            save.setBackground(backupShape(getColor(R.color.ss_primary),0,12));save.setPadding(dp(14),0,dp(14),0);
+        }
+    }
+    private String backupTime(int hour,int minute){
+        return String.format(Locale.US,"%02d:%02d %s",hour%12==0?12:hour%12,minute,hour<12?"AM":"PM");
+    }
+    private void selectBackupTime(int[] time,Runnable changed){
+        LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(16),dp(4),dp(16),dp(8));
+        TextView hint=fieldLabel("Scroll to select time");hint.setGravity(android.view.Gravity.CENTER);body.addView(hint);
+        LinearLayout headings=new LinearLayout(this);
+        for(String label:new String[]{"Hour","Minute","AM / PM"}){
+            TextView title=fieldLabel(label);title.setGravity(android.view.Gravity.CENTER);
+            headings.addView(title,new LinearLayout.LayoutParams(0,dp(32),1));
+        }
+        body.addView(headings);
+        String[] hours=new String[12],minutes=new String[60];
+        for(int i=0;i<12;i++)hours[i]=String.format(Locale.US,"%02d",i+1);
+        for(int i=0;i<60;i++)minutes[i]=String.format(Locale.US,"%02d",i);
+        NumberPicker hour=backupWheel(1,12,time[0]%12==0?12:time[0]%12,hours);
+        NumberPicker minute=backupWheel(0,59,time[1],minutes);
+        NumberPicker period=backupWheel(0,1,time[0]/12,new String[]{"AM","PM"});
+        hour.setContentDescription("Hour");minute.setContentDescription("Minute");period.setContentDescription("AM or PM");
+        FrameLayout wheelFrame=new FrameLayout(this);
+        View band=new View(this);band.setBackground(backupShape(getColor(R.color.ss_blue_soft),getColor(R.color.ss_blue_border),12));
+        wheelFrame.addView(band,new FrameLayout.LayoutParams(-1,dp(48),android.view.Gravity.CENTER));
+        LinearLayout wheels=new LinearLayout(this);
+        for(NumberPicker picker:new NumberPicker[]{hour,minute,period})wheels.addView(picker,new LinearLayout.LayoutParams(0,-1,1));
+        wheelFrame.addView(wheels,new FrameLayout.LayoutParams(-1,-1));body.addView(wheelFrame,new LinearLayout.LayoutParams(-1,dp(156)));
+        androidx.appcompat.app.AlertDialog dialog=new MaterialAlertDialogBuilder(this).setTitle("Select backup time").setView(body)
+            .setNegativeButton("Cancel",null).setPositiveButton("Set time",(d,w)->{
+                time[0]=hour.getValue()%12+period.getValue()*12;time[1]=minute.getValue();changed.run();
+            }).create();
+        dialog.setOnShowListener(d->styleBackupButtons(dialog));dialog.show();
+    }
     private void showSchedule(String type){
         SharedPreferences p=schedule(type);
         LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(18),dp(8),dp(18),dp(8));
         String[] frequencies={"Daily","Weekly","Monthly","Custom"};
+        String[] weekdays={"Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"};
+        String[] dates=new String[31];for(int i=0;i<dates.length;i++)dates[i]=String.valueOf(i+1);
+        java.time.LocalDate today=java.time.LocalDate.now();
+        long lastAuto=p.getLong("last_auto",0);
+        java.time.LocalDate previous=lastAuto==0?today:Instant.ofEpochMilli(lastAuto).atZone(ZoneId.systemDefault()).toLocalDate();
+        int[] weekday={Math.max(1,Math.min(7,p.getInt("weekday",previous.getDayOfWeek().getValue())))};
+        int[] monthday={Math.max(1,Math.min(31,p.getInt("monthday",previous.getDayOfMonth())))};
+        int[] interval={Math.max(1,Math.min(365,p.getInt("custom_days",2)))};
         panel.addView(fieldLabel("Frequency"));
-        AutoCompleteTextView freq=new AutoCompleteTextView(this);freq.setInputType(0);
-        freq.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_dropdown_item_1line,frequencies));
-        freq.setText(BackupSchedule.frequency(p),false);freq.setOnClickListener(v->freq.showDropDown());panel.addView(freq);
-        EditText days=new EditText(this);days.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);days.setHint("Custom interval in days");days.setText(String.valueOf(p.getInt("custom_days",2)));days.setVisibility("Custom".equals(freq.getText().toString())?View.VISIBLE:View.GONE);panel.addView(days);
-        freq.setOnItemClickListener((parent,view,pos,id)->days.setVisibility("Custom".equals(freq.getText().toString())?View.VISIBLE:View.GONE));
+        TextView freq=backupField(BackupSchedule.frequency(p));panel.addView(freq);
+        LinearLayout dayRow=new LinearLayout(this);dayRow.setOrientation(LinearLayout.VERTICAL);
+        TextView dayLabel=fieldLabel("Backup day");dayRow.addView(dayLabel);
+        TextView day=backupField(weekdays[weekday[0]-1]);dayRow.addView(day);panel.addView(dayRow);
+        Runnable updateDay=()->{
+            String mode=freq.getText().toString();
+            dayRow.setVisibility("Daily".equals(mode)?View.GONE:View.VISIBLE);
+            if("Weekly".equals(mode)){dayLabel.setText("Backup day");day.setText(weekdays[weekday[0]-1]);}
+            else if("Monthly".equals(mode)){dayLabel.setText("Backup date");day.setText(dates[monthday[0]-1]);}
+            else if("Custom".equals(mode)){dayLabel.setText("Interval in days");day.setText(String.valueOf(interval[0]));}
+        };
+        freq.setOnClickListener(v->backupOptions(freq,frequencies,i->updateDay.run()));
+        day.setOnClickListener(v->{
+            String mode=freq.getText().toString();
+            if("Weekly".equals(mode))backupOptions(day,weekdays,i->weekday[0]=i+1);
+            else if("Monthly".equals(mode))backupOptions(day,dates,i->monthday[0]=i+1);
+            else if("Custom".equals(mode)){
+                NumberPicker wheel=backupWheel(1,365,interval[0],null);
+                androidx.appcompat.app.AlertDialog custom=new MaterialAlertDialogBuilder(this).setTitle("Interval in days").setView(wheel)
+                    .setNegativeButton("Cancel",null).setPositiveButton("Set interval",(d,w)->{interval[0]=wheel.getValue();updateDay.run();}).create();
+                custom.setOnShowListener(d->styleBackupButtons(custom));custom.show();
+            }
+        });updateDay.run();
         int[] time={BackupSchedule.hour(p),BackupSchedule.minute(p)};
         panel.addView(fieldLabel("Backup time"));
-        com.google.android.material.button.MaterialButton timeButton=new com.google.android.material.button.MaterialButton(this);
-        Runnable setTime=()->timeButton.setText(String.format(Locale.US,"%02d:%02d",time[0],time[1]));setTime.run();
-        timeButton.setOnClickListener(v->{
-            com.google.android.material.timepicker.MaterialTimePicker picker=new com.google.android.material.timepicker.MaterialTimePicker.Builder()
-                .setTimeFormat(DateFormat.is24HourFormat(this)?com.google.android.material.timepicker.TimeFormat.CLOCK_24H:com.google.android.material.timepicker.TimeFormat.CLOCK_12H)
-                .setHour(time[0]).setMinute(time[1]).setTitleText("Backup time").build();
-            picker.addOnPositiveButtonClickListener(w->{time[0]=picker.getHour();time[1]=picker.getMinute();setTime.run();});
-            picker.show(getSupportFragmentManager(),"backup_time");
-        });panel.addView(timeButton);
+        TextView timeButton=backupField(backupTime(time[0],time[1]));
+        android.graphics.drawable.Drawable clock=getDrawable(android.R.drawable.ic_menu_recent_history);
+        if(clock!=null){clock=clock.mutate();clock.setTint(getColor(R.color.ss_primary));clock.setBounds(0,0,dp(20),dp(20));timeButton.setCompoundDrawables(clock,null,timeButton.getCompoundDrawables()[2],null);timeButton.setCompoundDrawablePadding(dp(8));}
+        timeButton.setOnClickListener(v->selectBackupTime(time,()->timeButton.setText(backupTime(time[0],time[1]))));panel.addView(timeButton);
         androidx.appcompat.widget.SwitchCompat wifi=settingSwitch("Wi-Fi only",p.getBoolean("wifi",false)), charging=settingSwitch("While charging",p.getBoolean("charging",false)),battery=settingSwitch("Battery not low",p.getBoolean("battery",true));
         panel.addView(wifi);panel.addView(charging);panel.addView(battery);
         TextView explanation=fieldLabel("Runs at or after the selected time when Android and conditions permit.");panel.addView(explanation);
@@ -194,13 +307,28 @@ public class BackupExportActivity
         ScrollView scroll=new ScrollView(this);scroll.addView(panel);
         String name=type.equals("local")?"Local":type.equals("drive")?"Google Drive":"Cloud";
         androidx.appcompat.app.AlertDialog dialog=new MaterialAlertDialogBuilder(this).setTitle(name+" Backup Settings").setView(scroll).setNegativeButton("Cancel",null).setPositiveButton("Save settings",null).create();
-        dialog.setOnShowListener(d->dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener(v->{
-            int interval=2;try{interval=Integer.parseInt(days.getText().toString());}catch(Exception ignored){}
-            if("Custom".equals(freq.getText().toString())&&(interval<1||interval>365)){days.setError("Enter 1–365 days");return;}
-            p.edit().putString("frequency",freq.getText().toString()).putInt("custom_days",interval).putInt("hour",time[0]).putInt("minute",time[1]).putBoolean("wifi",wifi.isChecked()).putBoolean("charging",charging.isChecked()).putBoolean("battery",battery.isChecked()).apply();
-            if(type.equals("drive"))DriveAutoBackup.reschedule(this);else BackupSchedule.schedule(this,type);
-            refreshDestinations();showDriveState();dialog.dismiss();
-        }));dialog.show();
+        dialog.setOnShowListener(d->{
+            styleBackupButtons(dialog);
+            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener(v->{
+                String mode=freq.getText().toString();
+                SharedPreferences.Editor edit=p.edit().putString("frequency",mode).putInt("custom_days",interval[0])
+                    .putInt("hour",time[0]).putInt("minute",time[1]).putBoolean("wifi",wifi.isChecked())
+                    .putBoolean("charging",charging.isChecked()).putBoolean("battery",battery.isChecked());
+                if("Weekly".equals(mode)||"Monthly".equals(mode)){
+                    if(!mode.equals(BackupSchedule.frequency(p))||!p.contains("calendar_start")||
+                        ("Weekly".equals(mode)&&weekday[0]!=p.getInt("weekday",0))||
+                        ("Monthly".equals(mode)&&monthday[0]!=p.getInt("monthday",0))){
+                        java.time.ZonedDateTime now=java.time.ZonedDateTime.now();
+                        java.time.LocalDate first=now.toLocalDate();
+                        if(!first.atTime(time[0],time[1]).atZone(now.getZone()).isAfter(now))first=first.plusDays(1);
+                        edit.putLong("calendar_start",com.tridev.studysaathi.backup.BackupTiming.calendarDate(mode,weekday[0],monthday[0],first).toEpochDay());
+                    }
+                }else edit.remove("calendar_start");
+                edit.putInt("weekday",weekday[0]).putInt("monthday",monthday[0]).apply();
+                if(type.equals("drive"))DriveAutoBackup.reschedule(this);else BackupSchedule.schedule(this,type);
+                refreshDestinations();showDriveState();dialog.dismiss();
+            });
+        });dialog.show();
     }
     private void setupDestinations(Bundle state){
         if(state!=null){pendingDriveAuto=state.getBoolean("pendingDriveAuto");pendingLocalAuto=state.getBoolean("pendingLocalAuto");pendingLocalNow=state.getBoolean("pendingLocalNow");}

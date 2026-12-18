@@ -19,7 +19,12 @@ public final class BackupSchedule {
         SharedPreferences p=prefs(c,type);
         long last=p.getLong("last_auto",0);
         LocalDate previous=last==0?null:Instant.ofEpochMilli(last).atZone(ZoneId.systemDefault()).toLocalDate();
-        return BackupTiming.isDue(frequency(p),p.getInt("custom_days",2),previous,LocalDate.now());
+        String frequency=frequency(p);
+        if(p.contains("calendar_start")&&("Weekly".equals(frequency)||"Monthly".equals(frequency))){
+            return BackupTiming.isCalendarDue(frequency,p.getInt("weekday",1),p.getInt("monthday",1),
+                LocalDate.ofEpochDay(p.getLong("calendar_start",LocalDate.now().toEpochDay())),previous,LocalDate.now());
+        }
+        return BackupTiming.isDue(frequency,p.getInt("custom_days",2),previous,LocalDate.now());
     }
     public static void completed(Context c,String type) {prefs(c,type).edit().putLong("last_auto",System.currentTimeMillis()).apply();}
     public static Constraints constraints(Context c,String type) {
