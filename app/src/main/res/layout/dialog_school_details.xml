@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+    android:padding="10dp" android:focusableInTouchMode="true">
+    <androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_weight="1" android:overScrollMode="ifContentScrolls">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+            <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content"
+                app:cardBackgroundColor="@color/ss_blue_soft" app:cardCornerRadius="18dp" app:cardElevation="0dp" app:strokeColor="@color/ss_blue_border" app:strokeWidth="1dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="10dp">
+                    <TextView android:id="@+id/schoolDetailsDialogTitle" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:text="Change School Details" android:textColor="@color/ss_text_primary" android:textSize="16sp" android:textStyle="bold" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp"
+                        android:text="स्कूल और कक्षा की जानकारी बदलें।" android:textColor="@color/ss_text_secondary" android:textSize="12sp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+<com.google.android.material.textfield.TextInputLayout android:id="@+id/fieldState" style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="6dp" android:hint="State / Union Territory"
+        app:boxCornerRadiusTopStart="12dp" app:boxCornerRadiusTopEnd="12dp"
+        app:boxCornerRadiusBottomStart="12dp" app:boxCornerRadiusBottomEnd="12dp"
+        app:boxBackgroundColor="@color/ss_surface">
+        <AutoCompleteTextView android:id="@+id/editState" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:inputType="none" android:maxLength="80" android:maxLines="1" android:textSize="14sp" android:dropDownHeight="320dp" android:popupBackground="@drawable/bg_professional_dropdown_popup" android:popupElevation="8dp" />
+    </com.google.android.material.textfield.TextInputLayout><com.google.android.material.textfield.TextInputLayout android:id="@+id/fieldSchoolName" style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="6dp" android:hint="School Name"
+        app:boxCornerRadiusTopStart="12dp" app:boxCornerRadiusTopEnd="12dp"
+        app:boxCornerRadiusBottomStart="12dp" app:boxCornerRadiusBottomEnd="12dp"
+        app:boxBackgroundColor="@color/ss_surface">
+        <com.google.android.material.textfield.TextInputEditText android:id="@+id/editSchoolName" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:inputType="textCapWords" android:maxLength="150" android:maxLines="1" android:textSize="14sp" />
+    </com.google.android.material.textfield.TextInputLayout><com.google.android.material.textfield.TextInputLayout android:id="@+id/fieldSchoolCode" style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="6dp" android:hint="School Code / UDISE Code (optional)"
+        app:boxCornerRadiusTopStart="12dp" app:boxCornerRadiusTopEnd="12dp"
+        app:boxCornerRadiusBottomStart="12dp" app:boxCornerRadiusBottomEnd="12dp"
+        app:boxBackgroundColor="@color/ss_surface">
+        <com.google.android.material.textfield.TextInputEditText android:id="@+id/editSchoolCode" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:inputType="textCapCharacters" android:maxLength="30" android:maxLines="1" android:textSize="14sp" />
+    </com.google.android.material.textfield.TextInputLayout><com.google.android.material.textfield.TextInputLayout android:id="@+id/fieldBoard" style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="6dp" android:hint="Education Board / School Pattern"
+        app:boxCornerRadiusTopStart="12dp" app:boxCornerRadiusTopEnd="12dp"
+        app:boxCornerRadiusBottomStart="12dp" app:boxCornerRadiusBottomEnd="12dp"
+        app:boxBackgroundColor="@color/ss_surface">
+        <AutoCompleteTextView android:id="@+id/editBoard" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:inputType="textCapWords" android:maxLength="50" android:maxLines="1" android:textSize="14sp" android:dropDownHeight="320dp" android:popupBackground="@drawable/bg_professional_dropdown_popup" android:popupElevation="8dp" />
+    </com.google.android.material.textfield.TextInputLayout><LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="false"><com.google.android.material.textfield.TextInputLayout android:id="@+id/fieldClass" style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+        android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        android:layout_marginTop="6dp" android:hint="Class"
+        app:boxCornerRadiusTopStart="12dp" app:boxCornerRadiusTopEnd="12dp"
+        app:boxCornerRadiusBottomStart="12dp" app:boxCornerRadiusBottomEnd="12dp"
+        app:boxBackgroundColor="@color/ss_surface">
+        <AutoCompleteTextView android:id="@+id/editClass" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:inputType="none" android:maxLength="2" android:maxLines="1" android:textSize="14sp" android:dropDownHeight="320dp" android:popupBackground="@drawable/bg_professional_dropdown_popup" android:popupElevation="8dp" />
+    </com.google.android.material.textfield.TextInputLayout><Space android:layout_width="6dp" android:layout_height="1dp" /><com.google.android.material.textfield.TextInputLayout android:id="@+id/fieldSection" style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+        android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        android:layout_marginTop="6dp" android:hint="Section"
+        app:boxCornerRadiusTopStart="12dp" app:boxCornerRadiusTopEnd="12dp"
+        app:boxCornerRadiusBottomStart="12dp" app:boxCornerRadiusBottomEnd="12dp"
+        app:boxBackgroundColor="@color/ss_surface">
+        <com.google.android.material.textfield.TextInputEditText android:id="@+id/editSection" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:inputType="textCapCharacters" android:maxLength="10" android:maxLines="1" android:textSize="14sp" />
+    </com.google.android.material.textfield.TextInputLayout></LinearLayout><LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="false"><com.google.android.material.textfield.TextInputLayout android:id="@+id/fieldSession" style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+        android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        android:layout_marginTop="6dp" android:hint="Academic Session"
+        app:boxCornerRadiusTopStart="12dp" app:boxCornerRadiusTopEnd="12dp"
+        app:boxCornerRadiusBottomStart="12dp" app:boxCornerRadiusBottomEnd="12dp"
+        app:boxBackgroundColor="@color/ss_surface">
+        <AutoCompleteTextView android:id="@+id/editSession" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:inputType="text" android:maxLength="15" android:maxLines="1" android:textSize="14sp" android:dropDownHeight="320dp" android:popupBackground="@drawable/bg_professional_dropdown_popup" android:popupElevation="8dp" />
+    </com.google.android.material.textfield.TextInputLayout><Space android:layout_width="6dp" android:layout_height="1dp" /><com.google.android.material.textfield.TextInputLayout android:id="@+id/fieldMedium" style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+        android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        android:layout_marginTop="6dp" android:hint="Study Medium"
+        app:boxCornerRadiusTopStart="12dp" app:boxCornerRadiusTopEnd="12dp"
+        app:boxCornerRadiusBottomStart="12dp" app:boxCornerRadiusBottomEnd="12dp"
+        app:boxBackgroundColor="@color/ss_surface">
+        <AutoCompleteTextView android:id="@+id/editMedium" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:inputType="textCapWords" android:maxLength="40" android:maxLines="1" android:textSize="14sp" android:dropDownHeight="320dp" android:popupBackground="@drawable/bg_professional_dropdown_popup" android:popupElevation="8dp" />
+    </com.google.android.material.textfield.TextInputLayout></LinearLayout>
+            <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                app:cardBackgroundColor="@color/ss_green_soft" app:cardCornerRadius="14dp" app:cardElevation="0dp" app:strokeColor="@color/ss_green_border" app:strokeWidth="1dp">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="10dp"
+                    android:text="Subjects, books और progress सुरक्षित रहेंगे।" android:textColor="@color/ss_text_secondary" android:textSize="12sp"/>
+            </com.google.android.material.card.MaterialCardView>
+            <TextView android:id="@+id/schoolDetailsDialogError" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:visibility="gone" android:padding="6dp" android:textColor="@color/ss_error" android:textSize="12sp"/>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="6dp">
+        <com.google.android.material.button.MaterialButton android:id="@+id/schoolDetailsCancel" style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:layout_marginEnd="6dp"
+            android:text="Cancel" android:textAllCaps="false" android:textColor="@color/ss_primary" app:cornerRadius="22dp" app:strokeColor="@color/ss_blue_border"/>
+        <com.google.android.material.button.MaterialButton android:id="@+id/schoolDetailsSave"
+            android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:text="Save Changes" android:textAllCaps="false"
+            android:textColor="@android:color/white" app:backgroundTint="@color/ss_primary" app:cornerRadius="22dp"/>
+    </LinearLayout>
+</LinearLayout>

@@ -380,6 +380,19 @@ public interface SchoolCurriculumProfileDao {
             long updatedAt
     );
 
+    // Update only curriculum school fields; never replace the parent row or reset its AI settings.
+    @Query("UPDATE school_curriculum_profiles SET school_state_code = :stateCode, "
+            + "school_state_name = :stateName, school_name = :schoolName, school_code = :schoolCode, "
+            + "education_board = :board, school_pattern = :pattern, class_number = :classNumber, "
+            + "section = :section, academic_session = :session, study_medium = :medium, "
+            + "is_configured = :configured, updated_at = :updatedAt "
+            + "WHERE profile_id = :profileId AND curriculum_id = :curriculumId")
+    int updateSavedSchoolDetails(long profileId, @NonNull String curriculumId,
+            @NonNull String stateCode, @NonNull String stateName, @NonNull String schoolName,
+            @NonNull String schoolCode, @NonNull String board, @NonNull String pattern,
+            int classNumber, @NonNull String section, @NonNull String session,
+            @NonNull String medium, boolean configured, long updatedAt);
+
     /*
      * Existing row मिलने पर update और नहीं मिलने पर insert करता है।
      */

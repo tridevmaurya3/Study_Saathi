@@ -376,6 +376,31 @@ public final class SchoolCurriculumProfileRepository {
                 });
     }
 
+    /** Save school metadata atomically without touching the linked content or unrelated settings. */
+    public void updateSavedSchoolDetails(@NonNull SchoolCurriculumProfileEntity profile,
+            @NonNull SaveProfileCallback callback) {
+        StudySaathiDatabase.databaseWriteExecutor.execute(() -> {
+            try {
+                validateCurriculumProfile(profile);
+                if (safeText(profile.getSchoolName()).isEmpty()) {
+                    throw new IllegalArgumentException("School name is required.");
+                }
+                long updatedAt = System.currentTimeMillis();
+                int updatedRows = curriculumProfileDao.updateSavedSchoolDetails(
+                        profile.getProfileId(), profile.getCurriculumId(), profile.getSchoolStateCode(),
+                        profile.getSchoolStateName(), profile.getSchoolName(), profile.getSchoolCode(),
+                        profile.getEducationBoard(), profile.getSchoolPattern(), profile.getClassNumber(),
+                        profile.getSection(), profile.getAcademicSession(), profile.getStudyMedium(),
+                        profile.isConfigured(), updatedAt);
+                requireUpdatedRow(updatedRows);
+                profile.setUpdatedAt(updatedAt);
+                postToMainThread(() -> callback.onSuccess(profile.getProfileId()));
+            } catch (Exception exception) {
+                postError(callback, exception);
+            }
+        });
+    }
+
     /**
      * School identity information update करता है।
      */

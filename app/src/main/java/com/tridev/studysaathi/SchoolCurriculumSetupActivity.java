@@ -36,6 +36,7 @@ import com.tridev.studysaathi.data.schooldirectory.seed.SchoolDirectorySeedProvi
 import com.tridev.studysaathi.data.schooldirectory.storage.SchoolDirectorySelectionStore;
 import com.tridev.studysaathi.databinding.ActivitySchoolCurriculumSetupBinding;
 import com.tridev.studysaathi.databinding.DialogAddSchoolSubjectBinding;
+import com.tridev.studysaathi.databinding.DialogSchoolDetailsBinding;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -167,13 +168,13 @@ public final class SchoolCurriculumSetupActivity extends AppCompatActivity imple
         binding.buttonImportSubjectList.setOnClickListener(view -> showImportSubjectMessage());
         binding.buttonSaveSchoolCurriculum.setOnClickListener(view -> saveSchoolCurriculum());
         binding.buttonCancelCurriculumSetup.setOnClickListener(view -> finish());
+        binding.buttonEditSchoolDetails.setOnClickListener(view -> showSchoolDetailsDialog());
         binding.buttonEnterSchoolManually.setOnClickListener(view -> enableManualSchoolEntryMode());
         binding.buttonChangeSelectedSchool.setOnClickListener(view -> {
             if (VERIFIED_SCHOOL_DIRECTORY_ENABLED) {
                 changeSelectedSchool();
             } else {
-                configureNationwideManualSchoolMode();
-                binding.inputSchoolName.requestFocus();
+                showSchoolDetailsDialog();
             }
         });
     }
@@ -185,6 +186,12 @@ public final class SchoolCurriculumSetupActivity extends AppCompatActivity imple
         selectedDirectorySchool = null;
         selectedEducationBoard = "";
         binding.cardSchoolDirectorySelector.setVisibility(View.GONE);
+        binding.textSchoolBoardLegacyHeading.setVisibility(View.GONE);
+        binding.textSchoolBoardLegacyDescription.setVisibility(View.GONE);
+        binding.textSchoolDetailsFormHeading.setVisibility(View.GONE);
+        binding.textSchoolDetailsFormDescription.setVisibility(View.GONE);
+        binding.cardSchoolDetailsForm.setVisibility(View.GONE);
+        binding.cardSavedSchoolDetails.setVisibility(View.VISIBLE);
         hideSelectedSchoolCard();
         binding.inputSchoolName.setEnabled(true);
         binding.inputSchoolCode.setEnabled(true);
@@ -836,6 +843,14 @@ public final class SchoolCurriculumSetupActivity extends AppCompatActivity imple
                 binding.inputManualState.setText(savedStateName, false);
             }
         }
+        if (!VERIFIED_SCHOOL_DIRECTORY_ENABLED) {
+            renderSavedSchoolDetails(profile);
+            StringBuilder summary = new StringBuilder();
+            appendSummaryPart(summary, profile.getEducationBoard());
+            appendSummaryPart(summary, "Class " + profile.getClassNumber());
+            appendSummaryPart(summary, profile.getStudyMedium());
+            binding.textCurriculumStudentSummary.setText(summary.toString());
+        }
         refreshValidationState(false);
     }
 
@@ -1195,7 +1210,235 @@ public final class SchoolCurriculumSetupActivity extends AppCompatActivity imple
         binding.textSelectedDirectorySchoolDetails.setText(detailsBuilder.length() == 0 ? "Parent entered school details" : detailsBuilder.toString());
         binding.textSelectedSchoolVerificationStatus.setText(verificationLabel);
         binding.textSelectedDirectorySchoolIcon.setText("i");
-        binding.cardSelectedDirectorySchool.setVisibility(View.VISIBLE);
+        binding.cardSelectedDirectorySchool.setVisibility(
+                VERIFIED_SCHOOL_DIRECTORY_ENABLED ? View.VISIBLE : View.GONE);
+    }
+
+    private boolean hasSavedSchoolDetails(@Nullable SchoolCurriculumProfileEntity profile) {
+        if (profile == null) return false;
+        String name = safeText(profile.getSchoolName());
+        return !name.isEmpty() && !DEFAULT_SCHOOL_NAME.equalsIgnoreCase(name);
+    }
+
+    private int schoolDp(float value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private android.widget.TextView schoolDetailText(String value, boolean bold) {
+        android.widget.TextView text = new android.widget.TextView(this);
+        text.setText(value);
+        text.setTextSize(13);
+        text.setTextColor(getColor(bold ? R.color.ss_text_primary : R.color.ss_text_secondary));
+        if (bold) text.setTypeface(null, android.graphics.Typeface.BOLD);
+        return text;
+    }
+
+    private void addSchoolDetailRow(String label, String value) {
+        android.widget.LinearLayout container = binding.containerSavedSchoolRows;
+        if (container.getChildCount() > 0) {
+            View separator = new View(this);
+            separator.setBackgroundColor(getColor(R.color.ss_outline));
+            container.addView(separator, new android.widget.LinearLayout.LayoutParams(-1, schoolDp(1)));
+        }
+        android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+        row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(0, schoolDp(6), 0, schoolDp(6));
+        android.widget.TextView title = schoolDetailText(label, false);
+        android.widget.TextView detail = schoolDetailText(valueOrFallback(value, "Not added"), true);
+        android.widget.LinearLayout.LayoutParams titleParams =
+                new android.widget.LinearLayout.LayoutParams(0, -2, 0.44f);
+        titleParams.setMarginEnd(schoolDp(6));
+        row.addView(title, titleParams);
+        row.addView(detail, new android.widget.LinearLayout.LayoutParams(0, -2, 0.56f));
+        container.addView(row, new android.widget.LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private void addSchoolClassSectionRow(@NonNull SchoolCurriculumProfileEntity profile) {
+        android.widget.LinearLayout container = binding.containerSavedSchoolRows;
+        View separator = new View(this);
+        separator.setBackgroundColor(getColor(R.color.ss_outline));
+        container.addView(separator, new android.widget.LinearLayout.LayoutParams(-1, schoolDp(1)));
+        android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+        row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(0, schoolDp(6), 0, schoolDp(6));
+        row.addView(schoolDetailText("Class", false), new android.widget.LinearLayout.LayoutParams(0, -2, 1));
+        row.addView(schoolDetailText(String.valueOf(profile.getClassNumber()), true),
+                new android.widget.LinearLayout.LayoutParams(0, -2, 1));
+        row.addView(schoolDetailText("Section", false), new android.widget.LinearLayout.LayoutParams(0, -2, 1));
+        row.addView(schoolDetailText(valueOrFallback(profile.getSection(), "Not set"), true),
+                new android.widget.LinearLayout.LayoutParams(0, -2, 1.1f));
+        container.addView(row, new android.widget.LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private void renderSavedSchoolDetails(@NonNull SchoolCurriculumProfileEntity profile) {
+        boolean saved = hasSavedSchoolDetails(profile);
+        binding.buttonEditSchoolDetails.setText(saved ? "✎ Change" : "Add School Details");
+        binding.textSchoolDetailsEmpty.setVisibility(saved ? View.GONE : View.VISIBLE);
+        binding.containerSavedSchoolRows.removeAllViews();
+        binding.containerSavedSchoolRows.setVisibility(saved ? View.VISIBLE : View.GONE);
+        if (!saved) return;
+        addSchoolDetailRow("School Name", profile.getSchoolName());
+        addSchoolDetailRow("State / UT", valueOrFallback(profile.getSchoolStateName(),
+                safeText(binding.inputManualState.getText())));
+        addSchoolDetailRow("School Code / UDISE", profile.getSchoolCode());
+        addSchoolDetailRow("Education Board", profile.getEducationBoard());
+        addSchoolClassSectionRow(profile);
+        addSchoolDetailRow("Academic Session", profile.getAcademicSession());
+        addSchoolDetailRow("Study Medium", profile.getStudyMedium());
+    }
+
+    private void populateSchoolDropdown(android.widget.AutoCompleteTextView input,
+            List<String> values, String current) {
+        List<String> options = new ArrayList<>(values);
+        if (!current.isEmpty() && !options.contains(current)) options.add(0, current);
+        input.setAdapter(new ArrayAdapter<>(this, R.layout.item_professional_dropdown, options));
+        input.setText(current, false);
+        input.setThreshold(0);
+        input.setOnClickListener(view -> input.showDropDown());
+    }
+
+    private void showSchoolDetailsDialog() {
+        if (operationInProgress || curriculumProfile == null || VERIFIED_SCHOOL_DIRECTORY_ENABLED) return;
+        SchoolCurriculumProfileEntity original = curriculumProfile;
+        boolean saved = hasSavedSchoolDetails(original);
+        DialogSchoolDetailsBinding form = DialogSchoolDetailsBinding.inflate(getLayoutInflater());
+        form.schoolDetailsDialogTitle.setText(saved ? "Change School Details" : "Add School Details");
+        form.schoolDetailsSave.setText(saved ? "Save Changes" : "Save Details");
+        List<String> states = new ArrayList<>();
+        for (StateDirectoryEntity state : SchoolDirectorySeedProvider.createIndianStatesAndUnionTerritories()) {
+            states.add(state.getStateName());
+        }
+        populateSchoolDropdown(form.editState, states, valueOrFallback(original.getSchoolStateName(),
+                safeText(binding.inputManualState.getText())));
+        form.editSchoolName.setText(saved ? original.getSchoolName() : "");
+        form.editSchoolCode.setText(original.getSchoolCode());
+        populateSchoolDropdown(form.editBoard, java.util.Arrays.asList(
+                "CBSE", "ICSE", "ISC", "State Board", "NIOS", "IB", "Cambridge", "Other"),
+                original.getEducationBoard());
+        List<String> classes = new ArrayList<>();
+        for (int n = 1; n <= 12; n++) classes.add(String.valueOf(n));
+        populateSchoolDropdown(form.editClass, classes, String.valueOf(original.getClassNumber()));
+        form.editSection.setText(original.getSection());
+        List<String> sessions = new ArrayList<>();
+        int year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR);
+        for (int n = year - 2; n <= year + 3; n++) {
+            sessions.add(String.format(Locale.ROOT, "%d-%02d", n, (n + 1) % 100));
+        }
+        populateSchoolDropdown(form.editSession, sessions, original.getAcademicSession());
+        populateSchoolDropdown(form.editMedium, java.util.Arrays.asList(
+                "English Medium", "Hindi Medium", "Bilingual", "Other"), original.getStudyMedium());
+
+        android.graphics.drawable.GradientDrawable background = new android.graphics.drawable.GradientDrawable();
+        background.setColor(getColor(R.color.ss_surface));
+        background.setCornerRadius(schoolDp(20));
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setBackground(background).setView(form.getRoot()).create();
+        form.schoolDetailsCancel.setOnClickListener(view -> dialog.dismiss());
+        form.schoolDetailsSave.setOnClickListener(view -> saveSchoolDetailsDialog(dialog, form, original));
+        dialog.setOnShowListener(ignored -> {
+            android.view.Window window = dialog.getWindow();
+            if (window != null) window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                    | android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+            form.getRoot().requestFocus();
+        });
+        dialog.show();
+    }
+
+    private void saveSchoolDetailsDialog(@NonNull androidx.appcompat.app.AlertDialog dialog,
+            @NonNull DialogSchoolDetailsBinding form, @NonNull SchoolCurriculumProfileEntity original) {
+        if (operationInProgress || curriculumProfile == null
+                || original.getProfileId() != curriculumProfile.getProfileId()) return;
+        String stateName = safeText(form.editState.getText());
+        String stateCode = findStateCode(stateName);
+        SchoolCurriculumSetupValidator.ValidationResult result = SchoolCurriculumSetupValidator.validate(
+                form.editSchoolName.getText(), form.editSchoolCode.getText(), form.editBoard.getText(),
+                form.editClass.getText(), form.editSection.getText(), form.editSession.getText(),
+                form.editMedium.getText(), subjectAdapter.getCurrentSubjects());
+        form.fieldState.setError(stateCode.isEmpty() ? "State / Union Territory चुनें" : null);
+        form.fieldSchoolName.setError(emptyToNull(result.getSchoolNameError()));
+        form.fieldBoard.setError(emptyToNull(result.getEducationBoardError()));
+        form.fieldClass.setError(emptyToNull(result.getClassNumberError()));
+        form.fieldSession.setError(emptyToNull(result.getAcademicSessionError()));
+        form.fieldMedium.setError(emptyToNull(result.getStudyMediumError()));
+        if (stateCode.isEmpty() || !result.isSchoolDetailsValid()) {
+            form.schoolDetailsDialogError.setText(stateCode.isEmpty() ? "State / Union Territory चुनें।"
+                    : createValidationErrorMessage(result));
+            form.schoolDetailsDialogError.setVisibility(View.VISIBLE);
+            return;
+        }
+        form.schoolDetailsDialogError.setVisibility(View.GONE);
+        // A detached copy leaves the saved summary unchanged on cancel or write failure.
+        SchoolCurriculumProfileEntity updated = copyCurriculumProfile(original);
+        applySchoolDetails(updated, result, stateName);
+        boolean identityChanged = !updated.getSchoolStateName().equals(original.getSchoolStateName())
+                || !updated.getSchoolName().equals(original.getSchoolName())
+                || !updated.getSchoolCode().equals(original.getSchoolCode())
+                || !updated.getEducationBoard().equals(original.getEducationBoard());
+        boolean needsReview = identityChanged || updated.getClassNumber() != original.getClassNumber()
+                || !updated.getAcademicSession().equals(original.getAcademicSession())
+                || !updated.getStudyMedium().equals(original.getStudyMedium());
+        // A metadata edit is not implicit confirmation of a new school's or class's existing books.
+        updated.setConfigured(original.isConfigured() && !needsReview && result.isReadyForChildMode());
+        form.schoolDetailsSave.setEnabled(false);
+        form.schoolDetailsCancel.setEnabled(false);
+        dialog.setCancelable(false);
+        setOperationState(true, "School details save किए जा रहे हैं");
+        curriculumProfileRepository.updateSavedSchoolDetails(updated, new SchoolCurriculumProfileRepository.SaveProfileCallback() {
+            @Override public void onSuccess(long savedProfileId) {
+                if (!isActivityAvailable()) return;
+                curriculumProfile = updated;
+                saveAttempted = false;
+                displayCurriculumProfile(updated);
+                boolean selectionSaved = !identityChanged || saveCurrentSchoolSelection(savedProfileId, result);
+                dialog.dismiss();
+                setOperationState(false, "");
+                setResult(RESULT_OK);
+                Snackbar.make(binding.getRoot(), !selectionSaved
+                        ? "School details save हुईं; optional selection metadata सुरक्षित नहीं हो सका।"
+                        : needsReview ? "School details save हो गईं। Curriculum की समीक्षा करके activate करें।"
+                        : "School details save हो गईं।", Snackbar.LENGTH_LONG).show();
+            }
+            @Override public void onError(@NonNull Exception exception) {
+                if (!isActivityAvailable()) return;
+                setOperationState(false, "");
+                form.schoolDetailsSave.setEnabled(true);
+                form.schoolDetailsCancel.setEnabled(true);
+                dialog.setCancelable(true);
+                form.schoolDetailsDialogError.setText("School details save नहीं हो सकीं। पुरानी जानकारी सुरक्षित है।");
+                form.schoolDetailsDialogError.setVisibility(View.VISIBLE);
+            }
+        });
+    }
+
+    private SchoolCurriculumProfileEntity copyCurriculumProfile(@NonNull SchoolCurriculumProfileEntity source) {
+        SchoolCurriculumProfileEntity copy = new SchoolCurriculumProfileEntity();
+        copy.setProfileId(source.getProfileId());
+        copy.setCurriculumId(source.getCurriculumId());
+        copy.setSchoolStateCode(source.getSchoolStateCode());
+        copy.setSchoolStateName(source.getSchoolStateName());
+        copy.setSchoolName(source.getSchoolName());
+        copy.setSchoolCode(source.getSchoolCode());
+        copy.setEducationBoard(source.getEducationBoard());
+        copy.setSchoolPattern(source.getSchoolPattern());
+        copy.setClassNumber(source.getClassNumber());
+        copy.setSection(source.getSection());
+        copy.setAcademicSession(source.getAcademicSession());
+        copy.setStudyMedium(source.getStudyMedium());
+        copy.setAiTutorEnabled(source.isAiTutorEnabled());
+        copy.setAiDefaultLanguage(source.getAiDefaultLanguage());
+        copy.setAiDefaultAnswerMode(source.getAiDefaultAnswerMode());
+        copy.setVoiceQuestionEnabled(source.isVoiceQuestionEnabled());
+        copy.setImageQuestionEnabled(source.isImageQuestionEnabled());
+        copy.setReadAnswerAloudEnabled(source.isReadAnswerAloudEnabled());
+        copy.setChildSafeAnswersEnabled(source.isChildSafeAnswersEnabled());
+        copy.setSaveDoubtHistoryEnabled(source.isSaveDoubtHistoryEnabled());
+        copy.setPreferredMaximumAnswerWords(source.getPreferredMaximumAnswerWords());
+        copy.setConfigured(source.isConfigured());
+        copy.setCreatedAt(source.getCreatedAt());
+        copy.setUpdatedAt(source.getUpdatedAt());
+        return copy;
     }
 
     private void showAddSubjectDialog() {
@@ -1473,10 +1716,9 @@ public final class SchoolCurriculumSetupActivity extends AppCompatActivity imple
             return;
         }
         if (!VERIFIED_SCHOOL_DIRECTORY_ENABLED
-                && safeText(binding.inputManualState.getText()).isEmpty()) {
-            binding.layoutManualState.setError("State / Union Territory चुनें");
-            binding.inputManualState.requestFocus();
-            showError("बच्चे के school का State / Union Territory चुनें।");
+                && (safeText(binding.inputManualState.getText()).isEmpty()
+                || !createValidationResult().isSchoolDetailsValid())) {
+            showSchoolDetailsDialog();
             return;
         }
         binding.layoutManualState.setError(null);
@@ -1494,16 +1736,19 @@ public final class SchoolCurriculumSetupActivity extends AppCompatActivity imple
             showError("Curriculum profile उपलब्ध नहीं है।");
             return;
         }
-        updateCurriculumProfileFromForm(profile, validationResult);
+        SchoolCurriculumProfileEntity updated = copyCurriculumProfile(profile);
+        updateCurriculumProfileFromForm(updated, validationResult);
         setOperationState(true, "School curriculum save किया जा रहा है");
-        curriculumProfileRepository.insertOrUpdateCurriculumProfile(profile, new SchoolCurriculumProfileRepository.SaveProfileCallback() {
+        curriculumProfileRepository.updateSavedSchoolDetails(updated, new SchoolCurriculumProfileRepository.SaveProfileCallback() {
             @Override
             public void onSuccess(long savedProfileId) {
                 if (!isActivityAvailable()) {
                     return;
                 }
-                curriculumProfile = profile;
-                boolean selectionMetadataSaved = saveCurrentSchoolSelection(profile.getProfileId(), validationResult);
+                curriculumProfile = updated;
+                boolean selectionMetadataSaved = !VERIFIED_SCHOOL_DIRECTORY_ENABLED
+                        || saveCurrentSchoolSelection(updated.getProfileId(), validationResult);
+                if (!VERIFIED_SCHOOL_DIRECTORY_ENABLED) renderSavedSchoolDetails(updated);
                 saveAttempted = false;
                 setOperationState(false, "");
                 setResult(RESULT_OK);
@@ -1525,7 +1770,13 @@ public final class SchoolCurriculumSetupActivity extends AppCompatActivity imple
     }
 
     private void updateCurriculumProfileFromForm(@NonNull SchoolCurriculumProfileEntity profile, @NonNull SchoolCurriculumSetupValidator.ValidationResult validationResult) {
-        String stateName = safeText(binding.inputManualState.getText());
+        String stateName = VERIFIED_SCHOOL_DIRECTORY_ENABLED
+                ? safeText(binding.inputDirectoryState.getText()) : safeText(binding.inputManualState.getText());
+        applySchoolDetails(profile, validationResult, stateName);
+    }
+
+    private void applySchoolDetails(@NonNull SchoolCurriculumProfileEntity profile,
+            @NonNull SchoolCurriculumSetupValidator.ValidationResult validationResult, @NonNull String stateName) {
         profile.setSchoolStateCode(findStateCode(stateName));
         profile.setSchoolStateName(stateName);
         profile.setSchoolName(validationResult.getSchoolName());
@@ -1623,7 +1874,11 @@ public final class SchoolCurriculumSetupActivity extends AppCompatActivity imple
     private void updateSaveButtonState(@NonNull SchoolCurriculumSetupValidator.ValidationResult validationResult) {
         boolean saveButtonEnabled = !operationInProgress && validationResult.canSaveSchoolSetup();
         binding.buttonSaveSchoolCurriculum.setEnabled(saveButtonEnabled);
-        if (!validationResult.isSchoolDetailsValid()) {
+        if (!validationResult.isSchoolDetailsValid() || (!VERIFIED_SCHOOL_DIRECTORY_ENABLED
+                && safeText(binding.inputManualState.getText()).isEmpty())) {
+            if (!VERIFIED_SCHOOL_DIRECTORY_ENABLED) {
+                binding.buttonSaveSchoolCurriculum.setEnabled(!operationInProgress && curriculumProfile != null);
+            }
             binding.buttonSaveSchoolCurriculum.setText("Complete School Details");
             return;
         }
@@ -2028,6 +2283,7 @@ public final class SchoolCurriculumSetupActivity extends AppCompatActivity imple
         binding.buttonAddSchoolSubject.setEnabled(!inProgress);
         binding.buttonImportSubjectList.setEnabled(!inProgress);
         binding.buttonCancelCurriculumSetup.setEnabled(!inProgress);
+        binding.buttonEditSchoolDetails.setEnabled(!inProgress && curriculumProfile != null);
         binding.inputManualState.setEnabled(!inProgress);
         String safeProgressMessage = safeText(progressMessage);
         if (!safeProgressMessage.isEmpty()) {
