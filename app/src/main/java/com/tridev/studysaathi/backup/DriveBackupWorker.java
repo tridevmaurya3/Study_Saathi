@@ -28,44 +28,45 @@ public final class DriveBackupWorker extends Worker {
     }
     private Result backup(){
         Context c=getApplicationContext();String uid=getInputData().getString("uid");
-        if(uid==null||!DriveAutoBackup.matches(c,uid)||isStopped())return Result.success();
+        String email=getInputData().getString("drive_email"), selection=getInputData().getString("selection_id");
+        if(uid==null||!DriveAutoBackup.matches(c,uid,email,selection)||isStopped())return Result.success();
         File archive=null;
         try{
             FirebaseUser u=DriveAutoBackup.currentUser();
             if(u==null||!uid.equals(u.getUid()))return Result.success();
-            DriveAutoBackup.status(c,uid,"Authorizing Google Drive");
-            AuthorizationResult grant=Tasks.await(Identity.getAuthorizationClient(c).authorize(DriveAutoBackup.request(u.getEmail())),60,TimeUnit.SECONDS);
+            DriveAutoBackup.status(c,uid,email,selection,"Authorizing Google Drive");
+            AuthorizationResult grant=Tasks.await(Identity.getAuthorizationClient(c).authorize(DriveAutoBackup.request(email)),60,TimeUnit.SECONDS);
             if(!DriveAutoBackup.granted(grant)){
-                DriveAutoBackup.status(c,uid,"Permission required · reconnect Google Drive");
+                DriveAutoBackup.status(c,uid,email,selection,"Permission required · reconnect Google Drive");
                 return Result.success();
             }
-            requireSession(uid);
-            DriveAutoBackup.status(c,uid,"Preparing full backup");
+            requireSession(uid,email,selection);
+            DriveAutoBackup.status(c,uid,email,selection,"Preparing full backup");
             JSONObject data=new CloudBackupPayloadBuilder(c).buildFullSnapshot();
             data.put("owner_uid",uid);
             archive=File.createTempFile("drive-backup-",".zip",c.getCacheDir());
             try(OutputStream out=new FileOutputStream(archive)){BackupArchive.write(c,data,out);}
-            requireSession(uid);
-            DriveAutoBackup.status(c,uid,"Uploading full backup");
+            requireSession(uid,email,selection);
+            DriveAutoBackup.status(c,uid,email,selection,"Uploading full backup");
             String stamp=new SimpleDateFormat("yyyyMMdd_HHmmss",Locale.US).format(new Date());
             String name="StudySaathi_Backup_"+stamp+"_"+getId().toString().substring(0,8)+".zip";
-            String id=upload(uid,grant.getAccessToken(),archive,name);
-            requireSession(uid);
-            DriveAutoBackup.success(c,uid,id,archive.length());
+            String id=upload(uid,email,selection,grant.getAccessToken(),archive,name);
+            requireSession(uid,email,selection);
+            DriveAutoBackup.success(c,uid,email,selection,id,archive.length());
             return Result.success();
         }catch(DriveHttpException failure){
-            DriveAutoBackup.status(c,uid,failure.code==401?"Permission expired · reconnect Google Drive":
+            DriveAutoBackup.status(c,uid,email,selection,failure.code==401?"Permission expired · reconnect Google Drive":
                     failure.code==403?"Drive permission, API or storage limit · check account":"Drive upload failed · HTTP "+failure.code);
             return failure.code==408||failure.code==429||failure.code>=500?retry():Result.failure();
         }catch(Exception failure){
-            if(!DriveAutoBackup.matches(c,uid)||isStopped())return Result.success();
-            DriveAutoBackup.status(c,uid,"Backup interrupted · retry pending");
+            if(!DriveAutoBackup.matches(c,uid,email,selection)||isStopped())return Result.success();
+            DriveAutoBackup.status(c,uid,email,selection,"Backup interrupted · retry pending");
             return retry();
         }finally{if(archive!=null)archive.delete();}
     }
     private Result retry(){return getRunAttemptCount()<3?Result.retry():Result.failure();}
-    private void requireSession(String uid)throws IOException{
-        if(isStopped()||!DriveAutoBackup.matches(getApplicationContext(),uid))throw new IOException("Account changed or backup cancelled");
+    private void requireSession(String uid,String email,String selection)throws IOException{
+        if(isStopped()||!DriveAutoBackup.matches(getApplicationContext(),uid,email,selection))throw new IOException("Account changed or backup cancelled");
     }
     private HttpURLConnection connection(URL url,String method)throws IOException{
         if(!"https".equals(url.getProtocol())||!"www.googleapis.com".equalsIgnoreCase(url.getHost())
@@ -77,7 +78,7 @@ public final class DriveBackupWorker extends Worker {
     private static void check(HttpURLConnection c)throws IOException{
         int code=c.getResponseCode();if(code<200||code>=300)throw new DriveHttpException(code);
     }
-    private String upload(String uid,String token,File file,String name)throws Exception{
+    private String upload(String uid,String email,String selection,String token,File file,String name)throws Exception{
         JSONObject metadata=new JSONObject().put("name",name).put("mimeType","application/zip")
                 .put("appProperties",new JSONObject().put("source","StudySaathi-AutoBackup"));
         byte[] body=metadata.toString().getBytes(StandardCharsets.UTF_8);
@@ -93,13 +94,13 @@ public final class DriveBackupWorker extends Worker {
             check(start);location=start.getHeaderField("Location");
             if(location==null)throw new IOException("No upload session");
         }finally{start.disconnect();}
-        requireSession(uid);
+        requireSession(uid,email,selection);
         HttpURLConnection put=connection(new URL(location),"PUT");MessageDigest md5=MessageDigest.getInstance("MD5");
         try{
             put.setRequestProperty("Authorization","Bearer "+token);
             put.setRequestProperty("Content-Type","application/zip");put.setFixedLengthStreamingMode(file.length());
             try(InputStream in=new FileInputStream(file);OutputStream out=put.getOutputStream()){
-                byte[] buf=new byte[64*1024];int n;while((n=in.read(buf))!=-1){requireSession(uid);out.write(buf,0,n);md5.update(buf,0,n);}
+                byte[] buf=new byte[64*1024];int n;while((n=in.read(buf))!=-1){requireSession(uid,email,selection);out.write(buf,0,n);md5.update(buf,0,n);}
             }
             check(put);
             ByteArrayOutputStream bytes=new ByteArrayOutputStream();
@@ -114,3 +115,4 @@ public final class DriveBackupWorker extends Worker {
         final int code;DriveHttpException(int code){super("Drive HTTP "+code);this.code=code;}
     }
 }
+

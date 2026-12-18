@@ -1,6 +1,8 @@
 package com.tridev.studysaathi;
 
 import android.content.SharedPreferences;
+import android.accounts.AccountManager;
+import com.google.android.gms.common.AccountPicker;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
@@ -71,7 +73,8 @@ public class BackupExportActivity
 
     private boolean operationInProgress;
     private ActivityResultLauncher<IntentSenderRequest> driveConsent;
-    private String pendingDriveUid="";
+    private String pendingDriveUid="", pendingDriveEmail="";
+    private ActivityResultLauncher<android.content.Intent> driveAccountPicker;
     private boolean updatingDrive;
     private final SharedPreferences.OnSharedPreferenceChangeListener driveStateListener=(prefs,key)->runOnUiThread(this::showDriveState);
 
@@ -85,7 +88,7 @@ public class BackupExportActivity
         super.onStop();
     }
     @Override protected void onSaveInstanceState(@NonNull Bundle out) {
-        out.putString("pendingDriveUid",pendingDriveUid);super.onSaveInstanceState(out);
+        out.putString("pendingDriveUid",pendingDriveUid);out.putString("pendingDriveEmail",pendingDriveEmail);super.onSaveInstanceState(out);
     }
     private void showDriveState(){
         if(binding==null)return;
@@ -93,18 +96,33 @@ public class BackupExportActivity
         SharedPreferences prefs=DriveAutoBackup.preferences(this);
         updatingDrive=true;binding.switchDriveAuto.setChecked(enabled);updatingDrive=false;
         binding.buttonDriveBackupNow.setEnabled(enabled);
-        binding.buttonDriveReconnect.setVisibility(enabled?View.VISIBLE:View.GONE);
-        String detail=enabled?prefs.getString("email","")+" · Daily (network required)\n"+prefs.getString("status","Scheduled"):"Disabled · Connect your verified Google account";
+        binding.buttonDriveReconnect.setVisibility(View.VISIBLE);
+        binding.buttonDriveReconnect.setEnabled(pendingDriveUid.isEmpty());
+        binding.buttonDriveReconnect.setText(enabled?"Change account":"Choose account");
+        String detail=enabled?DriveAutoBackup.selectedEmail(this)+" · Daily (network required)\n"+prefs.getString("status","Scheduled"):"Disabled · Choose a Google Drive account";
         long last=prefs.getLong("last_success",0);
         if(enabled&&last>0)detail+="\nLast verified: "+java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(last))+" · "+android.text.format.Formatter.formatFileSize(this,prefs.getLong("bytes",0));
         binding.textDriveAutoStatus.setText(detail);
     }
-    private void requestDriveAuthorization(){
+    private void chooseDriveAccount(){
         FirebaseUser user=DriveAutoBackup.currentUser();
         if(user==null){showDriveState();Snackbar.make(binding.getRoot(),"Sign in to a verified Study Saathi account first.",Snackbar.LENGTH_LONG).show();return;}
-        pendingDriveUid=user.getUid();
-        binding.switchDriveAuto.setEnabled(false);
-        Identity.getAuthorizationClient(this).authorize(DriveAutoBackup.request(user.getEmail()))
+        if(!pendingDriveUid.isEmpty())return;
+        pendingDriveUid=user.getUid();pendingDriveEmail="";
+        binding.switchDriveAuto.setEnabled(false);binding.buttonDriveReconnect.setEnabled(false);
+        try {
+            driveAccountPicker.launch(AccountPicker.newChooseAccountIntent(new AccountPicker.AccountChooserOptions.Builder()
+                    .setAllowableAccountsTypes(Collections.singletonList("com.google"))
+                    .setAlwaysShowAccountPicker(true)
+                    .setTitleOverrideText("Choose Google Drive backup account")
+                    .build()));
+        } catch(Exception error){driveConsentFailed();}
+    }
+    private void requestDriveAuthorization(String email){
+        FirebaseUser user=DriveAutoBackup.currentUser();
+        if(user==null||!user.getUid().equals(pendingDriveUid)||email==null||email.trim().isEmpty()){driveConsentFailed();return;}
+        pendingDriveEmail=email.trim();
+        Identity.getAuthorizationClient(this).authorize(DriveAutoBackup.request(pendingDriveEmail))
             .addOnSuccessListener(result->{
                 if(isFinishing()||isDestroyed())return;
                 if(result.hasResolution()&&result.getPendingIntent()!=null){
@@ -114,18 +132,25 @@ public class BackupExportActivity
     }
     private void driveConsentFailed(){
         if(isFinishing()||isDestroyed())return;
-        pendingDriveUid="";binding.switchDriveAuto.setEnabled(true);showDriveState();
+        pendingDriveUid="";pendingDriveEmail="";binding.switchDriveAuto.setEnabled(true);showDriveState();
         Snackbar.make(binding.getRoot(),"Google Drive permission was not granted. Check the Google account and Drive API setup.",Snackbar.LENGTH_LONG).show();
     }
     private void finishDriveAuthorization(AuthorizationResult result){
         if(isFinishing()||isDestroyed())return;
         FirebaseUser user=DriveAutoBackup.currentUser();
-        if(user==null||!user.getUid().equals(pendingDriveUid)||!DriveAutoBackup.granted(result)){driveConsentFailed();return;}
-        DriveAutoBackup.enable(this,user);pendingDriveUid="";
+        if(user==null||!user.getUid().equals(pendingDriveUid)||pendingDriveEmail.isEmpty()||!DriveAutoBackup.granted(result)){driveConsentFailed();return;}
+        DriveAutoBackup.enable(this,user,pendingDriveEmail);pendingDriveUid="";pendingDriveEmail="";
         binding.switchDriveAuto.setEnabled(true);showDriveState();
     }
     private void setupDriveBackup(Bundle state){
-        if(state!=null)pendingDriveUid=state.getString("pendingDriveUid","");
+        if(state!=null){pendingDriveUid=state.getString("pendingDriveUid","");pendingDriveEmail=state.getString("pendingDriveEmail","");}
+        driveAccountPicker=registerForActivityResult(new ActivityResultContracts.StartActivityForResult(),result->{
+            if(result.getResultCode()!=RESULT_OK||result.getData()==null){driveConsentFailed();return;}
+            String type=result.getData().getStringExtra(AccountManager.KEY_ACCOUNT_TYPE);
+            String email=result.getData().getStringExtra(AccountManager.KEY_ACCOUNT_NAME);
+            if(!"com.google".equals(type)||email==null||email.trim().isEmpty()){driveConsentFailed();return;}
+            requestDriveAuthorization(email);
+        });
         driveConsent=registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(),result->{
             if(result.getResultCode()!=RESULT_OK||result.getData()==null){driveConsentFailed();return;}
             try{finishDriveAuthorization(Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(result.getData()));}
@@ -136,12 +161,15 @@ public class BackupExportActivity
             if(checked){
                 showDriveState();
                 new MaterialAlertDialogBuilder(this).setTitle("Enable daily Google Drive backup?")
-                    .setMessage("Full archives include original scans and personal study data. Each successful backup is saved as a new private ZIP file in your signed-in Google Drive account. Backups are not password encrypted.")
-                    .setNegativeButton(android.R.string.cancel,null).setPositiveButton("Connect",(d,w)->requestDriveAuthorization()).show();
+                    .setMessage("Full archives include original scans and personal study data. Each successful backup is saved as a new ZIP file in the Google Drive account you choose. Backups are not password encrypted.")
+                    .setNegativeButton(android.R.string.cancel,null).setPositiveButton("Choose account",(d,w)->chooseDriveAccount()).show();
             }else {DriveAutoBackup.disable(this);showDriveState();}
         });
         binding.buttonDriveBackupNow.setOnClickListener(v->{DriveAutoBackup.runNow(this);Snackbar.make(binding.getRoot(),"Backup queued. Check status here.",Snackbar.LENGTH_SHORT).show();});
-        binding.buttonDriveReconnect.setOnClickListener(v->requestDriveAuthorization());
+        binding.buttonDriveReconnect.setOnClickListener(v->new MaterialAlertDialogBuilder(this)
+            .setTitle("Choose Google Drive account")
+            .setMessage("Full backups include original scans and personal study data. Select the Google account where you want to store them. Existing backups in other accounts stay untouched. ZIP backups are not password encrypted.")
+            .setNegativeButton(android.R.string.cancel,null).setPositiveButton("Choose account",(d,w)->chooseDriveAccount()).show());
         showDriveState();
     }
 
@@ -1038,4 +1066,5 @@ public class BackupExportActivity
         }
     }
 }
+
 
