@@ -88,6 +88,9 @@ public class PracticeActivity extends AppCompatActivity {
         );
 
         setContentView(binding.getRoot());
+        binding.textQuestion.setTextSize(18f);
+        binding.textQuestion.setText(R.string.practice_question_placeholder);
+        binding.textFeedbackExplanation.setTextSize(15f);
 
         studentProfileRepository =
                 new StudentProfileRepository(this);

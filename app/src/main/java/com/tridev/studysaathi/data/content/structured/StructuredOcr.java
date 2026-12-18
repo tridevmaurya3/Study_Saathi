@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
  */
 public final class StructuredOcr {
     private StructuredOcr() {}
-    public enum Kind { HEADING, PARAGRAPH, LIST, VERSE, EQUATION, TABLE, CLOCKS }
+    public enum Kind { HEADING, PARAGRAPH, LIST, VERSE, EQUATION, TABLE, CLOCKS, QUESTION, OPTIONS, NOTE, ACTIVITY, DEFINITION, CAPTION }
     public static final class Block {
         public final Kind kind;
         public final String text;
@@ -20,6 +20,11 @@ public final class StructuredOcr {
         public String displayText() {
             return kind == Kind.PARAGRAPH ? SmartOcrText.paragraph(text)
                     : kind == Kind.HEADING ? SmartOcrText.correct(text) : text;
+        }
+        /** Display-only formatting: never spell-correct accepted source or change symbols. */
+        public String readingText() {
+            if (kind == Kind.HEADING) return text.replaceFirst("^#{1,6}\\s+", "");
+            return text;
         }
         private Block(Kind kind, String text, List<List<String>> rows) {
             this.kind = kind;
@@ -38,6 +43,36 @@ public final class StructuredOcr {
     private static final Pattern HEADING = Pattern.compile("(?iu)^(?:#{1,6}\\s+.+|Saved chapter page \\d+.*|(?:chapter|section|अध्याय|पाठ|उदाहरण|exercise|अभ्यास|भावार्थ|शब्दार्थ|summary|key points)\\b[^।.!?]{0,65}:?)$");
     private static final Pattern PRINTED_HEADING = Pattern.compile("(?iu)^(?:[IVXLCDM]{1,7}\\.\\s+[^।!?]{2,100}|(?:अभ्यास[-– ]?कार्य|पुनरावृत्तिः|Revision|Exercise|Summary|Key points)(?:\\s*[:ः])?|\\([A-Z][a-zA-Z :–-]{3,65}\\))$");
     private static final Pattern LIST = Pattern.compile("^\\s*(?:[0-9०-९]+[.)।:]|[•●▪]|[-–]|\\([a-zA-Zक-ह]\\))\\s+.+");
+    private static final Pattern OPTION = Pattern.compile("(?u)(?:^|\\s)(?:\\([a-dA-Dक-घ]\\)|[a-dA-Dक-घ][.)])\\s+");
+    private static final Pattern NUMBERED_QUESTION = Pattern.compile("(?iu)^\\s*(?:Q\\.?\\s*)?[0-9०-९]+[.)।:]\\s+.+");
+    private static final Pattern QUESTION_VERB = Pattern.compile("(?iu)^(?:Q\\.?\\s*)?[0-9०-९]+[.)।:]\\s+(?:what|which|why|how|when|where|who|define|describe|explain|write|name|list|identify|choose|find|solve|state|give|fill|match|क्यों|क्या|कौन|कैसे|कब|कहाँ|लिखिए|बताइए|समझाइए|कीजिए|किम्|कः|का|कुत्र|कदा|कथम्|लिखत|वदत)(?:\\s|[?।]).*");
+    private static final Pattern NOTE = Pattern.compile("(?iu)^(?:note|remember|good to know|did you know|important|in brief|ध्यान दें|विशेष|नोट|स्मरणीय|महत्त्वपूर्ण)\\s*(?:[:：–-].*|$)");
+    private static final Pattern ACTIVITY = Pattern.compile("(?iu)^(?:activity|experiment|project|example|aim|materials required|procedure|observations?|conclusion|क्रियाकलाप|गतिविधि|प्रयोग|उदाहरण|उद्देश्य|सामग्री|विधि|अवलोकन|निष्कर्ष)\\b(?:\\s+[0-9०-९]+)?(?:\\s*[:：–-].*|\\s+.*|$)");
+    private static final Pattern CAPTION = Pattern.compile("(?iu)^(?:fig(?:ure)?\\.?|diagram|चित्र|आकृति)\\s*[0-9०-९]+(?:[.:-][0-9०-९]+)*(?:\\s+.*|$)");
+    private static final Pattern DEFINITION = Pattern.compile("(?u)^[\\p{L}\\p{M}][\\p{L}\\p{M} /()-]{0,38}[:：]\\s+\\S.*");
+    private static final Pattern TITLE_CASE = Pattern.compile("(?u)^[\\p{Lu}][\\p{L}\\p{M}’-]*(?:\\s+(?:[\\p{Lu}][\\p{L}\\p{M}’-]*|of|the|and|from|in|for|to|a|an|on|with|or)){1,9}$");
+    private static boolean headingCase(String value) {
+        if (value.length() > 90 || value.matches(".*[.!?।॥:：=|].*")) return false;
+        int upper = 0, lower = 0;
+        for (int i=0; i<value.length(); i++) {
+            char ch = value.charAt(i);
+            if (Character.isUpperCase(ch)) upper++;
+            else if (Character.isLowerCase(ch)) lower++;
+        }
+        return (upper >= 4 && lower == 0) || TITLE_CASE.matcher(value).matches();
+    }
+    private static List<String> options(String line) {
+        String v = line.trim();
+        java.util.regex.Matcher m = OPTION.matcher(v);
+        if (!m.find() || m.start() != 0) return Collections.emptyList();
+        ArrayList<Integer> starts = new ArrayList<>();
+        starts.add(m.start());
+        while (m.find()) starts.add(m.start());
+        ArrayList<String> result = new ArrayList<>();
+        for (int i=0; i<starts.size(); i++)
+            result.add(v.substring(starts.get(i), i+1<starts.size()?starts.get(i+1):v.length()).trim());
+        return result;
+    }
     private static List<String> cells(String line) {
         String value = line.trim();
         String[] split;
@@ -133,6 +168,20 @@ public final class StructuredOcr {
                     i = end; continue;
                 }
             }
+            List<String> firstOptions = options(line);
+            if (!firstOptions.isEmpty()) {
+                ArrayList<String> all = new ArrayList<>(firstOptions);
+                int end = i + 1;
+                while (end < lines.length && all.size() < 16) {
+                    List<String> next = options(lines[end]);
+                    if (next.isEmpty()) break;
+                    all.addAll(next); end++;
+                }
+                List<List<String>> rows = new ArrayList<>();
+                for (int k=0; k<all.size(); k+=2) rows.add(new ArrayList<>(all.subList(k,Math.min(k+2,all.size()))));
+                out.add(new Block(Kind.OPTIONS, String.join("\n", Arrays.copyOfRange(lines,i,end)), rows));
+                i=end; continue;
+            }
             Kind kind = classify(line);
             int j = i + 1;
             if (kind == Kind.PARAGRAPH && !standaloneNumeric(line)) {
@@ -152,9 +201,16 @@ public final class StructuredOcr {
         String text = line.trim();
         if (HEADING.matcher(text).matches() || PRINTED_HEADING.matcher(text).matches()
                 || text.matches("^\\([A-Za-z][^()]{2,95}\\)\\s*[0-9०-९]*$")) return Kind.HEADING;
+        if (CAPTION.matcher(text).matches()) return Kind.CAPTION;
+        if (NOTE.matcher(text).matches()) return Kind.NOTE;
+        if (ACTIVITY.matcher(text).matches()) return Kind.ACTIVITY;
+        if (NUMBERED_QUESTION.matcher(text).matches() && (text.endsWith("?") || QUESTION_VERB.matcher(text).matches())) return Kind.QUESTION;
+        if (!options(text).isEmpty()) return Kind.OPTIONS;
         if (LIST.matcher(text).matches()) return Kind.LIST;
-        if (text.endsWith("॥")) return Kind.VERSE;
-        if (text.contains("=") && text.matches(".*[0-9०-९+×÷−^²³].*")) return Kind.EQUATION;
+        if (text.endsWith("॥") || text.endsWith("।") && text.matches(".*\\b[0-9०-९]+\\s*॥")) return Kind.VERSE;
+        if ((text.contains("=") || text.contains("→") || text.contains("⇌")) && text.matches(".*[0-9०-९+×÷−^²³₀-₉].*")) return Kind.EQUATION;
+        if (DEFINITION.matcher(text).matches()) return Kind.DEFINITION;
+        if (headingCase(text)) return Kind.HEADING;
         return Kind.PARAGRAPH;
     }
     public static String html(String raw) {
@@ -181,10 +237,18 @@ public final class StructuredOcr {
                     result.append("</tr>");
                 }
                 result.append("</table></div>");
+            } else if (block.kind == Kind.OPTIONS) {
+                result.append("<div class=\"ocr-options\">");
+                for (List<String> row : block.rows) {
+                    result.append("<div>");
+                    for (String option : row) result.append("<span>").append(escape(option)).append("</span> ");
+                    result.append("</div>");
+                }
+                result.append("</div>");
             } else {
                 String tag = block.kind == Kind.HEADING ? "h3" : "p";
                 result.append("<").append(tag).append(" class=\"ocr-").append(block.kind.name().toLowerCase(java.util.Locale.ROOT)).append("\">")
-                        .append(escape(block.displayText())).append("</").append(tag).append(">");
+                        .append(escape(block.readingText())).append("</").append(tag).append(">");
             }
         }
         return result.toString();

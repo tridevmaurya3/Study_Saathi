@@ -412,7 +412,12 @@ public final class SchoolBookChapterPageReviewActivity
                 (page.getRawOcrText().equals(draft.proposed) ? "Gemini Enhanced · Accepted" : "Gemini draft ready · Review");
         binding.geminiStatus.setText(state + (pages.isEmpty() ? "" : " · " + ready + "/" + pages.size() + " prepared"));
         binding.geminiImprovePage.setText(draft == null ? "Improve This Page" : "Review / Restore");
-        binding.geminiImproveChapter.setText(ready > 0 && ready < pages.size() ? "Resume " + (pages.size() - ready) + " Pages" : "Improve All " + pages.size() + " Pages");
+        if (ready == pages.size() && ready > 0) {
+            binding.geminiImproveChapter.setText("All " + ready + " Ready");
+            binding.geminiImproveChapter.setEnabled(false);
+        } else {
+            binding.geminiImproveChapter.setText(ready > 0 ? "Resume " + (pages.size() - ready) + " Pages" : "Improve All " + pages.size() + " Pages");
+        }
     }
 
     private void confirmGemini(boolean all) {

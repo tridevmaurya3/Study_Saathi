@@ -209,7 +209,7 @@
                 app:strokeColor="@color/ss_outline"
                 app:strokeWidth="1dp">
 
-                <TextView
+                <com.tridev.studysaathi.ui.widget.StructuredOcrView
                     android:id="@+id/textQuestion"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -327,7 +327,7 @@
                         android:textSize="17sp"
                         android:textStyle="bold" />
 
-                    <TextView
+                    <com.tridev.studysaathi.ui.widget.StructuredOcrView
                         android:id="@+id/textFeedbackExplanation"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"

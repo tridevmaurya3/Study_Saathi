@@ -162,12 +162,16 @@ public final class SmartExamActivity extends AppCompatActivity {
         });
     }
     private String clock(long secs){return String.format(Locale.ROOT,"%02d:%02d",secs/60,secs%60);}
+    private com.tridev.studysaathi.ui.widget.StructuredOcrView structured(String value,float size) {
+        com.tridev.studysaathi.ui.widget.StructuredOcrView view=new com.tridev.studysaathi.ui.widget.StructuredOcrView(this);
+        view.setTextSize(size);view.setText(value);return view;
+    }
     private void showQuestion(){
         if(session==null||session.submitted)return;if(session.remaining(SystemClock.elapsedRealtime())==0){finishExam();return;}
         main.removeCallbacks(tick);screen(session.subject+" • "+session.chapter);int index=session.index;ExamRules.Question q=session.questions.get(index);
         LinearLayout stats=card(R.color.ss_surface),statsRow=row();timer=label(clock(session.remaining(SystemClock.elapsedRealtime())),22,true,R.color.ss_text_primary);cell(statsRow,timer,4);cell(statsRow,label("Question "+(index+1)+" / "+session.questions.size(),14,true,R.color.ss_text_primary),4);cell(statsRow,label(session.total()+" marks",15,true,R.color.ss_primary),0);add(stats,statsRow,0);
         ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(session.questions.size());progress.setProgress(index+1);add(stats,progress,6);add(body,stats,0);
-        LinearLayout question=card(R.color.ss_surface);LinearLayout qHeader=row();cell(qHeader,label("Question "+(index+1),18,true,R.color.ss_primary),0);qHeader.addView(label(q.marks+" marks",15,true,R.color.ss_primary));add(question,qHeader,0);add(question,label(q.text,18,true,R.color.ss_text_primary),12);
+        LinearLayout question=card(R.color.ss_surface);LinearLayout qHeader=row();cell(qHeader,label("Question "+(index+1),18,true,R.color.ss_primary),0);qHeader.addView(label(q.marks+" marks",15,true,R.color.ss_primary));add(question,qHeader,0);add(question,structured(q.text,18),12);
         if(!q.options.isEmpty()){
             RadioGroup group=new RadioGroup(this);for(String option:q.options){RadioButton radio=new RadioButton(this);radio.setId(View.generateViewId());radio.setText(option);radio.setTextSize(17);radio.setMinHeight(dp(50));radio.setTextColor(c(R.color.ss_text_primary));group.addView(radio,new RadioGroup.LayoutParams(-1,-2));if(option.equals(session.answers[index]))radio.setChecked(true);}
             group.setOnCheckedChangeListener((g,id)->{RadioButton radio=g.findViewById(id);if(radio!=null)session.answer(index,radio.getText().toString(),SystemClock.elapsedRealtime());});add(question,group,8);
@@ -189,11 +193,11 @@ public final class SmartExamActivity extends AppCompatActivity {
         add(body,label("Answer review",20,true,R.color.ss_text_primary),10);
         for(int i=0;i<session.questions.size();i++){if(onlyMistakes&&session.correct(i))continue;ExamRules.Question q=session.questions.get(i);LinearLayout item=card(R.color.ss_surface);
             add(item,label("Question "+(i+1)+"   •   "+(session.pending(i)?"Review":(session.correct(i)?q.marks:0)+"/"+q.marks+" marks"),16,true,R.color.ss_primary),0);
-            add(item,label(q.text,17,true,R.color.ss_text_primary),6);
+            add(item,structured(q.text,17),6);
             TextView chosen=label("Your answer: "+(session.answered(i)?session.answers[i]:"Not answered"),15,false,R.color.ss_text_primary);
             chosen.setPadding(dp(8),dp(6),dp(8),dp(6));chosen.setBackground(shape(session.correct(i)?R.color.ss_green_soft:R.color.ss_surface_soft,0,10));add(item,chosen,6);
             TextView correct=label("Correct answer: "+q.correct,15,true,R.color.ss_text_primary);correct.setPadding(dp(8),dp(6),dp(8),dp(6));correct.setBackground(shape(R.color.ss_green_soft,0,10));add(item,correct,5);
-            add(item,label("Explanation: "+q.explanation,14,false,R.color.ss_text_primary),6);add(item,label(q.page>0?"Chapter evidence • Page "+q.page:"Approved chapter summary",13,true,R.color.ss_primary),4);add(item,label(q.evidence,13,false,R.color.ss_text_secondary),3);add(body,item,6);
+            add(item,structured("Explanation: "+q.explanation,14),6);add(item,label(q.page>0?"Chapter evidence • Page "+q.page:"Approved chapter summary",13,true,R.color.ss_primary),4);add(item,structured(q.evidence,13),3);add(body,item,6);
         }
         LinearLayout actions=row();cell(actions,button(onlyMistakes?"All answers":"Review mistakes",false,()->{onlyMistakes=!onlyMistakes;showResult();}),6);cell(actions,button("Retake test",true,()->{preferredSubject=session.subject;preferredChapter=session.chapter;session=null;onlyMistakes=false;showSetup();if(profile!=null)loadSubjects();else loadProfile();}),0);add(root,actions,5);
     }
