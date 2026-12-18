@@ -389,6 +389,7 @@ public class ParentDashboardActivity
 
         binding.parentNavigationDrawer.buttonDrawerDoubts.setOnClickListener(view ->
                 openFromDrawer(DoubtHistoryActivity.class));
+        binding.parentNavigationDrawer.buttonDrawerStudyNotes.setOnClickListener(view -> openFromDrawer(SharedStudyNotesActivity.class));
 
         binding.parentNavigationDrawer.buttonDrawerGoals.setOnClickListener(view ->
                 openParentControlFromDrawer(SettingsActivity.class));
@@ -1468,3 +1469,4 @@ public class ParentDashboardActivity
         }
     }
 }
+

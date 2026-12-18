@@ -287,6 +287,10 @@ public final class StudyOverlayBubbleService extends Service {
         TextView size = headerAction("Aa");
         size.setContentDescription("चैट का फ़ॉन्ट साइज़");
         header.addView(size);
+        TextView notesButton = headerAction("▤");
+        notesButton.setContentDescription("Floating Study Notes");
+        header.addView(notesButton);
+        notesButton.setOnClickListener(v -> { if (panel == null || !hasReadyScope() || !canSelectScope()) return; FloatingStudyNotesPanel.open(this, panel, scopeSheet.selection(), () -> hasReadyScope() && canSelectScope()); });
         size.setOnClickListener(v -> StudyChatControls.showTextSize(v, this::refreshChatTextSize));
         header.addView(minimize);
         header.addView(close);
@@ -2037,3 +2041,4 @@ public final class StudyOverlayBubbleService extends Service {
         }
     }
 }
+

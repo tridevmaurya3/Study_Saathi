@@ -21,6 +21,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <queries>
         <intent>
@@ -284,7 +286,9 @@
 
         <activity android:name=".DoubtBoxActivity" android:exported="false" />
         <activity android:name=".FocusTimerActivity" android:exported="false" />
-        <receiver android:name=".data.notes.StudyNoteReminder" android:exported="false" />
+        <activity android:name=".StudyNoteAlarmActivity" android:exported="false" />
+        <activity android:name=".SharedStudyNotesActivity" android:exported="false" />
+        <receiver android:name=".data.notes.StudyNoteReminder" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter></receiver>
         <receiver android:name=".FocusTimerReminderReceiver" android:exported="false" />
         <activity
             android:name=".DashboardActivity"

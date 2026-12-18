@@ -152,6 +152,22 @@
             app:icon="@drawable/ic_study_ai" />
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/buttonDrawerStudyNotes"
+            style="@style/Widget.StudySaathi.Button.Outlined"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginTop="5dp"
+            android:layout_marginEnd="12dp"
+            android:gravity="start|center_vertical"
+            android:text="Shared Study Notes"
+            android:textAllCaps="false"
+            app:backgroundTint="@color/ss_purple_soft"
+            app:strokeColor="@color/ss_purple_border"
+            android:tag="study_drawer_row_2"
+            app:icon="@drawable/ic_study_ai" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/buttonDrawerGoals"
             style="@style/Widget.StudySaathi.Button.Outlined"
             android:layout_width="match_parent"
@@ -292,3 +308,4 @@
 
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>
+
