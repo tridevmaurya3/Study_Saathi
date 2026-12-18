@@ -182,6 +182,7 @@ public final class StudySaathiApplication
         final int bottomInsetTypes = WindowInsetsCompat.Type.systemBars()
                 | WindowInsetsCompat.Type.displayCutout()
                 | ((activity instanceof ManualSchoolBookChapterActivity
+                        || activity instanceof SmartExamActivity
                         || activity instanceof AskStudySaathiActivity
                         || activity instanceof StudentProfileActivity
                         || activity instanceof ChapterNotesActivity)
@@ -225,7 +226,8 @@ public final class StudySaathiApplication
     @Override
     public void onActivityResumed(@NonNull Activity activity) {
         if (activity instanceof androidx.appcompat.app.AppCompatActivity) {
-            SmartAiCompanionController.attach(activity);
+            if (!(activity instanceof SmartExamActivity) && !SmartExamActivity.isExamRunning())
+                SmartAiCompanionController.attach(activity);
             com.tridev.studysaathi.ui.StudyPageChrome.apply(
                     (androidx.appcompat.app.AppCompatActivity) activity);
         }
@@ -239,7 +241,8 @@ public final class StudySaathiApplication
     public void onActivityStopped(@NonNull Activity activity) {
         if (isOverlayAttachmentActivity(activity)) return;
         visibleActivityCount = Math.max(0, visibleActivityCount - 1);
-        if (visibleActivityCount == 0 && com.tridev.studysaathi.overlay.FloatingAiPreference.enabled(this)
+        if (visibleActivityCount == 0 && !SmartExamActivity.isExamRunning()
+                && com.tridev.studysaathi.overlay.FloatingAiPreference.enabled(this)
                 && Settings.canDrawOverlays(this)) {
             StudyOverlayBubbleService.start(this);
         }

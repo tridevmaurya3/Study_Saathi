@@ -3519,7 +3519,7 @@ public class AskStudySaathiActivity
                         adaptiveLevel.getRequestValue(),
                         misconception.getRequestContext(),
                         learningStyle.getRequestValue(), true
-                );
+                ).withExamProfileId(activeStudentProfile.getProfileId());
 
         if (questionImageUri == null) {
             sendSmartAiRequest(

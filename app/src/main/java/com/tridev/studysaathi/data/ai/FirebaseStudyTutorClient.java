@@ -311,6 +311,27 @@ public final class FirebaseStudyTutorClient {
             return;
         }
 
+        // Timed exams must never be treated as ordinary chat answers.
+        if (com.tridev.studysaathi.SmartExamActivity.isExamRunning()) {
+            mainExecutor.execute(() -> callback.onSuccess(SmartTutorAnswerResult.fromLocalFallback(
+                    "Submit the active Smart Exam before asking the tutor.")));
+            return;
+        }
+        if (questionImage == null && audio == null
+                && com.tridev.studysaathi.data.exam.ExamRules.isExamRequest(request.getQuestion())) {
+            mainExecutor.execute(() -> {
+                try {
+                    com.tridev.studysaathi.SmartExamActivity.open(applicationContext, request);
+                    callback.onSuccess(SmartTutorAnswerResult.fromLocalFallback(
+                            "Smart Exam: choose questions, total marks and duration. Answers remain hidden until submission."));
+                } catch (RuntimeException unavailable) {
+                    callback.onSuccess(SmartTutorAnswerResult.fromLocalFallback(
+                            "Open Study Saathi in the foreground to start Smart Exam. No answers have been revealed."));
+                }
+            });
+            return;
+        }
+
         boolean imageAttached =
                 questionImage != null;
         boolean mediaAttached = imageAttached || audio != null;
@@ -2357,6 +2378,10 @@ public final class FirebaseStudyTutorClient {
         private final String learningStyle;
 
         private final boolean useOnlyProvidedConversation;
+        private long examProfileId;
+        public TutorRequest withExamProfileId(long id) { examProfileId=id; return this; }
+        public long getExamProfileId() { return examProfileId; }
+
 
         public TutorRequest(
                 @Nullable String studentName,

@@ -262,6 +262,10 @@
             android:name=".RevisionActivity"
             android:exported="false" />
 
+        <activity android:name=".SmartExamActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <activity
             android:name=".LessonActivity"
             android:exported="false" />
@@ -327,3 +331,4 @@
     </application>
 
 </manifest>
+

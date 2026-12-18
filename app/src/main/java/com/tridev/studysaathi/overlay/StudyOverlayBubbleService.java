@@ -1470,7 +1470,7 @@ public final class StudyOverlayBubbleService extends Service {
                         subject, chapter, finalPrompt,
                         OverlayConversationContext.forRequest(memory, shownQuestion), reference, adaptiveLevel.getRequestValue(),
                         misconception.getRequestContext(),
-                        learningStyle.getRequestValue(), true);
+                        learningStyle.getRequestValue(), true).withExamProfileId(profile.getProfileId());
 
         FirebaseStudyTutorClient.TutorResultCallback callback =
                 new FirebaseStudyTutorClient.TutorResultCallback() {

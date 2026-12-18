@@ -243,6 +243,7 @@ public class LessonActivity extends AppCompatActivity {
         binding.cardExplanation.setVisibility(View.GONE);
         setOptionalLessonSectionsVisible(false);
         binding.buttonPractice.setVisibility(View.GONE);
+        findViewById(R.id.buttonStartExam).setVisibility(View.GONE);
         binding.cardSmartReview.setVisibility(View.GONE);
         binding.buttonCompleteLesson.setVisibility(View.GONE);
         showBookmarkUnavailable();
@@ -272,6 +273,7 @@ public class LessonActivity extends AppCompatActivity {
         setOptionalLessonSectionsVisible(source.approvedSummary != null);
         binding.structuredPageNavigation.setVisibility(source.approvedSummary == null && !source.readingPages.isEmpty() ? View.VISIBLE : View.GONE);
         binding.buttonPractice.setVisibility(source.hasReadableText() ? View.VISIBLE : View.GONE);
+        findViewById(R.id.buttonStartExam).setVisibility(source.hasReadableText()?View.VISIBLE:View.GONE);
         binding.buttonCompleteLesson.setVisibility(source.hasReadableText() ? View.VISIBLE : View.GONE);
         if (source.approvedSummary != null) {
             binding.textExplanationHeading.setText(R.string.easy_explanation);
@@ -438,6 +440,7 @@ public class LessonActivity extends AppCompatActivity {
         binding.cardSmartReview.setVisibility(View.GONE);
         setOptionalLessonSectionsVisible(false);
         binding.buttonPractice.setVisibility(View.GONE);
+        findViewById(R.id.buttonStartExam).setVisibility(View.GONE);
         binding.buttonPractice.setEnabled(true);
         binding.buttonCompleteLesson.setVisibility(View.GONE);
         binding.buttonCompleteLesson.setEnabled(false);
@@ -492,6 +495,14 @@ public class LessonActivity extends AppCompatActivity {
         );
 
         binding.buttonPractice.setOnClickListener(view -> generateSmartReview());
+        findViewById(R.id.buttonStartExam).setOnClickListener(view -> {
+            if(source==null||!source.hasReadableText()||activeProfileId<=0)return;
+            FirebaseStudyTutorClient.TutorRequest request=new FirebaseStudyTutorClient.TutorRequest(
+                    activeStudentName,educationBoard,studentClass,"Hinglish",subjectName,chapterTitle,
+                    "timed mock test","","","Standard","","Balanced",true).withExamProfileId(activeProfileId);
+            SmartExamActivity.open(this,request);
+        });
+
         binding.structuredPrevious.setOnClickListener(view -> { readingPageIndex--; showReadingPage(); });
         binding.structuredNext.setOnClickListener(view -> { readingPageIndex++; showReadingPage(); });
         binding.structuredPageIndex.setOnClickListener(view -> openReadingPageIndex());
@@ -1714,4 +1725,5 @@ public class LessonActivity extends AppCompatActivity {
         ENGLISH
     }
 }
+
 
