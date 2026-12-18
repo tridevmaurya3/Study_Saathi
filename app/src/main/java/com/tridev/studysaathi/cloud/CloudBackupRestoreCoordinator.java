@@ -37,7 +37,7 @@ public final class CloudBackupRestoreCoordinator {
             ".tmp";
 
     private static final int MAX_BACKUP_BYTES =
-            25 * 1024 * 1024;
+            CloudBackupLimits.MAX_RAW_BYTES;
 
     private static final int FILE_OVERWRITE_BUFFER_SIZE =
             8 * 1024;
@@ -183,7 +183,7 @@ public final class CloudBackupRestoreCoordinator {
 
                     throw new CloudRestorePreparationException(
                             "Downloaded cloud backup exceeds "
-                                    + "the supported 25 MB limit."
+                                    + "the supported 96 MiB limit."
                     );
                 }
 

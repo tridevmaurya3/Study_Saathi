@@ -70,7 +70,7 @@ public final class EncryptedCloudBackupDownloader {
             "study_saathi_cloud_state";
 
     private static final int MAX_RAW_JSON_BYTES =
-            25 * 1024 * 1024;
+            CloudBackupLimits.MAX_RAW_BYTES;
 
     private static final int MAX_ENCODED_CHARACTERS =
             CloudBackupPayloadBuilder.MAX_CHUNK_COUNT
@@ -202,11 +202,11 @@ public final class EncryptedCloudBackupDownloader {
                                 return;
                             }
 
-                            downloadEncryptedChunks(
-                                    latestBackupReference,
-                                    metadata,
-                                    session
-                            );
+                            try {
+                                downloadEncryptedChunks(
+                                    CloudBackupUploader.chunkParent(latestBackupReference, metadataSnapshot),
+                                    metadata, session);
+                            } catch(Exception invalid){ session.fail(invalid); }
                         }
                 )
                 .addOnFailureListener(
@@ -1879,7 +1879,7 @@ public final class EncryptedCloudBackupDownloader {
                     throw new IOException(
                             "Decompressed cloud backup "
                                     + "exceeds the supported "
-                                    + "25 MB limit."
+                                    + "96 MiB limit."
                     );
                 }
 
@@ -2643,4 +2643,5 @@ public final class EncryptedCloudBackupDownloader {
         }
     }
 }
+
 

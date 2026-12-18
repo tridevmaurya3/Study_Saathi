@@ -80,17 +80,8 @@ public final class EncryptedCloudBackupPayloadBuilder {
                             applicationContext
                     ).build();
 
-            String compressedBase64 =
-                    joinSourceChunks(
-                            sourcePayload.getChunks(),
-                            sourcePayload
-                                    .getEncodedCharacters()
-                    );
-
-            compressedBackupBytes =
-                    decodeCompressedBackup(
-                            compressedBase64
-                    );
+            compressedBackupBytes = decodeCompressedBackup(sourcePayload.getChunks(),
+                    sourcePayload.getEncodedCharacters(), sourcePayload.getCompressedBytes());
 
             validateSourceCompressedPayload(
                     sourcePayload,
@@ -117,31 +108,11 @@ public final class EncryptedCloudBackupPayloadBuilder {
                     encryptedPayload
                             .getEncryptedBytes();
 
-            String encryptedBase64 =
-                    Base64.encodeToString(
-                            encryptedBackupBytes,
-                            Base64.NO_WRAP
-                    );
-
-            if (encryptedBase64.isEmpty()) {
-                throw new EncryptedPayloadBuildException(
-                        "Encrypted cloud payload is empty."
-                );
-            }
-
-            if (encryptedBase64.length()
-                    > MAX_ENCODED_CHARACTERS) {
-
-                throw new EncryptedPayloadBuildException(
-                        "Encrypted cloud payload exceeds "
-                                + "the supported Firestore size."
-                );
-            }
-
-            List<String> encryptedChunks =
-                    splitIntoChunks(
-                            encryptedBase64
-                    );
+            List<String> encryptedChunks = splitIntoChunks(encryptedBackupBytes);
+            int encodedCharacters = 0;
+            for (String chunk : encryptedChunks) encodedCharacters += chunk.length();
+            if (encodedCharacters <= 0 || encodedCharacters > MAX_ENCODED_CHARACTERS)
+                throw new EncryptedPayloadBuildException("Encrypted cloud payload exceeds the supported size.");
 
             if (encryptedChunks.size()
                     > CloudBackupPayloadBuilder
@@ -204,7 +175,7 @@ public final class EncryptedCloudBackupPayloadBuilder {
                             .getCompressedBytes(),
                     encryptedPayload
                             .getEncryptedByteCount(),
-                    encryptedBase64.length(),
+                    encodedCharacters,
                     encryptedChunks,
                     overview
             );
@@ -245,102 +216,31 @@ public final class EncryptedCloudBackupPayloadBuilder {
     }
 
     @NonNull
-    private String joinSourceChunks(
-            @NonNull List<String> sourceChunks,
-            int expectedCharacterCount
-    ) throws EncryptedPayloadBuildException {
-
-        if (sourceChunks.isEmpty()) {
-            throw new EncryptedPayloadBuildException(
-                    "Compressed cloud backup chunks "
-                            + "are unavailable."
-            );
-        }
-
-        if (sourceChunks.size()
-                > CloudBackupPayloadBuilder
-                .MAX_CHUNK_COUNT) {
-
-            throw new EncryptedPayloadBuildException(
-                    "Compressed cloud backup has an "
-                            + "invalid chunk count."
-            );
-        }
-
-        StringBuilder payloadBuilder =
-                new StringBuilder(
-                        Math.max(
-                                expectedCharacterCount,
-                                0
-                        )
-                );
-
-        for (String sourceChunk
-                : sourceChunks) {
-
-            if (sourceChunk == null
-                    || sourceChunk.isEmpty()) {
-
-                throw new EncryptedPayloadBuildException(
-                        "Compressed cloud backup contains "
-                                + "an empty chunk."
-                );
-            }
-
-            if (sourceChunk.length()
-                    > CloudBackupPayloadBuilder
-                    .CHUNK_CHARACTER_LIMIT) {
-
-                throw new EncryptedPayloadBuildException(
-                        "Compressed cloud backup chunk "
-                                + "exceeds the supported size."
-                );
-            }
-
-            if (payloadBuilder.length()
-                    + sourceChunk.length()
-                    > MAX_ENCODED_CHARACTERS) {
-
-                throw new EncryptedPayloadBuildException(
-                        "Compressed cloud backup payload "
-                                + "exceeds the supported size."
-                );
-            }
-
-            payloadBuilder.append(
-                    sourceChunk
-            );
-        }
-
-        if (payloadBuilder.length()
-                != expectedCharacterCount) {
-
-            throw new EncryptedPayloadBuildException(
-                    "Compressed cloud backup length "
-                            + "does not match its metadata."
-            );
-        }
-
-        return payloadBuilder.toString();
-    }
-
-    @NonNull
-    private byte[] decodeCompressedBackup(
-            @NonNull String compressedBase64
-    ) throws EncryptedPayloadBuildException {
-
+    private byte[] decodeCompressedBackup(List<String> chunks, int expectedCharacters, int expectedBytes)
+            throws EncryptedPayloadBuildException {
+        if (!CloudBackupLimits.validCount(chunks.size()) || expectedBytes <= 0
+                || expectedBytes > CloudBackupLimits.MAX_RAW_BYTES
+                || expectedCharacters <= 0 || expectedCharacters > MAX_ENCODED_CHARACTERS)
+            throw new EncryptedPayloadBuildException("Invalid compressed cloud backup size.");
+        byte[] result = new byte[expectedBytes];
+        int offset = 0, characters = 0;
         try {
-            return Base64.decode(
-                    compressedBase64,
-                    Base64.NO_WRAP
-            );
-
-        } catch (IllegalArgumentException exception) {
-            throw new EncryptedPayloadBuildException(
-                    "Compressed cloud backup contains "
-                            + "invalid Base64 data.",
-                    exception
-            );
+            for (String chunk : chunks) {
+                if (chunk == null || chunk.isEmpty() || chunk.length() > CloudBackupLimits.CHUNK_CHARACTERS)
+                    throw new IllegalArgumentException("Invalid chunk.");
+                characters += chunk.length();
+                byte[] decoded = Base64.decode(chunk, Base64.NO_WRAP);
+                if (decoded.length > result.length - offset) throw new IllegalArgumentException("Invalid length.");
+                System.arraycopy(decoded, 0, result, offset, decoded.length);
+                offset += decoded.length;
+                Arrays.fill(decoded, (byte) 0);
+            }
+            if (offset != result.length || characters != expectedCharacters)
+                throw new IllegalArgumentException("Invalid length.");
+            return result;
+        } catch (IllegalArgumentException invalid) {
+            Arrays.fill(result, (byte) 0);
+            throw new EncryptedPayloadBuildException("Compressed cloud backup length or Base64 is invalid.", invalid);
         }
     }
 
@@ -396,35 +296,13 @@ public final class EncryptedCloudBackupPayloadBuilder {
     }
 
     @NonNull
-    private List<String> splitIntoChunks(
-            @NonNull String encryptedBase64
-    ) {
-        List<String> chunks =
-                new ArrayList<>();
-
-        int startIndex = 0;
-
-        while (startIndex
-                < encryptedBase64.length()) {
-
-            int endIndex =
-                    Math.min(
-                            startIndex
-                                    + CloudBackupPayloadBuilder
-                                    .CHUNK_CHARACTER_LIMIT,
-                            encryptedBase64.length()
-                    );
-
-            chunks.add(
-                    encryptedBase64.substring(
-                            startIndex,
-                            endIndex
-                    )
-            );
-
-            startIndex = endIndex;
+    private List<String> splitIntoChunks(byte[] encryptedBytes) {
+        List<String> chunks = new ArrayList<>();
+        int bytesPerChunk = CloudBackupLimits.CHUNK_CHARACTERS / 4 * 3;
+        for (int offset = 0; offset < encryptedBytes.length; offset += bytesPerChunk) {
+            chunks.add(Base64.encodeToString(encryptedBytes, offset,
+                    Math.min(bytesPerChunk, encryptedBytes.length - offset), Base64.NO_WRAP));
         }
-
         return chunks;
     }
 

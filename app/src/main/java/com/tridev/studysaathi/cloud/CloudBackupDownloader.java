@@ -57,7 +57,7 @@ public final class CloudBackupDownloader {
             "cloud_firestore";
 
     private static final int MAX_RAW_JSON_BYTES =
-            25 * 1024 * 1024;
+            CloudBackupLimits.MAX_RAW_BYTES;
 
     private static final int MAX_ENCODED_CHARACTERS =
             CloudBackupPayloadBuilder.MAX_CHUNK_COUNT
@@ -169,12 +169,10 @@ public final class CloudBackupDownloader {
                                 return;
                             }
 
-                            downloadBackupChunks(
-                                    firebaseUser,
-                                    metadata,
-                                    latestBackupReference,
-                                    callback
-                            );
+                            try {
+                                downloadBackupChunks(firebaseUser, metadata,
+                                    CloudBackupUploader.chunkParent(latestBackupReference, metadataSnapshot), callback);
+                            } catch(Exception invalid){ dispatchError(callback, invalid); }
                         }
                 )
                 .addOnFailureListener(
@@ -1234,7 +1232,7 @@ public final class CloudBackupDownloader {
                     throw new IOException(
                             "Decompressed cloud backup "
                                     + "exceeds the supported "
-                                    + "25 MB limit."
+                                    + "96 MiB limit."
                     );
                 }
 
@@ -1773,3 +1771,4 @@ public final class CloudBackupDownloader {
         }
     }
 }
+

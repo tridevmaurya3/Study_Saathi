@@ -3,6 +3,11 @@ package com.tridev.studysaathi.cloud;
 import androidx.annotation.NonNull;
 
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.android.gms.tasks.Task;
+import com.google.android.gms.tasks.Tasks;
+import android.os.Handler;
+import android.os.Looper;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
@@ -20,6 +25,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.Objects;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 public final class CloudBackupUploader {
 
@@ -47,13 +56,30 @@ public final class CloudBackupUploader {
     private static final int LEGACY_PAYLOAD_FORMAT_VERSION =
             1;
 
-    /*
-     * Firestore allows up to 500 writes in a batch.
-     * This lower limit leaves room for field transforms
-     * such as FieldValue.serverTimestamp().
-     */
-    private static final int MAX_SAFE_BATCH_OPERATIONS =
-            450;
+    private static final String GENERATIONS = "generations";
+    private static final long ABANDONED_AGE_MS = 24L * 60L * 60L * 1000L;
+    private static final ExecutorService TRANSFERS = Executors.newSingleThreadExecutor();
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
+    private static <T> T await(Task<T> task) throws Exception {
+        return Tasks.await(task, 120, TimeUnit.SECONDS);
+    }
+    private static String id(DocumentSnapshot snapshot) {
+        return snapshot.exists() ? snapshot.getString("backup_id") : null;
+    }
+    private static void requireAccount(String uid) {
+        FirebaseUser user=FirebaseAuth.getInstance().getCurrentUser();
+        if(user==null||!user.isEmailVerified()||!uid.equals(user.getUid()))
+            throw new IllegalStateException("Cloud account changed during backup operation.");
+    }
+    /** A legacy manifest has its chunks under latest; v2 points to an immutable generation. */
+    public static DocumentReference chunkParent(DocumentReference latest, DocumentSnapshot metadata) {
+        String storage=metadata.getString("chunk_storage");
+        if(!CloudBackupLimits.usesGeneration(storage))return latest;
+        String id=metadata.getString("backup_id");
+        if(!CloudBackupLimits.safeGenerationId(id))throw new IllegalArgumentException("Invalid backup generation ID.");
+        return latest.collection(GENERATIONS).document(id);
+    }
 
     private final FirebaseFirestore firestore;
 
@@ -63,39 +89,69 @@ public final class CloudBackupUploader {
     }
 
     public void deleteLatestBackup(
-            @NonNull FirebaseUser firebaseUser,
-            @NonNull DeleteCallback callback
-    ) {
-        Exception accountError = validateVerifiedUser(firebaseUser);
-        if (accountError != null) {
-            callback.onError(accountError);
-            return;
+            @NonNull FirebaseUser firebaseUser, @NonNull DeleteCallback callback) {
+        Exception error=validateVerifiedUser(firebaseUser);
+        if(error!=null){callback.onError(error);return;}
+        String uid=firebaseUser.getUid();
+        TRANSFERS.execute(()->{
+            try {
+                requireAccount(uid);
+                DocumentReference latest=getLatestBackupReference(uid);
+                DocumentSnapshot before=await(latest.get(Source.SERVER));
+                String expected=id(before);
+                QuerySnapshot generations=await(latest.collection(GENERATIONS).get(Source.SERVER));
+                // Snapshot the legacy docs before removing the manifest; other devices may be uploading.
+                QuerySnapshot legacy=await(latest.collection(COLLECTION_CHUNKS).get(Source.SERVER));
+                requireAccount(uid);
+                await(firestore.runTransaction(transaction->{
+                    requireAccount(uid);
+                    DocumentSnapshot current=transaction.get(latest);
+                    if(!Objects.equals(expected,id(current)))throw new IllegalStateException("Cloud backup changed; retry deletion.");
+                    transaction.delete(latest);
+                    return null;
+                }));
+                deleteChunkDocuments(legacy.getDocuments(),uid);
+                for(DocumentSnapshot generation:generations.getDocuments())
+                    deleteGeneration(generation.getReference(),generation.getLong("chunk_count"),uid);
+                MAIN.post(callback::onSuccess);
+            } catch(Exception failure){MAIN.post(()->callback.onError(failure));}
+        });
+    }
+
+    private void deleteChunkDocuments(List<DocumentSnapshot> documents,String uid)throws Exception {
+        for(int offset=0;offset<documents.size();offset+=CloudBackupLimits.CHUNKS_PER_BATCH){
+            requireAccount(uid);WriteBatch batch=firestore.batch();
+            int end=CloudBackupLimits.endOfBatch(offset,documents.size());
+            for(int i=offset;i<end;i++)batch.delete(documents.get(i).getReference());
+            await(batch.commit());
         }
-
-        DocumentReference latestBackup =
-                getLatestBackupReference(firebaseUser.getUid());
-
-        latestBackup.collection(COLLECTION_CHUNKS)
-                .get()
-                .addOnSuccessListener(snapshot -> {
-                    int requiredOperations = snapshot.size() + 1;
-                    if (requiredOperations > MAX_SAFE_BATCH_OPERATIONS) {
-                        callback.onError(new IllegalStateException(
-                                "Cloud backup contains too many parts to delete safely."
-                        ));
-                        return;
-                    }
-
-                    WriteBatch batch = firestore.batch();
-                    for (DocumentSnapshot chunk : snapshot.getDocuments()) {
-                        batch.delete(chunk.getReference());
-                    }
-                    batch.delete(latestBackup);
-                    batch.commit()
-                            .addOnSuccessListener(unused -> callback.onSuccess())
-                            .addOnFailureListener(callback::onError);
-                })
-                .addOnFailureListener(callback::onError);
+    }
+    private void deleteGeneration(DocumentReference generation,Long count,String uid)throws Exception {
+        // Claim deletion atomically against publication. A late uploader must not publish a removed generation.
+        DocumentReference latest=generation.getParent().getParent();
+        requireAccount(uid);
+        Boolean claimed=await(firestore.runTransaction(transaction->{
+            requireAccount(uid);
+            DocumentSnapshot current=transaction.get(latest);
+            DocumentSnapshot marker=transaction.get(generation);
+            if(generation.getId().equals(id(current)))return false;
+            if(marker.exists())transaction.update(generation,"deleting",true);
+            return true;
+        }));
+        if(!Boolean.TRUE.equals(claimed))return;
+        if(count!=null&&count>0&&count<=CloudBackupLimits.MAX_CHUNKS){
+            int n=count.intValue();
+            for(int offset=0;offset<n;offset+=CloudBackupLimits.CHUNKS_PER_BATCH){
+                requireAccount(uid);WriteBatch batch=firestore.batch();
+                for(int i=offset;i<CloudBackupLimits.endOfBatch(offset,n);i++)
+                    batch.delete(generation.collection(COLLECTION_CHUNKS).document(createChunkDocumentId(i)));
+                await(batch.commit());
+            }
+        }else{
+            QuerySnapshot chunks=await(generation.collection(COLLECTION_CHUNKS).get(Source.SERVER));
+            deleteChunkDocuments(chunks.getDocuments(),uid);
+        }
+        requireAccount(uid);await(generation.delete());
     }
 
     /**
@@ -270,208 +326,99 @@ public final class CloudBackupUploader {
 
     private void loadExistingChunksAndUpload(
             @NonNull FirebaseUser firebaseUser,
-            @NonNull PreparedUpload preparedUpload,
-            @NonNull UploadCallback callback
-    ) {
-        String userId =
-                firebaseUser.getUid();
-
-        DocumentReference latestBackupReference =
-                getLatestBackupReference(
-                        userId
-                );
-
-        CollectionReference chunksReference =
-                latestBackupReference.collection(
-                        COLLECTION_CHUNKS
-                );
-
-        /*
-         * Always inspect the server copy so abandoned
-         * or old chunk documents can be removed safely.
-         */
-        chunksReference
-                .get(Source.SERVER)
-                .addOnSuccessListener(
-                        existingChunkSnapshot ->
-                                replaceCloudBackup(
-                                        preparedUpload,
-                                        latestBackupReference,
-                                        chunksReference,
-                                        existingChunkSnapshot,
-                                        callback
-                                )
-                )
-                .addOnFailureListener(
-                        callback::onError
-                );
+            @NonNull PreparedUpload payload,
+            @NonNull UploadCallback callback) {
+        String uid=firebaseUser.getUid();
+        TRANSFERS.execute(()->{
+            DocumentReference latest=getLatestBackupReference(uid);
+            DocumentReference generation=null;
+            try {
+                requireAccount(uid);
+                if(!CloudBackupLimits.safeGenerationId(payload.backupId)
+                        ||!CloudBackupLimits.validCount(payload.chunkDocuments.size()))
+                    throw new IllegalArgumentException("Invalid cloud backup generation.");
+                DocumentSnapshot before=await(latest.get(Source.SERVER));
+                String expected=id(before);
+                // Never modify an already published generation, even when a caller retries the same payload.
+                if(payload.backupId.equals(expected)){
+                    throw new IllegalStateException("This backup was already published. Create a new backup.");
+                }
+                generation=latest.collection(GENERATIONS).document(payload.backupId);
+                Map<String,Object> stage=new HashMap<>();
+                stage.put("owner_uid",uid);
+                stage.put("backup_id",payload.backupId);
+                stage.put("chunk_count",payload.chunkDocuments.size());
+                stage.put("created_at",FieldValue.serverTimestamp());
+                await(generation.set(stage));
+                for(int offset=0;offset<payload.chunkDocuments.size();offset+=CloudBackupLimits.CHUNKS_PER_BATCH){
+                    requireAccount(uid);
+                    WriteBatch batch=firestore.batch();
+                    int end=CloudBackupLimits.endOfBatch(offset,payload.chunkDocuments.size());
+                    for(int i=offset;i<end;i++)
+                        batch.set(generation.collection(COLLECTION_CHUNKS).document(createChunkDocumentId(i)),payload.chunkDocuments.get(i));
+                    await(batch.commit());
+                }
+                requireAccount(uid);
+                long uploadedAt=System.currentTimeMillis();
+                Map<String,Object> metadata=new HashMap<>(payload.metadata);
+                metadata.put("chunk_storage",CloudBackupLimits.GENERATION_STORAGE);
+                metadata.put("uploaded_at",FieldValue.serverTimestamp());
+                metadata.put("uploaded_at_client",uploadedAt);
+                // Only the small manifest is committed atomically after every chunk has an acknowledged server write.
+                final DocumentReference stagedGeneration=generation;
+                await(firestore.runTransaction(transaction->{
+                    requireAccount(uid);
+                    DocumentSnapshot current=transaction.get(latest);
+                    DocumentSnapshot marker=transaction.get(stagedGeneration);
+                    if(!marker.exists()||Boolean.TRUE.equals(marker.getBoolean("deleting")))
+                        throw new IllegalStateException("Backup generation was removed; create a new backup.");
+                    if(!Objects.equals(expected,id(current)))throw new IllegalStateException("Another device published a newer backup. Previous backup was kept.");
+                    transaction.set(latest,metadata);
+                    return null;
+                }));
+                MAIN.post(()->callback.onSuccess(new UploadResult(payload.backupId,uploadedAt,
+                        payload.chunkDocuments.size(),payload.compressedBytes,payload.encryptedBytes,
+                        payload.checksumSha256,payload.clientSideEncrypted)));
+                // Keep recent generations for readers already restoring. Cleanup is best effort and 
+                // can never invalidate the newly published backup.
+                try { pruneAbandoned(latest,uid,payload.backupId); }catch(Exception ignored){}
+            }catch(Exception failure){
+                if(generation!=null){
+                    try{
+                        requireAccount(uid);
+                        // The manifest write could have succeeded despite a timeout. Never delete the active generation.
+                        DocumentSnapshot current=await(latest.get(Source.SERVER));
+                        if(!payload.backupId.equals(id(current)))
+                            deleteGeneration(generation,(long)payload.chunkDocuments.size(),uid);
+                    }catch(Exception ignored){}
+                }
+                MAIN.post(()->callback.onError(failure));
+            }
+        });
     }
 
-    private void replaceCloudBackup(
-            @NonNull PreparedUpload preparedUpload,
-            @NonNull DocumentReference latestBackupReference,
-            @NonNull CollectionReference chunksReference,
-            @NonNull QuerySnapshot existingChunkSnapshot,
-            @NonNull UploadCallback callback
-    ) {
-        Set<String> newChunkDocumentIds =
-                new HashSet<>();
-
-        for (int chunkIndex = 0;
-             chunkIndex
-                     < preparedUpload
-                     .chunkDocuments
-                     .size();
-             chunkIndex++) {
-
-            newChunkDocumentIds.add(
-                    createChunkDocumentId(
-                            chunkIndex
-                    )
-            );
+    private void pruneAbandoned(DocumentReference latest,String uid,String published)throws Exception{
+        long cutoff=System.currentTimeMillis()-ABANDONED_AGE_MS;
+        QuerySnapshot generations=await(latest.collection(GENERATIONS).get(Source.SERVER));
+        for(DocumentSnapshot stage:generations.getDocuments()){
+            com.google.firebase.Timestamp timestamp=stage.getTimestamp("created_at");
+            if(stage.getId().equals(published)||timestamp==null||timestamp.toDate().getTime()>cutoff)continue;
+            // Re-read pointer before deletion so a competing publication cannot be pruned.
+            DocumentSnapshot current=await(latest.get(Source.SERVER));
+            if(stage.getId().equals(id(current)))continue;
+            deleteGeneration(stage.getReference(),stage.getLong("chunk_count"),uid);
         }
-
-        int staleChunkDeleteCount = 0;
-
-        for (DocumentSnapshot oldChunkDocument
-                : existingChunkSnapshot
-                .getDocuments()) {
-
-            if (!newChunkDocumentIds.contains(
-                    oldChunkDocument.getId()
-            )) {
-                staleChunkDeleteCount++;
-            }
+        // Old-layout backups remain readable until the first successful v2 backup.
+        // Keep their chunks for one day, then remove only legacy documents with sufficiently old timestamps.
+        DocumentSnapshot current=await(latest.get(Source.SERVER));
+        if(!CloudBackupLimits.GENERATION_STORAGE.equals(current.getString("chunk_storage")))return;
+        QuerySnapshot legacy=await(latest.collection(COLLECTION_CHUNKS).get(Source.SERVER));
+        List<DocumentSnapshot> stale=new ArrayList<>();
+        for(DocumentSnapshot chunk:legacy.getDocuments()){
+            Long created=chunk.getLong("backup_created_at");
+            if(created!=null&&created<cutoff)stale.add(chunk);
         }
-
-        /*
-         * Operations:
-         *
-         * 1. One set for every new chunk.
-         * 2. One delete for every stale old chunk.
-         * 3. One metadata document set.
-         * 4. One additional operation allowance for
-         *    the server timestamp field transform.
-         */
-        int requiredBatchOperations =
-                preparedUpload
-                        .chunkDocuments
-                        .size()
-                        + staleChunkDeleteCount
-                        + 2;
-
-        if (requiredBatchOperations
-                > MAX_SAFE_BATCH_OPERATIONS) {
-
-            callback.onError(
-                    new IllegalStateException(
-                            "Cloud backup replacement needs "
-                                    + requiredBatchOperations
-                                    + " batch operations, which "
-                                    + "exceeds the safe limit."
-                    )
-            );
-
-            return;
-        }
-
-        WriteBatch writeBatch =
-                firestore.batch();
-
-        /*
-         * A chunk document that also exists in the new
-         * payload is overwritten with set().
-         *
-         * Only documents that do not belong to the new
-         * payload are deleted.
-         */
-        for (DocumentSnapshot oldChunkDocument
-                : existingChunkSnapshot
-                .getDocuments()) {
-
-            if (!newChunkDocumentIds.contains(
-                    oldChunkDocument.getId()
-            )) {
-                writeBatch.delete(
-                        oldChunkDocument
-                                .getReference()
-                );
-            }
-        }
-
-        for (int chunkIndex = 0;
-             chunkIndex
-                     < preparedUpload
-                     .chunkDocuments
-                     .size();
-             chunkIndex++) {
-
-            String chunkDocumentId =
-                    createChunkDocumentId(
-                            chunkIndex
-                    );
-
-            DocumentReference chunkReference =
-                    chunksReference.document(
-                            chunkDocumentId
-                    );
-
-            writeBatch.set(
-                    chunkReference,
-                    preparedUpload
-                            .chunkDocuments
-                            .get(chunkIndex)
-            );
-        }
-
-        long clientUploadTime =
-                System.currentTimeMillis();
-
-        Map<String, Object> finalMetadata =
-                new HashMap<>(
-                        preparedUpload.metadata
-                );
-
-        finalMetadata.put(
-                "uploaded_at",
-                FieldValue.serverTimestamp()
-        );
-
-        finalMetadata.put(
-                "uploaded_at_client",
-                clientUploadTime
-        );
-
-        writeBatch.set(
-                latestBackupReference,
-                finalMetadata
-        );
-
-        writeBatch.commit()
-                .addOnSuccessListener(
-                        unused ->
-                                callback.onSuccess(
-                                        new UploadResult(
-                                                preparedUpload
-                                                        .backupId,
-                                                clientUploadTime,
-                                                preparedUpload
-                                                        .chunkDocuments
-                                                        .size(),
-                                                preparedUpload
-                                                        .compressedBytes,
-                                                preparedUpload
-                                                        .encryptedBytes,
-                                                preparedUpload
-                                                        .checksumSha256,
-                                                preparedUpload
-                                                        .clientSideEncrypted
-                                        )
-                                )
-                )
-                .addOnFailureListener(
-                        callback::onError
-                );
+        deleteChunkDocuments(stale,uid);
     }
 
     @NonNull
@@ -1942,3 +1889,4 @@ public final class CloudBackupUploader {
         }
     }
 }
+

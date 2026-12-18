@@ -51,7 +51,7 @@ public final class CloudBackupEncryption {
             128;
 
     private static final int MAX_PLAINTEXT_BYTES =
-            25 * 1024 * 1024;
+            CloudBackupLimits.MAX_RAW_BYTES;
 
     private static final int MAX_ENCRYPTED_BYTES =
             MAX_PLAINTEXT_BYTES + 1024;
@@ -504,7 +504,7 @@ public final class CloudBackupEncryption {
 
             throw new CloudEncryptionException(
                     "Cloud backup data exceeds "
-                            + "the supported 25 MB limit."
+                            + "the supported 96 MiB limit."
             );
         }
     }

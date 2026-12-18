@@ -15,7 +15,7 @@ import java.util.zip.*;
 
 /** Stream documents separately from JSON. Archive names never become filesystem paths. */
 public final class BackupArchive {
-    private static final long MAX_JSON=25L*1024*1024;
+    private static final long MAX_JSON=com.tridev.studysaathi.cloud.CloudBackupLimits.MAX_RAW_BYTES;
     private static final long MAX_FILES=2L*1024*1024*1024;
     private static final int MAX_ENTRIES=20000;
     private BackupArchive(){}
@@ -179,9 +179,9 @@ public final class BackupArchive {
             File diagram=safeSource(c,path+".diagram.jpg");
             if(diagram==null)continue;
             total+=diagram.length();
-            if(total>8L*1024*1024)throw new IOException("Digital diagrams exceed cloud backup limit. Create a full backup.");
+            if(total>com.tridev.studysaathi.cloud.CloudBackupLimits.MAX_DIGITAL_IMAGE_BYTES)throw new IOException("Digital diagrams exceed cloud backup limit. Create a full backup.");
             ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-            try(InputStream in=new FileInputStream(diagram)){copy(in,bytes,8L*1024*1024);}
+            try(InputStream in=new FileInputStream(diagram)){copy(in,bytes,com.tridev.studysaathi.cloud.CloudBackupLimits.MAX_DIGITAL_IMAGE_BYTES);}
             byte[] content=bytes.toByteArray();
             out.put(new JSONObject().put("identity",identity(ts,"school_book_chapter_pages",page))
                     .put("sha256",hex(digest().digest(content)))
@@ -192,9 +192,9 @@ public final class BackupArchive {
             if(!e.getKey().startsWith("avatar:")&&!e.getKey().startsWith("parent-avatar:"))continue;
             File image=safeSource(c,e.getValue().getAbsolutePath());if(image==null)continue;
             total+=image.length();
-            if(total>8L*1024*1024)throw new IOException("Digital images exceed cloud backup limit. Create a full backup.");
+            if(total>com.tridev.studysaathi.cloud.CloudBackupLimits.MAX_DIGITAL_IMAGE_BYTES)throw new IOException("Digital images exceed cloud backup limit. Create a full backup.");
             ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-            try(InputStream in=new FileInputStream(image)){copy(in,bytes,8L*1024*1024);}
+            try(InputStream in=new FileInputStream(image)){copy(in,bytes,com.tridev.studysaathi.cloud.CloudBackupLimits.MAX_DIGITAL_IMAGE_BYTES);}
             byte[] content=bytes.toByteArray();
             avatars.put(new JSONObject().put("identity",e.getKey()).put("sha256",hex(digest().digest(content))).put("data",Base64.encodeToString(content,Base64.NO_WRAP)));
         }
@@ -216,7 +216,7 @@ public final class BackupArchive {
             for(int i=0;i<assets.length();i++){
                 JSONObject asset=assets.getJSONObject(i);String id=asset.getString("identity");
                 byte[] data=Base64.decode(asset.getString("data"),Base64.NO_WRAP);total+=data.length;
-                if(total>8L*1024*1024||!hex(digest().digest(data)).equals(asset.getString("sha256")))throw new IOException("Invalid digital diagram");
+                if(total>com.tridev.studysaathi.cloud.CloudBackupLimits.MAX_DIGITAL_IMAGE_BYTES||!hex(digest().digest(data)).equals(asset.getString("sha256")))throw new IOException("Invalid digital diagram");
                 JSONObject page=targets.get(id);if(page==null||duplicates.contains(id))continue;
                 String path=page.optString("persistent_page_image_path");
                 File scan=new File(path);
@@ -245,7 +245,7 @@ public final class BackupArchive {
             if(!id.startsWith("avatar:")&&!id.startsWith("parent-avatar:"))throw new IOException("Invalid profile image");
             byte[] bytes=Base64.decode(asset.getString("data"),Base64.NO_WRAP);total+=bytes.length;
             String sha=asset.getString("sha256");
-            if(total>8L*1024*1024||!sha.equals(hex(digest().digest(bytes))))throw new IOException("Invalid profile image checksum");
+            if(total>com.tridev.studysaathi.cloud.CloudBackupLimits.MAX_DIGITAL_IMAGE_BYTES||!sha.equals(hex(digest().digest(bytes))))throw new IOException("Invalid profile image checksum");
             File dst=targets.get(id);if(dst==null||dst.exists())continue;
             File stage=File.createTempFile("avatar-",".tmp",c.getCacheDir());
             try{try(OutputStream out=new FileOutputStream(stage)){out.write(bytes);}if(installMissing(c,stage,dst,sha))count++;}finally{stage.delete();}
@@ -334,3 +334,4 @@ public final class BackupArchive {
         return count;
     }
 }
+

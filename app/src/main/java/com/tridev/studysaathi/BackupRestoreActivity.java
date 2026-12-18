@@ -74,7 +74,7 @@ public class BackupRestoreActivity
             BackupDatabaseTablePolicy.CURRENT_SCHEMA_VERSION;
 
     private static final long MAX_BACKUP_FILE_SIZE =
-            25L * 1024L * 1024L;
+            com.tridev.studysaathi.cloud.CloudBackupLimits.MAX_RAW_BYTES;
 
     private static final String BACKUP_STATE_PREFERENCES =
             "study_saathi_backup_state";
@@ -2874,4 +2874,5 @@ public class BackupRestoreActivity
         }
     }
 }
+
 

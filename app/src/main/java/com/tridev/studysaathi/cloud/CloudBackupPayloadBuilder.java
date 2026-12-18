@@ -18,6 +18,11 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.FilterOutputStream;
+import java.io.OutputStream;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+import java.util.Iterator;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -55,22 +60,11 @@ public final class CloudBackupPayloadBuilder {
      * room for other document fields and metadata.
      */
     public static final int CHUNK_CHARACTER_LIMIT =
-            450_000;
+            CloudBackupLimits.CHUNK_CHARACTERS;
 
-    /*
-     * Prevent unexpectedly large cloud uploads.
-     *
-     * 40 chunks Ãƒâ€” 450,000 characters gives a maximum
-     * encoded payload of about 18 million characters.
-     */
-    public static final int MAX_CHUNK_COUNT = 40;
-
-    /*
-     * Local restore currently supports backup files
-     * up to 25 MB, so the same raw JSON limit is used.
-     */
-    private static final int MAX_RAW_JSON_BYTES =
-            25 * 1024 * 1024;
+    // Shared transport and restore bounds; uploaded in batches, not one giant request.
+    public static final int MAX_CHUNK_COUNT = CloudBackupLimits.MAX_CHUNKS;
+    private static final int MAX_RAW_JSON_BYTES = CloudBackupLimits.MAX_RAW_BYTES;
 
     private static final String APP_PREFERENCE_PREFIX =
             "study_saathi_";
@@ -132,36 +126,18 @@ public final class CloudBackupPayloadBuilder {
         com.tridev.studysaathi.backup.BackupArchive.addDigitalDiagrams(applicationContext, backupJson);
         com.tridev.studysaathi.backup.BackupArchive.sanitizePaths(backupJson);
         backupJson.put("original_scans_included", false);
-        byte[] rawJsonBytes =
-                backupJson.toString()
-                        .getBytes(
-                                StandardCharsets.UTF_8
-                        );
-
-        if (rawJsonBytes.length
-                > MAX_RAW_JSON_BYTES) {
-
-            throw new IOException(
-                    "Cloud backup JSON exceeds the "
-                            + "supported 25 MB limit."
-            );
+        CompressedJson compressed = compressJson(backupJson);
+        byte[] compressedBytes = compressed.bytes;
+        List<String> chunks = new ArrayList<>();
+        int encodedCharacters = 0;
+        // 450,000 Base64 characters are exactly 337,500 bytes; boundaries never introduce padding.
+        int bytesPerChunk = CHUNK_CHARACTER_LIMIT / 4 * 3;
+        for (int offset = 0; offset < compressedBytes.length; offset += bytesPerChunk) {
+            String chunk = Base64.encodeToString(compressedBytes, offset,
+                    Math.min(bytesPerChunk, compressedBytes.length - offset), Base64.NO_WRAP);
+            chunks.add(chunk);
+            encodedCharacters += chunk.length();
         }
-
-        byte[] compressedBytes =
-                compressWithGzip(
-                        rawJsonBytes
-                );
-
-        String encodedPayload =
-                Base64.encodeToString(
-                        compressedBytes,
-                        Base64.NO_WRAP
-                );
-
-        List<String> chunks =
-                splitIntoChunks(
-                        encodedPayload
-                );
 
         if (chunks.size() > MAX_CHUNK_COUNT) {
             throw new IOException(
@@ -197,9 +173,9 @@ public final class CloudBackupPayloadBuilder {
                 backupId,
                 createdAt,
                 checksum,
-                rawJsonBytes.length,
+                compressed.rawBytes,
                 compressedBytes.length,
-                encodedPayload.length(),
+                encodedCharacters,
                 chunks,
                 backupOverview
         );
@@ -764,64 +740,71 @@ public final class CloudBackupPayloadBuilder {
         return fileName;
     }
 
-    @NonNull
-    private byte[] compressWithGzip(
-            @NonNull byte[] sourceBytes
-    ) throws IOException {
-
-        try (ByteArrayOutputStream outputStream =
-                     new ByteArrayOutputStream();
-
-             GZIPOutputStream gzipOutputStream =
-                     new GZIPOutputStream(
-                             outputStream
-                     )) {
-
-            gzipOutputStream.write(
-                    sourceBytes
-            );
-
-            gzipOutputStream.finish();
-
-            return outputStream.toByteArray();
+    private static final class CompressedJson {
+        final byte[] bytes;
+        final int rawBytes;
+        CompressedJson(byte[] bytes, int rawBytes) {
+            this.bytes = bytes; this.rawBytes = rawBytes;
         }
     }
 
-    @NonNull
-    private List<String> splitIntoChunks(
-            @NonNull String encodedPayload
-    ) {
-        if (encodedPayload.isEmpty()) {
-            return Collections.singletonList("");
+    private static final class BoundedRawStream extends FilterOutputStream {
+        int count;
+        BoundedRawStream(OutputStream out) { super(out); }
+        private void reserve(int length) throws IOException {
+            if (length > MAX_RAW_JSON_BYTES - count)
+                throw new IOException("Cloud backup JSON exceeds the supported 96 MiB limit.");
+            count += length;
         }
-
-        List<String> chunks =
-                new ArrayList<>();
-
-        int payloadLength =
-                encodedPayload.length();
-
-        int startIndex = 0;
-
-        while (startIndex < payloadLength) {
-            int endIndex =
-                    Math.min(
-                            startIndex
-                                    + CHUNK_CHARACTER_LIMIT,
-                            payloadLength
-                    );
-
-            chunks.add(
-                    encodedPayload.substring(
-                            startIndex,
-                            endIndex
-                    )
-            );
-
-            startIndex = endIndex;
+        @Override public void write(int value) throws IOException {
+            reserve(1); out.write(value);
         }
+        @Override public void write(byte[] bytes, int offset, int length) throws IOException {
+            reserve(length); out.write(bytes, offset, length);
+        }
+    }
 
-        return chunks;
+    private CompressedJson compressJson(JSONObject root) throws IOException, JSONException {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        BoundedRawStream counted = new BoundedRawStream(new GZIPOutputStream(output));
+        try (Writer writer = new OutputStreamWriter(counted, StandardCharsets.UTF_8)) {
+            writeJson(writer, root);
+        }
+        return new CompressedJson(output.toByteArray(), counted.count);
+    }
+
+    // Stream JSON into gzip instead of allocating a second full-size uncompressed byte array.
+    private static void writeJson(Writer writer, Object value) throws IOException, JSONException {
+        if (value == null || value == JSONObject.NULL) {
+            writer.write("null");
+        } else if (value instanceof JSONObject) {
+            JSONObject object = (JSONObject) value;
+            writer.write('{');
+            Iterator<String> keys = object.keys();
+            boolean first = true;
+            while (keys.hasNext()) {
+                String key = keys.next();
+                if (!first) writer.write(',');
+                first = false;
+                writer.write(JSONObject.quote(key)); writer.write(':');
+                writeJson(writer, object.get(key));
+            }
+            writer.write('}');
+        } else if (value instanceof JSONArray) {
+            JSONArray array = (JSONArray) value;
+            writer.write('[');
+            for (int i = 0; i < array.length(); i++) {
+                if (i > 0) writer.write(',');
+                writeJson(writer, array.get(i));
+            }
+            writer.write(']');
+        } else if (value instanceof Number) {
+            writer.write(JSONObject.numberToString((Number) value));
+        } else if (value instanceof Boolean) {
+            writer.write(value.toString());
+        } else {
+            writer.write(JSONObject.quote(value.toString()));
+        }
     }
 
     @NonNull
@@ -1111,5 +1094,6 @@ public final class CloudBackupPayloadBuilder {
         }
     }
 }
+
 
 
