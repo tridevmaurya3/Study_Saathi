@@ -120,7 +120,13 @@ public final class StudyPageChrome {
 
         if (header instanceof Toolbar) {
             Toolbar toolbar = (Toolbar) header;
-            toolbar.setTitleTextAppearance(activity, R.style.TextAppearance_StudySaathi_Heading);
+            if (header.getId() == R.id.toolbarSchoolCurriculumSetup
+                    || header.getId() == R.id.toolbarBookCoverScan) {
+                toolbar.setTitleTextAppearance(activity, R.style.TextAppearance_StudySaathi_CompactPageTitle);
+                toolbar.setSubtitleTextAppearance(activity, R.style.TextAppearance_StudySaathi_CompactPageSubtitle);
+            } else {
+                toolbar.setTitleTextAppearance(activity, R.style.TextAppearance_StudySaathi_Heading);
+            }
             toolbar.setTitleTextColor(activity.getColor(R.color.ss_text_primary));
             toolbar.setSubtitleTextColor(activity.getColor(R.color.ss_text_secondary));
             toolbar.setContentInsetsRelative(dp(activity, 10), dp(activity, 8));

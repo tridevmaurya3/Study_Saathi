@@ -1209,8 +1209,8 @@ public final class SchoolCurriculumSetupActivity extends AppCompatActivity imple
         }
         DialogAddSchoolSubjectBinding dialogBinding = DialogAddSchoolSubjectBinding.inflate(getLayoutInflater());
         setupSubjectCategoryDropdown(dialogBinding);
-        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this).setView(dialogBinding.getRoot()).setNegativeButton("Cancel", null).setPositiveButton("Add Subject", null).create();
-        dialog.setOnShowListener(ignored -> dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> validateAndAddSubject(dialog, dialogBinding, profile)));
+        androidx.appcompat.app.AlertDialog dialog = createSubjectFormDialog(dialogBinding, "Add Subject");
+        dialogBinding.subjectDialogSaveButton.setOnClickListener(view -> validateAndAddSubject(dialog, dialogBinding, profile));
         dialog.show();
     }
 
@@ -1239,9 +1239,29 @@ public final class SchoolCurriculumSetupActivity extends AppCompatActivity imple
         dialogBinding.inputSubjectCategory.setText(convertDatabaseCategoryToLabel(schoolSubject.getSubjectCategory()), false);
         dialogBinding.switchSubjectEnabled.setChecked(schoolSubject.isEnabled());
         dialogBinding.switchSubjectAiTutorEnabled.setChecked(schoolSubject.isAiTutorEnabled());
-        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this).setView(dialogBinding.getRoot()).setNegativeButton("Cancel", null).setPositiveButton("Save Changes", null).create();
-        dialog.setOnShowListener(ignored -> dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> validateAndUpdateSubject(dialog, dialogBinding, schoolSubject)));
+        androidx.appcompat.app.AlertDialog dialog = createSubjectFormDialog(dialogBinding, "Save Changes");
+        dialogBinding.subjectDialogSaveButton.setOnClickListener(view -> validateAndUpdateSubject(dialog, dialogBinding, schoolSubject));
         dialog.show();
+    }
+
+    private androidx.appcompat.app.AlertDialog createSubjectFormDialog(
+            @NonNull DialogAddSchoolSubjectBinding dialogBinding, @NonNull String actionLabel) {
+        android.graphics.drawable.GradientDrawable background = new android.graphics.drawable.GradientDrawable();
+        background.setColor(androidx.core.content.ContextCompat.getColor(this, R.color.ss_surface));
+        background.setCornerRadius(20 * getResources().getDisplayMetrics().density);
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setBackground(background).setView(dialogBinding.getRoot()).create();
+        dialogBinding.subjectDialogSaveButton.setText(actionLabel);
+        dialogBinding.subjectDialogCancelButton.setOnClickListener(view -> dialog.dismiss());
+        dialog.setOnShowListener(ignored -> {
+            android.view.Window window = dialog.getWindow();
+            if (window != null) {
+                window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                        | android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+            }
+            dialogBinding.getRoot().requestFocus();
+        });
+        return dialog;
     }
 
     private void validateAndUpdateSubject(@NonNull androidx.appcompat.app.AlertDialog dialog, @NonNull DialogAddSchoolSubjectBinding dialogBinding, @NonNull SchoolSubjectEntity originalSubject) {
@@ -1276,7 +1296,7 @@ public final class SchoolCurriculumSetupActivity extends AppCompatActivity imple
     }
 
     private void updateSubjectInDatabase(@NonNull androidx.appcompat.app.AlertDialog dialog, @NonNull DialogAddSchoolSubjectBinding dialogBinding, @NonNull SchoolSubjectEntity updatedSubject) {
-        android.widget.Button saveButton = dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE);
+        android.widget.Button saveButton = dialogBinding.subjectDialogSaveButton;
         saveButton.setEnabled(false);
         saveButton.setText("Saving...");
         setOperationState(true, "Subject changes save किए जा रहे हैं");
@@ -2115,4 +2135,3 @@ public final class SchoolCurriculumSetupActivity extends AppCompatActivity imple
         super.onDestroy();
     }
 }
-

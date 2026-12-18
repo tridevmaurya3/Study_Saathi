@@ -25,13 +25,15 @@
             <com.google.android.material.appbar.MaterialToolbar
                 android:id="@+id/toolbarBookCoverScan"
                 android:layout_width="match_parent"
-                android:layout_height="?attr/actionBarSize"
+                android:layout_height="52dp"
                 android:background="@color/ss_surface"
                 app:navigationIcon="@drawable/ic_arrow_back"
                 app:title="Scan School Book"
                 app:titleCentered="false"
                 android:tag="study_page_header"
-        app:subtitle="@string/study_subtitle_book_cover_scan" />
+                app:titleTextAppearance="@style/TextAppearance.StudySaathi.CompactPageTitle"
+                app:subtitleTextAppearance="@style/TextAppearance.StudySaathi.CompactPageSubtitle"
+                app:subtitle="@string/study_subtitle_book_cover_scan" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -62,7 +64,7 @@
                             android:fontFamily="sans-serif-rounded"
                             android:text="अपनी school book पहचानें"
                             android:textColor="@color/ss_text_primary"
-                            android:textSize="22sp"
+                            android:textSize="18sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -72,7 +74,7 @@
                             android:lineSpacingExtra="3dp"
                             android:text="Book का front cover या ISBN barcode scan करें। Study Saathi पुस्तक का नाम, subject, class और publisher पहचानकर सही online result खोजेगा।"
                             android:textColor="@color/ss_text_secondary"
-                            android:textSize="14sp" />
+                            android:textSize="12sp" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -149,7 +151,7 @@
                                     android:lineSpacingExtra="2dp"
                                     android:text="Clear और सीधी photo से बेहतर पहचान होगी।"
                                     android:textColor="@color/ss_text_secondary"
-                                    android:textSize="13sp" />
+                                    android:textSize="12sp" />
 
                             </LinearLayout>
 
@@ -266,7 +268,7 @@
                             android:layout_height="wrap_content"
                             android:text="Book cover scan हो रहा है"
                             android:textColor="@color/ss_text_primary"
-                            android:textSize="17sp"
+                            android:textSize="16sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -277,7 +279,7 @@
                             android:lineSpacingExtra="2dp"
                             android:text="कृपया process पूरा होने तक इसी screen पर रहें।"
                             android:textColor="@color/ss_text_secondary"
-                            android:textSize="13sp" />
+                            android:textSize="12sp" />
 
                         <com.google.android.material.progressindicator.LinearProgressIndicator
                             android:id="@+id/progressBookScanDiscovery"
@@ -314,7 +316,7 @@
                             android:layout_height="wrap_content"
                             android:text="बेहतर scan के लिए"
                             android:textColor="@color/ss_text_primary"
-                            android:textSize="17sp"
+                            android:textSize="16sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -324,7 +326,7 @@
                             android:lineSpacingExtra="3dp"
                             android:text="• पूरा cover photo में रखें&#10;• रोशनी साफ रखें और glare से बचें&#10;• Book title, class और publisher दिखाई देना चाहिए&#10;• ISBN के लिए back cover भी scan किया जा सकेगा"
                             android:textColor="@color/ss_text_secondary"
-                            android:textSize="13sp" />
+                            android:textSize="12sp" />
 
                     </LinearLayout>
 

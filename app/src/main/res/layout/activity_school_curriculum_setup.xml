@@ -25,13 +25,15 @@
             <com.google.android.material.appbar.MaterialToolbar
                 android:id="@+id/toolbarSchoolCurriculumSetup"
                 android:layout_width="match_parent"
-                android:layout_height="?attr/actionBarSize"
+                android:layout_height="52dp"
                 android:background="@color/ss_surface"
                 app:navigationIcon="@drawable/ic_arrow_back"
                 app:title="School Curriculum Setup"
                 app:titleCentered="false"
+                app:titleTextAppearance="@style/TextAppearance.StudySaathi.CompactPageTitle"
+                app:subtitleTextAppearance="@style/TextAppearance.StudySaathi.CompactPageSubtitle"
                 android:tag="study_page_header"
-        app:subtitle="@string/study_subtitle_school_curriculum_setup" />
+                app:subtitle="@string/study_subtitle_school_curriculum_setup" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -63,7 +65,7 @@
                             android:fontFamily="sans-serif-rounded"
                             android:text="बच्चे का Exact School Curriculum"
                             android:textColor="@color/ss_text_primary"
-                            android:textSize="20sp"
+                            android:textSize="18sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -73,7 +75,7 @@
                             android:lineSpacingExtra="3dp"
                             android:text="केवल वही subjects, books और chapters जोड़ें जो बच्चे की वर्तमान class में स्कूल द्वारा पढ़ाए जा रहे हैं। कोई अतिरिक्त subject बच्चे को नहीं दिखेगा।"
                             android:textColor="@color/ss_text_secondary"
-                            android:textSize="13sp" />
+                            android:textSize="12sp" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -167,11 +169,11 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="23dp"
+                    android:layout_marginTop="14dp"
                     android:fontFamily="sans-serif-rounded"
                     android:text="School और Board Details"
                     android:textColor="@color/ss_text_primary"
-                    android:textSize="20sp"
+                    android:textSize="18sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -181,7 +183,7 @@
                     android:lineSpacingExtra="2dp"
                     android:text="भारत के किसी भी State/UT के school का सही नाम और Education Board भरें। Subjects और exact books Parent confirm करेंगे।"
                     android:textColor="@color/ss_text_secondary"
-                    android:textSize="13sp" />
+                    android:textSize="12sp" />
 
                 <!-- School directory selector -->
                 <com.google.android.material.card.MaterialCardView
@@ -537,11 +539,11 @@
                     android:id="@+id/textSchoolDetailsFormHeading"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="23dp"
+                    android:layout_marginTop="14dp"
                     android:fontFamily="sans-serif-rounded"
                     android:text="School और Class Details"
                     android:textColor="@color/ss_text_primary"
-                    android:textSize="20sp"
+                    android:textSize="18sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -552,7 +554,7 @@
                     android:lineSpacingExtra="2dp"
                     android:text="Directory से school चुनने पर School Name, Code और Board अपने-आप भरेंगे।"
                     android:textColor="@color/ss_text_secondary"
-                    android:textSize="13sp" />
+                    android:textSize="12sp" />
 
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/cardSchoolDetailsForm"
@@ -762,7 +764,7 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="23dp"
+                    android:layout_marginTop="14dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
@@ -778,7 +780,7 @@
                             android:fontFamily="sans-serif-rounded"
                             android:text="School में पढ़ाए जा रहे Subjects"
                             android:textColor="@color/ss_text_primary"
-                            android:textSize="20sp"
+                            android:textSize="18sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -788,7 +790,7 @@
                             android:lineSpacingExtra="2dp"
                             android:text="केवल confirmed subjects ही बच्चे की My Subjects screen पर दिखाई देंगे।"
                             android:textColor="@color/ss_text_secondary"
-                            android:textSize="13sp" />
+                            android:textSize="12sp" />
 
                     </LinearLayout>
 

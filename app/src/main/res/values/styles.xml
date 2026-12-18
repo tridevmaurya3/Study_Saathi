@@ -19,6 +19,22 @@
         <item name="android:textColor">@color/ss_text_primary</item>
     </style>
 
+    <!-- Shared compact title/subtitle sizes, matching the study page header labels. -->
+    <style name="TextAppearance.StudySaathi.CompactPageTitle"
+        parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">@color/ss_text_primary</item>
+    </style>
+
+    <style name="TextAppearance.StudySaathi.CompactPageSubtitle"
+        parent="TextAppearance.Material3.BodySmall">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:textColor">@color/ss_text_secondary</item>
+    </style>
+
     <!-- Card and section title -->
     <style name="TextAppearance.StudySaathi.Title"
         parent="TextAppearance.Material3.TitleLarge">

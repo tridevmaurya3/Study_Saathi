@@ -82,7 +82,7 @@
                 android:paddingStart="12dp" android:paddingEnd="12dp"
                 android:textSize="14sp" android:singleLine="true"
                 android:inputType="text" android:hint="Search chapters"
-                android:layout_marginBottom="4dp"/>
+                android:layout_marginBottom="2dp"/>
             <TextView android:id="@+id/chapterSearchEmpty"
                 android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:visibility="gone" android:text="No matching chapters"
@@ -100,15 +100,6 @@
                 android:textSize="14sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
-
-            <TextView
-                android:id="@+id/chapterSummaryTextView"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="0 chapters • 0 confirmed"
-                android:textColor="#354052"
-                android:textSize="14sp"
-                android:textStyle="bold" />
 
             <LinearLayout
                 android:id="@+id/contentSetupCompleteContainer"
@@ -187,51 +178,49 @@
                 android:id="@+id/chapterSetupQuickActionsContainer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="2dp"
                 android:orientation="horizontal">
 
                 <Button
                     android:id="@+id/addChapterButton"
                     android:layout_width="0dp"
                     android:layout_height="44dp"
+                    android:insetTop="2dp"
+                    android:insetBottom="2dp"
                     android:layout_weight="1"
                     android:text="@string/study_scan_add_chapter"
                     android:textAllCaps="false" />
 
                 <Space
-                    android:layout_width="10dp"
+                    android:layout_width="6dp"
                     android:layout_height="1dp" />
 
                 <Button
                     android:id="@+id/scanContentsPageButton"
                     android:layout_width="0dp"
                     android:layout_height="44dp"
+                    android:insetTop="2dp"
+                    android:insetBottom="2dp"
                     android:layout_weight="1"
                     android:text="Scan Contents"
                     android:textAllCaps="false" />
 
             </LinearLayout>
 
-            <Button
-                android:id="@+id/importFullBookContentButton"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:layout_marginTop="10dp"
-                android:text="Import Full Book PDF / Image"
-                android:textAllCaps="false" />
-
             <LinearLayout
                 android:id="@+id/subjectPdfActions"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
-                android:layout_marginTop="3dp">
+                android:layout_marginTop="2dp">
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/previewSubjectPdfButton"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="0dp"
                     android:layout_weight="1"
                     android:layout_height="44dp"
+                    android:insetTop="2dp"
+                    android:insetBottom="2dp"
                     android:layout_marginEnd="6dp"
                     android:minWidth="0dp"
                     android:paddingStart="4dp"
@@ -250,6 +239,8 @@
                     android:layout_width="0dp"
                     android:layout_weight="1"
                     android:layout_height="44dp"
+                    android:insetTop="2dp"
+                    android:insetBottom="2dp"
                     android:minWidth="0dp"
                     android:paddingStart="4dp"
                     android:paddingEnd="4dp"
@@ -263,14 +254,54 @@
                     app:iconGravity="textStart" />
             </LinearLayout>
 
+            <Button
+                android:id="@+id/importFullBookContentButton"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="2dp"
+                android:insetTop="2dp"
+                android:insetBottom="2dp"
+                android:text="Import Full Book PDF / Image"
+                android:textAllCaps="false" />
+
             <TextView
                 android:id="@+id/importFullBookContentHintTextView"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="Automatically prepare chapter-wise learning content. Parent approval will be required before Child Mode."
+                android:layout_marginTop="3dp"
+                android:text="Automatically prepare chapter-wise learning content. Parent approval will"
                 android:textColor="#5E6B7A"
                 android:textSize="12sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="end|bottom"
+                android:orientation="horizontal"
+                android:baselineAligned="true">
+
+                <TextView
+                    android:id="@+id/importFullBookContentHintContinuationTextView"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="4dp"
+                    android:text="be required before Child Mode."
+                    android:textColor="#5E6B7A"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/chapterSummaryTextView"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:maxWidth="160dp"
+                    android:gravity="end"
+                    android:text="0 chapters • 0 confirmed"
+                    android:textColor="#354052"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/chapterScreenErrorTextView"
@@ -297,7 +328,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:paddingTop="8dp"
+            android:paddingTop="4dp"
             android:paddingBottom="6dp"
             android:scrollbars="vertical"
             android:visibility="gone" />

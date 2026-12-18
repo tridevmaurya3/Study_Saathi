@@ -362,6 +362,8 @@ public final class SchoolBookChaptersActivity
 
         binding.importFullBookContentHintTextView
                 .setVisibility(setupVisibility);
+        binding.importFullBookContentHintContinuationTextView
+                .setVisibility(setupVisibility);
         binding.subjectPdfActions.setVisibility(setupVisibility);
     }
 
