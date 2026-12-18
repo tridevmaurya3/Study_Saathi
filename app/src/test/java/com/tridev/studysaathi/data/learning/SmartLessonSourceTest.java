@@ -26,6 +26,13 @@ public class SmartLessonSourceTest {
         assertTrue(s.referenceFor("गुरुः").contains("page=1"));
     }
 
+    @Test public void approvedReadingPageKeepsOriginalScanPath() {
+        SchoolBookChapterPageEntity p=page(1,"Approved example",true);
+        p.setPersistentPageImagePath("/saved/figure.jpg");
+        SmartLessonSource s=SmartLessonSource.resolve(Collections.singletonList(p),null);
+        assertEquals("/saved/figure.jpg", s.readingPages.get(0).scanPath);
+    }
+
     @Test public void pendingPageNeverLeaksToChildOrAi() {
         SmartLessonSource s = SmartLessonSource.resolve(
                 Collections.singletonList(page(19, "PRIVATE DRAFT", false)), null);
@@ -95,3 +102,4 @@ public class SmartLessonSourceTest {
         assertTrue(s.referenceFor("वन्दना").contains("वन्दना"));
     }
 }
+

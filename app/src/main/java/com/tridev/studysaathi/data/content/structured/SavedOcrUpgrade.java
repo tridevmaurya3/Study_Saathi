@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Versioned image re-read markers prevent repeating costly recognition on every app start.
  */
 public final class SavedOcrUpgrade {
-    private static final String VERSION = "smart_ocr_v3";
+    private static final String VERSION = "smart_ocr_v4";
     private static final AtomicBoolean RUNNING = new AtomicBoolean();
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
     private SavedOcrUpgrade() {}
@@ -161,3 +161,4 @@ public final class SavedOcrUpgrade {
         return out.toString();
     }
 }
+

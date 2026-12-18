@@ -21,7 +21,8 @@ public final class SmartLessonSource {
     public static final class ReadingPage {
         public final int order;
         public final String text;
-        ReadingPage(int order, String text) { this.order = order; this.text = text; }
+        public final String scanPath;
+        ReadingPage(int order, String text, String scanPath) { this.order = order; this.text = text; this.scanPath=scanPath; }
     }
     private final List<ExactBookPageCitationBuilder.PageReference> references;
 
@@ -57,7 +58,7 @@ public final class SmartLessonSource {
             String readable = DigitalChapterFiles.readableText(page).trim();
             if (readable.isEmpty()) continue;
             refs.add(DigitalChapterReference.fromPage(page));
-            readingPages.add(new ReadingPage(page.getPageOrder(), readable));
+            readingPages.add(new ReadingPage(page.getPageOrder(), readable, page.getPersistentPageImagePath()));
             if (text.length() < 24000) {
                 String label = "Saved chapter page " + page.getPageOrder()
                         + " (printed page not verified)";
@@ -83,3 +84,4 @@ public final class SmartLessonSource {
                 DigitalChapterReference.chapterText(approvedSummary));
     }
 }
+

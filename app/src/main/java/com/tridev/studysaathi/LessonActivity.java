@@ -288,6 +288,7 @@ public class LessonActivity extends AppCompatActivity {
         readingPageIndex = Math.max(0, Math.min(readingPageIndex, source.readingPages.size() - 1));
         SmartLessonSource.ReadingPage page = source.readingPages.get(readingPageIndex);
         binding.textExplanation.setText(page.text);
+        binding.textExplanation.setSourcePage(page.scanPath);
         binding.structuredPageIndex.setText("Page " + (readingPageIndex + 1) + " / " + source.readingPages.size());
         binding.textExplanationHeading.setText("Saved page " + page.order + " · Digital text");
         binding.structuredPrevious.setEnabled(readingPageIndex > 0);
@@ -1713,3 +1714,4 @@ public class LessonActivity extends AppCompatActivity {
         ENGLISH
     }
 }
+

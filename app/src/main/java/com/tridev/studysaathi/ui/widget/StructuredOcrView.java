@@ -22,8 +22,17 @@ public final class StructuredOcrView extends LinearLayout {
             java.util.concurrent.Executors.newSingleThreadExecutor();
     private int visualGeneration;
     private boolean visualPending, visualMissing;
-    private java.util.List<android.graphics.Bitmap> sourceStrips = java.util.Collections.emptyList();
+    private java.util.List<VisualPart> sourceParts = java.util.Collections.emptyList();
+    private boolean showSavedText;
     private int detectedFigures;
+    private static final class VisualPart {
+        final android.graphics.Bitmap image;
+        final String text;
+        final boolean figure;
+        VisualPart(android.graphics.Bitmap image, String text, boolean figure) {
+            this.image=image; this.text=text; this.figure=figure;
+        }
+    }
 
     public StructuredOcrView(Context context) { this(context, null); }
     public StructuredOcrView(Context context, AttributeSet attrs) {
@@ -35,75 +44,96 @@ public final class StructuredOcrView extends LinearLayout {
         rawMode = false;
         visualGeneration++;
         visualPending = false; visualMissing = false; detectedFigures = 0;
-        sourceStrips = java.util.Collections.emptyList();
+        sourceParts = java.util.Collections.emptyList(); showSavedText=false;
         render();
     }
-    /** Original visual regions, not synthetic figures. The entire source remains in order;
-     * ambiguous OCR numbers never replace source pixels. Runs outside the UI thread. */
+    /** Recognize text outside verified figure regions rather than drawing inferred figures.
+     * Ambiguous layouts retain both the original image and the saved OCR. */
     public void setSourcePage(String path) {
         final int generation = ++visualGeneration;
-        sourceStrips = java.util.Collections.emptyList();
-        visualMissing = false; visualPending = false; detectedFigures = 0;
+        sourceParts=java.util.Collections.emptyList(); showSavedText=false;
+        visualMissing=false; visualPending=false; detectedFigures=0;
+        
         if (!com.tridev.studysaathi.data.content.structured.SourceCircleRegions.needsSourceVisual(raw)) { render(); return; }
-        final boolean clockPage=com.tridev.studysaathi.data.content.structured.SourceCircleRegions.hasClockEvidence(raw);
-        visualPending = true; render();
-        final Context app = getContext().getApplicationContext();
+        visualPending=true; render();
+        final Context app=getContext().getApplicationContext();
         VISUAL_WORKER.execute(() -> {
-            java.util.List<android.graphics.Bitmap> strips = new java.util.ArrayList<>();
-            int count = 0;
+            java.util.List<VisualPart> parts=new java.util.ArrayList<>();
+            int count=0;
+            android.graphics.Bitmap page=null;
             try {
-                java.io.File source = com.tridev.studysaathi.data.content.storage.DigitalChapterFiles.localScan(app, path);
-                android.graphics.BitmapFactory.Options opts = new android.graphics.BitmapFactory.Options();
-                opts.inJustDecodeBounds = true;
-                android.graphics.BitmapFactory.decodeFile(source.getAbsolutePath(), opts);
-                opts.inSampleSize = 1;
-                while (Math.max(opts.outWidth, opts.outHeight) / opts.inSampleSize > 2200) opts.inSampleSize *= 2;
-                opts.inJustDecodeBounds = false;
-                android.graphics.Bitmap page = android.graphics.BitmapFactory.decodeFile(source.getAbsolutePath(), opts);
-                if (page != null) {
-                    int w=600,h=Math.round(page.getHeight()*600f/page.getWidth());
-                    java.util.List<com.tridev.studysaathi.data.content.structured.SourceCircleRegions.Circle> circles =
-                            java.util.Collections.emptyList();
-                    if(clockPage&&h>=200&&h<=1600){
-                        android.graphics.Bitmap scaled=android.graphics.Bitmap.createScaledBitmap(page,w,h,true);
-                        int[] pixels=new int[w*h]; scaled.getPixels(pixels,0,w,0,0,w,h);
-                        circles=com.tridev.studysaathi.data.content.structured.SourceCircleRegions.detect(pixels,w,h);
-                        if(scaled!=page)scaled.recycle();
-                    }
-                    count=circles.size();
-                    // Cut only between visual rows. Retain every source pixel, including captions,
-                    // paragraphs, exercises and handwritten answers, in vertical source order.
-                    java.util.List<Integer> cuts=new java.util.ArrayList<>();
-                    cuts.add(0);
-                    if(!circles.isEmpty()){
-                        int rowBottom=0;
-                        for(int i=0;i<circles.size();){
-                            int j=i+1,top=circles.get(i).y-circles.get(i).r;
-                            int bottom=circles.get(i).y+circles.get(i).r;
-                            while(j<circles.size()&&Math.abs(circles.get(j).y-circles.get(i).y)<w*.055){
-                                top=Math.min(top,circles.get(j).y-circles.get(j).r);
-                                bottom=Math.max(bottom,circles.get(j).y+circles.get(j).r);j++;
+                java.io.File source=com.tridev.studysaathi.data.content.storage.DigitalChapterFiles.localScan(app,path);
+                android.graphics.BitmapFactory.Options opts=new android.graphics.BitmapFactory.Options();
+                opts.inJustDecodeBounds=true;
+                android.graphics.BitmapFactory.decodeFile(source.getAbsolutePath(),opts);
+                opts.inSampleSize=1;
+                while(Math.max(opts.outWidth,opts.outHeight)/opts.inSampleSize>3200)opts.inSampleSize*=2;
+                opts.inJustDecodeBounds=false;
+                page=android.graphics.BitmapFactory.decodeFile(source.getAbsolutePath(),opts);
+                if(page!=null){
+                    {
+                        int w=600,h=Math.round(page.getHeight()*600f/page.getWidth());
+                        if(h>=200&&h<=1600){
+                            android.graphics.Bitmap scaled=android.graphics.Bitmap.createScaledBitmap(page,w,h,true);
+                            int[] pixels=new int[w*h];scaled.getPixels(pixels,0,w,0,0,w,h);
+                            java.util.List<com.tridev.studysaathi.data.content.structured.SourceCircleRegions.Circle> circles=
+                                    com.tridev.studysaathi.data.content.structured.SourceCircleRegions.detect(pixels,w,h);
+                            if(scaled!=page)scaled.recycle();
+                            java.util.List<com.tridev.studysaathi.data.content.structured.SourceFigureLayout.Band> rows=
+                                    com.tridev.studysaathi.data.content.structured.SourceFigureLayout.rows(circles,w,h,pixels);
+                            if(!rows.isEmpty()){
+                                int previous=0;
+                                for(com.tridev.studysaathi.data.content.structured.SourceFigureLayout.Band row:rows){
+                                    int top=Math.round(row.top*page.getHeight()/(float)h);
+                                    int bottom=Math.round(row.bottom*page.getHeight()/(float)h);
+                                    addRegion(parts,page,previous,top,false);
+                                    addRegion(parts,page,top,bottom,true);
+                                    previous=bottom;count+=row.count;
+                                }
+                                addRegion(parts,page,previous,page.getHeight(),false);
                             }
-                            int cut=i==0?Math.max(0,top-12):Math.max(rowBottom+5,top-8);
-                            int actual=Math.min(page.getHeight(),Math.round(cut*page.getHeight()/(float)h));
-                            if(actual>cuts.get(cuts.size()-1)+12)cuts.add(actual);
-                            rowBottom=bottom;i=j;
                         }
                     }
-                    cuts.add(page.getHeight());
-                    for(int i=1;i<cuts.size();i++){
-                        int start=cuts.get(i-1),height=cuts.get(i)-start;
-                        if(height>0)strips.add(android.graphics.Bitmap.createBitmap(page,0,start,page.getWidth(),height));
+                    if(parts.isEmpty()) {
+                        // No safe spatial match: do not hide the saved digital text or invent labels.
+                        parts.add(new VisualPart(page,"",true));page=null;
                     }
                 }
-            } catch (Exception unavailable) { strips.clear(); }
+            } catch(Exception unavailable) { parts.clear();count=0; }
+            finally { if(page!=null)page.recycle(); }
             final int figures=count;
             post(() -> {
                 if(generation!=visualGeneration)return;
-                sourceStrips=strips; detectedFigures=figures; visualPending=false; visualMissing=strips.isEmpty();
+                sourceParts=parts;detectedFigures=figures;visualPending=false;visualMissing=parts.isEmpty();
                 render();
             });
         });
+    }
+    private static void addRegion(java.util.List<VisualPart> parts,android.graphics.Bitmap page,int top,int bottom,boolean figure) {
+        if(bottom<=top)return;
+        android.graphics.Bitmap crop=android.graphics.Bitmap.createBitmap(page,0,top,page.getWidth(),bottom-top);
+        if(crop==page)crop=page.copy(android.graphics.Bitmap.Config.ARGB_8888,false);
+        String recognized="";
+        if(!figure) {
+            try {
+                recognized=com.tridev.studysaathi.data.content.scanner.StructuredPageRecognizer.recognize(crop);
+            } catch(InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+            catch(Exception unavailable) { /* exact pixels remain available instead */ }
+        }
+        parts.add(new VisualPart(crop,recognized,figure));
+    }
+    private void addOriginal(android.graphics.Bitmap bitmap) {
+        android.widget.ImageView picture=new android.widget.ImageView(getContext());
+        picture.setAdjustViewBounds(true);picture.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        picture.setImageBitmap(bitmap);picture.setContentDescription("Original scan region");
+        LayoutParams lp=new LayoutParams(-1,-2);lp.bottomMargin=dp(4);addView(picture,lp);
+    }
+    private void savedTextToggle() {
+        TextView toggle=text(showSavedText?"Hide saved OCR":"Show saved OCR for comparison",true);
+        toggle.setTextColor(color(R.color.ss_primary));toggle.setTextSize(14);
+        toggle.setPadding(0,dp(8),0,dp(8));toggle.setOnClickListener(v->{showSavedText=!showSavedText;render();});
+        addView(toggle,new LayoutParams(-1,-2));
+        if(showSavedText)addView(text(raw,false),new LayoutParams(-1,-2));
     }
     public void setRawMode(boolean showRaw) { rawMode = showRaw; render(); }
     public boolean isRawMode() { return rawMode; }
@@ -139,21 +169,45 @@ public final class StructuredOcrView extends LinearLayout {
         if (visualPending) {
             addView(text("Checking original illustrations…", false)); return;
         }
-        if (!sourceStrips.isEmpty()) {
-            TextView note=text(detectedFigures>0 ? "Original illustrations · source order" : "Original page · visual verification required", true);
-            note.setTextSize(13); addView(note,new LayoutParams(-1,-2));
-            for(android.graphics.Bitmap strip:sourceStrips){
-                android.widget.ImageView picture=new android.widget.ImageView(getContext());
-                picture.setAdjustViewBounds(true); picture.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-                picture.setImageBitmap(strip); picture.setContentDescription("Original scan region");
-                LayoutParams lp=new LayoutParams(-1,-2);lp.bottomMargin=dp(4);addView(picture,lp);
+        if (!sourceParts.isEmpty() && detectedFigures>0) {
+            for(VisualPart part:sourceParts){
+                if(part.figure){
+                    addOriginal(part.image);
+                } else if(!part.text.trim().isEmpty()) {
+                    TextView status=text("Digital text · check against source",false);
+                    status.setTextSize(13);addView(status);
+                    renderText(part.text);
+                    // Independent crop OCR is not silently certified; source can be expanded.
+                    TextView verify=text("View original text region",false);
+                    verify.setTextColor(color(R.color.ss_primary));verify.setTextSize(13);
+                    android.widget.ImageView original=new android.widget.ImageView(getContext());
+                    original.setAdjustViewBounds(true);original.setImageBitmap(part.image);
+                    original.setVisibility(GONE);
+                    verify.setOnClickListener(v->original.setVisibility(original.getVisibility()==GONE?VISIBLE:GONE));
+                    addView(verify);addView(original,new LayoutParams(-1,-2));
+                } else {
+                    TextView note=text("Text region could not be recognized · original retained",false);
+                    note.setTextSize(13);addView(note);addOriginal(part.image);
+                }
             }
+            savedTextToggle();return;
+        }
+        if(!sourceParts.isEmpty()){
+            TextView note=text("Diagram layout needs review · original shown below",true);
+            note.setTextSize(13);addView(note);
+            // Without coordinates, a number could be meaningful. Retain all saved text
+            // for comparison, but do not present it as verified student content.
+            for(VisualPart part:sourceParts)addOriginal(part.image);
+            savedTextToggle();
             return;
         }
         if(visualMissing) {
             TextView warning=text("Original illustration unavailable. OCR text below requires source review.",true);
-            warning.setTextSize(13); addView(warning);
+            warning.setTextSize(13);addView(warning);
         }
+        renderText(raw);
+    }
+    private void renderText(String raw) {
         String clean = raw.trim();
         String readable = (clean.startsWith("[") || clean.startsWith("{"))
                 && (clean.contains("\"question\"") || clean.contains("\"question_hindi\"") || clean.contains("\"BOOK_PAGE_OCR\""))
@@ -165,7 +219,10 @@ public final class StructuredOcrView extends LinearLayout {
         if (!hasTable) {
             for (com.tridev.studysaathi.ui.OcrReadingFormat.Block block : com.tridev.studysaathi.ui.OcrReadingFormat.parse(readable)) {
                 if (block.kind == com.tridev.studysaathi.ui.OcrReadingFormat.Kind.CONTENTS) {
-                    com.tridev.studysaathi.ui.OcrReadingView.render(this, readable, textSize);
+                    LinearLayout contents=new LinearLayout(getContext());
+                    contents.setOrientation(VERTICAL);
+                    com.tridev.studysaathi.ui.OcrReadingView.render(contents, readable, textSize);
+                    addView(contents,new LayoutParams(-1,-2));
                     return;
                 }
             }
@@ -244,3 +301,4 @@ public final class StructuredOcrView extends LinearLayout {
         }
     }
 }
+

@@ -543,7 +543,7 @@ public final class ChapterPageReaderActivity
         binding.chapterPageReaderExercisesTextView.setText(exercises);
         binding.chapterPageReaderMatterTextView.setSourcePage(page.getPersistentPageImagePath());
 
-        originalVisible = true;
+        originalVisible = false;
         renderOriginal(page);
         binding.chapterReaderOriginal.setEnabled(
                 new File(page.getPersistentPageImagePath()).isFile());
@@ -947,3 +947,4 @@ public final class ChapterPageReaderActivity
                 : value.trim();
     }
 }
+
