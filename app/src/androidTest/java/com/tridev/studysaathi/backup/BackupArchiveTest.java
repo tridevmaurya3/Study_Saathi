@@ -127,4 +127,59 @@ public class BackupArchiveTest {
             BackupArchive.verify(good);
         }finally{scan.delete();good.delete();truncated.delete();}
     }
+
+    @Test public void referencedMissingScanCannotPublishFullArchive()throws Exception{
+        Context c=ApplicationProvider.getApplicationContext();
+        File missing=File.createTempFile("missing-scan-",".jpg",c.getFilesDir());
+        assertTrue(missing.delete());
+        ByteArrayOutputStream out=new ByteArrayOutputStream();
+        try{BackupArchive.write(c,data(missing),out);fail("Missing original accepted");}
+        catch(IOException expected){assertTrue(expected.getMessage().contains("Full backup incomplete"));}
+        assertEquals(0,out.size());
+    }
+
+    @Test public void referencedVoiceNoteRestoresByteForByte()throws Exception{
+        Context c=ApplicationProvider.getApplicationContext();
+        File scan=File.createTempFile("voice-scan-",".jpg",c.getFilesDir());
+        String id=java.util.UUID.randomUUID().toString();
+        File dir=new File(c.getFilesDir(),"overlay_voice_notes");
+        assertTrue(dir.isDirectory()||dir.mkdirs());
+        File audio=new File(dir,id+".m4a");
+        try{
+            try(FileOutputStream f=new FileOutputStream(scan)){f.write(5);}
+            try(FileOutputStream f=new FileOutputStream(audio)){f.write(new byte[]{1,2,3,4});}
+            JSONArray chats=new JSONArray().put(new JSONObject().put("voiceNotes",new JSONObject().put(id,1000)));
+            JSONObject pref=new JSONObject().put("preference_name","study_ai_overlay_preferences")
+                    .put("entries",new JSONObject().put("overlay_chats",new JSONObject().put("value",chats.toString())));
+            JSONObject original=data(scan).put("shared_preferences",new JSONArray().put(pref));
+            JSONObject current=new JSONObject(original.toString());
+            ByteArrayOutputStream out=new ByteArrayOutputStream();
+            BackupArchive.write(c,original,out);
+            assertTrue(audio.delete());
+            androidx.sqlite.db.SupportSQLiteDatabase db=(androidx.sqlite.db.SupportSQLiteDatabase)
+                    java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+                    new Class[]{androidx.sqlite.db.SupportSQLiteDatabase.class},(proxy,method,args)->null);
+            try(BackupArchive.Loaded loaded=BackupArchive.read(c,new ByteArrayInputStream(out.toByteArray()))){
+                assertEquals(2,loaded.assets());
+                assertEquals(1,BackupArchive.recover(c,db,loaded,current));
+                assertArrayEquals(new byte[]{1,2,3,4},java.nio.file.Files.readAllBytes(audio.toPath()));
+            }
+            assertTrue(audio.delete());
+            try{BackupArchive.write(c,current,new ByteArrayOutputStream());fail("Missing voice recording accepted");}
+            catch(IOException expected){assertTrue(expected.getMessage().contains("Full backup incomplete"));}
+        }finally{scan.delete();audio.delete();}
+    }
+
+    @Test public void migrationPreferencesIncludeLearningDataNotDeviceCredentials(){
+        assertTrue(BackupAssetPolicy.isUserPreference("student_doubts"));
+        assertTrue(BackupAssetPolicy.isUserPreference("whiteboard_student_12"));
+        assertTrue(BackupAssetPolicy.isUserPreference("chapter_page_reader_preferences"));
+        assertTrue(BackupAssetPolicy.isUserPreference("school_directory_selections"));
+        assertFalse(BackupAssetPolicy.isUserPreference("whiteboard_student_secret"));
+        assertFalse(BackupAssetPolicy.isUserPreference("family_workspace_device_secret"));
+        assertFalse(BackupAssetPolicy.isUserPreference("drive_auto_backup_device"));
+        assertTrue(BackupAssetPolicy.isUserPreferenceKey("focus_timer","study_minutes"));
+        assertFalse(BackupAssetPolicy.isUserPreferenceKey("focus_timer","deadline"));
+        assertFalse(BackupAssetPolicy.isUserPreferenceKey("focus_timer","asked_notifications"));
+    }
 }

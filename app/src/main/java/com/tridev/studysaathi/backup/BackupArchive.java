@@ -78,6 +78,9 @@ public final class BackupArchive {
                     String path=r.optString(col);
                     File f=safeSource(c,path);
                     if(f!=null)addAsset(assets,files,digestNames,t,col,identity(tables,t,r),f);
+                    else if(!path.isEmpty() && !r.isNull(col))
+                        throw new IOException("Full backup incomplete: missing "+t+" / "+col+
+                                ". Recover original files before replacing an existing backup.");
                     if("persistent_page_image_path".equals(col)&&!path.isEmpty()){
                         File diagram=safeSource(c,path+".diagram.jpg");
                         if(diagram!=null)addAsset(assets,files,digestNames,t,"diagram",identity(tables,t,r),diagram);
@@ -88,11 +91,15 @@ public final class BackupArchive {
         for(Map.Entry<String,File> entry:linkedFiles(c,data).entrySet()){
             File file=safeSource(c,entry.getValue().getAbsolutePath());
             if(file!=null)addAsset(assets,files,digestNames,"linked_file","file",entry.getKey(),file);
+            else if(entry.getKey().startsWith("note:")||entry.getKey().startsWith("voice:"))
+                throw new IOException("Full backup incomplete: a saved note attachment or voice recording is unavailable.");
         }
         data.put("scan_assets",assets);data.put("backup_target","full_archive");
+        // Marks archives checked for all nonempty file references, note attachments and linked voice.
+        data.put("migration_coverage_version",1);
         sanitizePaths(data);
         byte[] json=data.toString().getBytes(StandardCharsets.UTF_8);
-        if(json.length>MAX_JSON||files.size()>MAX_ENTRIES)throw new IOException("Backup metadata too large");
+        if(json.length>MAX_JSON||assets.length()>MAX_ENTRIES||files.size()>MAX_ENTRIES)throw new IOException("Backup metadata too large");
         try(ZipOutputStream zip=new ZipOutputStream(output)){
             zip.putNextEntry(new ZipEntry("backup.json"));zip.write(json);zip.closeEntry();
             long total=0;
@@ -118,6 +125,23 @@ public final class BackupArchive {
         if(prefs!=null)for(int i=0;i<prefs.length();i++){
             JSONObject pref=prefs.getJSONObject(i);
             String name=pref.optString("preference_name");
+            if("study_ai_overlay_preferences".equals(name)){
+                JSONObject voiceEntry=pref.getJSONObject("entries").optJSONObject("overlay_chats");
+                if(voiceEntry!=null && !voiceEntry.optString("value").isEmpty()){
+                    JSONArray chats=new JSONArray(voiceEntry.getString("value"));
+                    for(int j=0;j<chats.length();j++){
+                        JSONObject notes=chats.getJSONObject(j).optJSONObject("voiceNotes");
+                        if(notes==null)continue;
+                        Iterator<String> ids=notes.keys();
+                        while(ids.hasNext()){
+                            String id=ids.next();
+                            if(!id.matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"))
+                                throw new JSONException("Invalid saved voice note reference");
+                            found.put("voice:"+id,new File(c.getFilesDir(),"overlay_voice_notes/"+id+".m4a"));
+                        }
+                    }
+                }
+            }
             if(!"study_saathi_notes_v2".equals(name)&&!"study_note_draft_v2".equals(name))continue;
             JSONObject entries=pref.getJSONObject("entries");Iterator<String> keys=entries.keys();
             while(keys.hasNext()){
@@ -131,7 +155,9 @@ public final class BackupArchive {
                 for(int f=0;f<files.length();f++){
                     JSONObject obj=files.optJSONObject(f);if(obj==null)continue;
                     String key=obj.optString("file");
-                    if(!key.matches("[a-f0-9-]{36}"))continue;
+                    if(key.isEmpty())continue; // chapter/page references have no separate file
+                    if(!key.matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"))
+                        throw new JSONException("Invalid saved note attachment reference");
                     String id="note:"+identity(ts,"student_profiles",profile)+"/"+noteId.length()+":"+noteId+"/"+key;
                     found.put(id,new File(c.getFilesDir(),"study_note_files/"+profileId+"/"+key));
                 }
@@ -165,7 +191,7 @@ public final class BackupArchive {
         String sha=hash(file);String name=names.get(sha);
         if(name==null){name="files/"+files.size();files.add(file);names.put(sha,name);}
         String extension=file.getName().contains(".")?file.getName().substring(file.getName().lastIndexOf('.')).toLowerCase(Locale.US):"";
-        if(!extension.matches("\\.(?:pdf|jpe?g|png|webp|epub|txt|html|zip)"))extension="";
+        if(!extension.matches("\\.(?:pdf|jpe?g|png|webp|epub|txt|html|zip|m4a)"))extension="";
         assets.put(new JSONObject().put("table",table).put("column",column).put("identity",id)
                 .put("entry",name).put("sha256",sha).put("bytes",file.length()).put("extension",extension));
     }
@@ -311,10 +337,12 @@ public final class BackupArchive {
                 JSONObject root=new JSONObject(bytes.toString("UTF-8"));result=new Loaded(root,dir);
                 JSONArray a=root.getJSONArray("scan_assets");if(a.length()>MAX_ENTRIES)throw new IOException("Too many assets");
                 Map<String,String> expected=new HashMap<>();
-                for(int i=0;i<a.length();i++){JSONObject x=a.getJSONObject(i);String name=x.getString("entry"),sha=x.getString("sha256");if(!name.matches("files/[0-9]{1,6}")||!sha.matches("[a-f0-9]{64}"))throw new IOException("Invalid asset");String previous=expected.put(name,sha);if(previous!=null&&!previous.equals(sha))throw new IOException("Conflicting asset");}
+                Map<String,Long> lengths=new HashMap<>();
+                for(int i=0;i<a.length();i++){JSONObject x=a.getJSONObject(i);String name=x.getString("entry"),sha=x.getString("sha256");long size=x.getLong("bytes");if(!name.matches("files/[0-9]{1,6}")||!sha.matches("[a-f0-9]{64}")||size<0||size>MAX_FILES)throw new IOException("Invalid asset");String previous=expected.put(name,sha);Long old=lengths.put(name,size);if(previous!=null&&(!previous.equals(sha)||!Objects.equals(old,size)))throw new IOException("Conflicting asset");}
                 long total=0;
                 while((e=zip.getNextEntry())!=null){String name=e.getName();String sha=expected.remove(name);if(sha==null||e.isDirectory())throw new IOException("Unexpected archive entry");File f=new File(dir,name.substring(6));
-                    try(OutputStream out=new FileOutputStream(f)){total+=copy(zip,out,MAX_FILES-total);}zip.closeEntry();if(!sha.equals(hash(f)))throw new IOException("Corrupt scan file");}
+                    long size=lengths.get(name);if(size>MAX_FILES-total)throw new IOException("Backup size limit exceeded");
+                    try(OutputStream out=new FileOutputStream(f)){long actual=copy(zip,out,size);if(actual!=size)throw new IOException("Asset size mismatch");total+=actual;}zip.closeEntry();if(!sha.equals(hash(f)))throw new IOException("Corrupt scan file");}
                 if(!expected.isEmpty())throw new IOException("Missing scan files");
                 ok=true;return result;
             }finally{if(!ok){if(result!=null)result.close();else new Loaded(new JSONObject(),dir).close();}}
@@ -351,7 +379,7 @@ public final class BackupArchive {
                 if(diagram&&(old.isEmpty()||!new File(old).getCanonicalPath().startsWith(root.getCanonicalPath()+File.separator)))
                     diagramPath=new File(root,hash(id)+".jpg").getAbsolutePath();
                 String extension=a.optString("extension","");
-                if(!extension.matches("\\.(?:pdf|jpe?g|png|webp|epub|txt|html|zip)"))extension=column.endsWith("file_path")?".pdf":".jpg";
+                if(!extension.matches("\\.(?:pdf|jpe?g|png|webp|epub|txt|html|zip|m4a)"))extension=column.endsWith("file_path")?".pdf":".jpg";
                 File dest=diagram?new File(diagramPath+".diagram.jpg"):new File(root,hash(id+"|"+column+"|"+sha)+extension);
                 if(!dest.exists()){File tmp=File.createTempFile("restore-",".tmp",root);try{try(InputStream in=new FileInputStream(source);OutputStream out=new FileOutputStream(tmp)){copy(in,out,MAX_FILES);}if(!tmp.renameTo(dest))throw new IOException("Cannot install scan");}finally{tmp.delete();}}
                 if(!sha.equals(hash(dest)))throw new IOException("Destination checksum mismatch");

@@ -9,7 +9,10 @@ public final class BackupAssetPolicy {
         if(name.startsWith("study_saathi_"))return !name.equals("study_saathi_backup_state")
                 &&!name.equals("study_saathi_cloud_state")&&!name.startsWith("study_saathi_cloud_diagnostic")
                 &&!name.startsWith("study_saathi_cloud_backup_test")&&!name.startsWith("study_saathi_firebase_ai_");
+        if(name.matches("whiteboard_student_[1-9][0-9]*"))return true;
         switch(name){
+            case "student_doubts": case "chapter_page_reader_preferences":
+            case "school_directory_selections": case "focus_timer": return true;
             case "study_ai_overlay_preferences": case "study_ai_shared_sessions_v1":
             case "smart_companion_conversations": case "study_chat_display": case "ask_answer_actions_v1":
             case "student_knowledge_graph_v1": case "student_learning_style_memory_v1":
@@ -17,6 +20,13 @@ public final class BackupAssetPolicy {
             case "study_note_draft_v2": return true;
             default: return false;
         }
+    }
+    /** Keep timer preferences, never restore an old running alarm or permission prompt. */
+    public static boolean isUserPreferenceKey(String name, String key) {
+        if(!isUserPreference(name)||key==null)return false;
+        if(!"focus_timer".equals(name))return true;
+        return "study_minutes".equals(key)||"break_minutes".equals(key)
+                ||"sound".equals(key)||"study".equals(key);
     }
     public static boolean isFileColumn(String column) {
         return "persistent_page_image_path".equals(column)

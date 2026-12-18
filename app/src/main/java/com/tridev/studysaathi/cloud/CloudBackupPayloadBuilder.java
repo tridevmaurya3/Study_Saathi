@@ -480,6 +480,7 @@ public final class CloudBackupPayloadBuilder {
                     new JSONObject();
 
             for (String key : sortedKeys) {
+                if(!com.tridev.studysaathi.backup.BackupAssetPolicy.isUserPreferenceKey(preferenceName,key))continue;
                 entriesObject.put(
                         key,
                         createPreferenceValueObject(

@@ -1426,7 +1426,9 @@ public class BackupRestoreActivity
             SharedPreferences.Editor editor=pref.edit();
             Iterator<String> keys=entries.keys();
             while(keys.hasNext()) {
-                String key=keys.next();JSONObject incoming=entries.getJSONObject(key);
+                String key=keys.next();
+                if(!BackupAssetPolicy.isUserPreferenceKey(name,key))continue;
+                JSONObject incoming=entries.getJSONObject(key);
                 boolean use=!pref.contains(key);
                 if(!use&&"study_saathi_notes_v2".equals(name)){
                     try{
@@ -1801,6 +1803,8 @@ public class BackupRestoreActivity
                             keys.getString(
                                     keyIndex
                             );
+
+                    if (!BackupAssetPolicy.isUserPreferenceKey(preferenceName,key)) continue;
 
                     JSONObject valueObject =
                             entries.getJSONObject(
@@ -2218,6 +2222,7 @@ public class BackupRestoreActivity
             );
 
             for (String key : sortedKeys) {
+                if(!BackupAssetPolicy.isUserPreferenceKey(preferenceName,key))continue;
                 entriesObject.put(
                         key,
                         createPreferenceValueObject(

@@ -36,6 +36,11 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import com.tridev.studysaathi.backup.BackupArchive;
+import com.tridev.studysaathi.backup.BackupIntegrity;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
@@ -599,7 +604,7 @@ public class BackupExportActivity
 
                             Snackbar.make(
                                     binding.getRoot(),
-                                    R.string.backup_export_failed,
+                                    exception.getMessage() == null ? getString(R.string.backup_export_failed) : exception.getMessage(),
                                     Snackbar.LENGTH_LONG
                             ).show();
                         });
@@ -812,9 +817,7 @@ public class BackupExportActivity
                             preferenceFile.getName()
                     );
 
-            if (!preferenceName.startsWith("study_saathi_")
-                    || preferenceName.equals("study_saathi_cloud_state")
-                    || preferenceName.equals("study_saathi_backup_state")) continue;
+            if (!BackupAssetPolicy.isUserPreference(preferenceName)) continue;
             SharedPreferences sharedPreferences =
                     getSharedPreferences(preferenceName, MODE_PRIVATE);
 
@@ -842,6 +845,7 @@ public class BackupExportActivity
             );
 
             for (String key : sortedKeys) {
+                if(!BackupAssetPolicy.isUserPreferenceKey(preferenceName,key))continue;
                 entriesObject.put(
                         key,
                         createPreferenceValueObject(
@@ -1020,25 +1024,31 @@ public class BackupExportActivity
             @NonNull JSONObject backupJson
     ) throws IOException, JSONException {
 
-        OutputStream outputStream =
-                getContentResolver()
-                        .openOutputStream(
-                                destinationUri,
-                                "w"
-                        );
-
-        if (outputStream == null) {
-            throw new IOException(
-                    "Unable to open destination file."
-            );
-        }
-
-        try (OutputStream safeOutputStream = outputStream) {
-            com.tridev.studysaathi.backup.BackupArchive.write(this, backupJson, safeOutputStream);
+        File staging = File.createTempFile("migration-export-", ".zip", getCacheDir());
+        try {
+            // Validate before opening the user's chosen destination.
+            try (OutputStream out = new FileOutputStream(staging)) {
+                BackupArchive.write(this, backupJson, out);
+            }
+            BackupArchive.verify(staging);
+            String expected = BackupIntegrity.sha256(staging);
+            try (InputStream in = new FileInputStream(staging);
+                 OutputStream out = getContentResolver().openOutputStream(destinationUri, "wt")) {
+                if (out == null) throw new IOException("Unable to open destination file.");
+                byte[] buffer = new byte[65536];
+                int count;
+                while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+            }
+            try (InputStream in = getContentResolver().openInputStream(destinationUri)) {
+                if (in == null || !expected.equals(BackupIntegrity.sha256(in)))
+                    throw new IOException("Written backup could not be verified. Keep your previous backup.");
+            }
         } catch (JSONException | IOException error) {
             throw error;
         } catch (Exception error) {
-            throw new IOException("Unable to create full backup", error);
+            throw new IOException("Unable to verify full backup", error);
+        } finally {
+            staging.delete();
         }
     }
 
