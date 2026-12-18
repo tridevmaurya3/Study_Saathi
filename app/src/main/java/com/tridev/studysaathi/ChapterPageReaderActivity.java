@@ -528,29 +528,22 @@ public final class ChapterPageReaderActivity
                         )
                 );
 
-        binding.chapterPageReaderMatterTextView
-                .setText(
-                        createPageMatter(page)
-                );
+        String matter = createPageMatter(page);
+        binding.chapterPageReaderMatterTextView.setText(matter);
 
         showOptionalCard(
                 binding.chapterPageReaderExamplesCard,
                 binding.chapterPageReaderExamplesTextView,
-                combineLanguages(
-                        page.getExamplesEnglish(),
-                        page.getExamplesHindi()
-                )
+                com.tridev.studysaathi.data.content.structured.ExercisePresentation.supplemental(
+                        combineLanguages(page.getExamplesEnglish(), page.getExamplesHindi()), matter)
         );
 
-        showOptionalCard(
-                binding.chapterPageReaderExercisesCard,
-                binding.chapterPageReaderExercisesTextView,
-                formatExercises(
-                        page.getExercisesJson()
-                )
-        );
+        String exercises = formatExercises(page.getExercisesJson());
+        binding.chapterPageReaderExercisesCard.setVisibility(exercises.isEmpty() ? View.GONE : View.VISIBLE);
+        binding.chapterPageReaderExercisesTextView.setText(exercises);
+        binding.chapterPageReaderMatterTextView.setSourcePage(page.getPersistentPageImagePath());
 
-        originalVisible = false;
+        originalVisible = true;
         renderOriginal(page);
         binding.chapterReaderOriginal.setEnabled(
                 new File(page.getPersistentPageImagePath()).isFile());
@@ -872,32 +865,8 @@ public final class ChapterPageReaderActivity
     }
 
     @NonNull
-    private static String formatExercises(
-            @Nullable String exercisesJson
-    ) {
-        String value = safeText(exercisesJson);
-
-        if (value.isEmpty()
-                || "[]".equals(value)
-                || "{}".equals(value)) {
-            return "";
-        }
-
-        try {
-            if (value.startsWith("[")) {
-                return new JSONArray(value)
-                        .toString(2);
-            }
-
-            if (value.startsWith("{")) {
-                return new JSONObject(value)
-                        .toString(2);
-            }
-        } catch (Exception ignored) {
-            // Preserve OCR text when structured JSON is incomplete.
-        }
-
-        return value;
+    private static String formatExercises(@Nullable String exercisesJson) {
+        return com.tridev.studysaathi.data.content.structured.ExercisePresentation.display(exercisesJson);
     }
 
     @NonNull

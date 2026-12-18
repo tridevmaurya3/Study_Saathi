@@ -137,6 +137,16 @@ public interface SchoolBookChapterPageDao {
     int upgradeOcrIfUnchanged(long chapterId, long pageId, String imagePath,
                               String previous, String updated, long now);
 
+    @Query("UPDATE school_book_chapter_pages SET raw_ocr_text = :raw, introduction_english = :ie, introduction_hindi = :ih, "
+            + "explanation_english = :ee, explanation_hindi = :eh, key_points_english = :ke, key_points_hindi = :kh, "
+            + "examples_english = :xe, examples_hindi = :xh, exercises_json = :exercises, "
+            + "summary_english = :se, summary_hindi = :sh, updated_at = :now "
+            + "WHERE chapter_page_row_id = :pageId AND chapter_row_id = :chapterId "
+            + "AND raw_ocr_text = :previous AND persistent_page_image_path = :imagePath AND updated_at = :previousTime")
+    int upgradePageContentIfUnchanged(long chapterId,long pageId,String imagePath,String previous,long previousTime,
+            String raw,String ie,String ih,String ee,String eh,String ke,String kh,String xe,String xh,
+            String exercises,String se,String sh,long now);
+
     @Query("UPDATE school_book_chapter_pages SET raw_ocr_text = :text, page_title = :title, updated_at = :updatedAt "
             + "WHERE chapter_page_row_id = :pageId AND chapter_row_id = :chapterId")
     int updateDigitalText(long chapterId, long pageId, @NonNull String title, @NonNull String text, long updatedAt);
@@ -186,4 +196,3 @@ public interface SchoolBookChapterPageDao {
         return insertPages(pages);
     }
 }
-

@@ -104,6 +104,18 @@ public final class DigitalChapterFiles {
                         }
                         write(out, "\">");
                     }
+                    try {
+                        File original = localScan(context, page.getPersistentPageImagePath());
+                        write(out, "<details open><summary>Original scanned page</summary><img alt=\"Original scanned page\" src=\"data:image/jpeg;base64,");
+                        try (FileInputStream input = new FileInputStream(original);
+                             Base64OutputStream encoded = new Base64OutputStream(out, Base64.NO_WRAP | Base64.NO_CLOSE)) {
+                            byte[] buffer = new byte[8192]; int size;
+                            while ((size = input.read(buffer)) != -1) encoded.write(buffer, 0, size);
+                        }
+                        write(out, "\"></details>");
+                    } catch (IOException missing) {
+                        write(out, "<p>Original scan unavailable.</p>");
+                    }
                     write(out, "</article>");
                 }
                 write(out, "</html>");

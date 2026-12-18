@@ -20,26 +20,33 @@
                         android:padding="7dp" android:background="@drawable/bg_companion_menu_button"
                         android:src="@drawable/ic_study_book" android:importantForAccessibility="no"
                         app:tint="@color/ss_primary" />
-                    <TextView android:layout_width="0dp" android:layout_height="wrap_content"
-                        android:layout_marginStart="10dp" android:layout_weight="1"
-                        android:text="@string/app_name" android:textSize="20sp"
-                        android:textColor="@color/ss_text_primary" android:textStyle="bold" />
-                    <TextView android:id="@+id/buttonModeHelp" android:layout_width="48dp"
-                        android:layout_height="48dp" android:gravity="center" android:text="?"
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp" android:layout_weight="1" android:orientation="vertical">
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:text="@string/app_name" android:textSize="20sp" android:textStyle="bold"
+                            android:textColor="@color/ss_text_primary" />
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:text="Your smart learning companion" android:textSize="11sp"
+                            android:textColor="@color/ss_text_secondary" />
+                    </LinearLayout>
+                    <TextView android:id="@+id/buttonModeHelp" android:layout_width="40dp"
+                        android:layout_height="40dp" android:gravity="center" android:text="?"
                         android:background="@drawable/bg_companion_menu_button"
                         android:textSize="20sp" android:textStyle="bold"
                         android:textColor="@color/ss_primary" android:contentDescription="Mode selection help" />
-                    <ImageView android:layout_width="36dp" android:layout_height="36dp"
+                    <ImageView android:layout_width="40dp" android:layout_height="40dp"
                         android:layout_marginStart="5dp" android:padding="8dp"
                         android:background="@drawable/bg_companion_menu_button"
                         android:src="@drawable/ic_study_person" android:importantForAccessibility="no"
                         app:tint="@color/ss_primary" />
                 </LinearLayout>
+                <View android:layout_width="match_parent" android:layout_height="1dp"
+                    android:layout_marginTop="12dp" android:background="#DBE5F4" />
                 <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp" android:text="Who is using the app?"
+                    android:layout_marginTop="12dp" android:text="Who is using the app?"
                     android:textColor="@color/ss_text_primary" android:textSize="24sp" android:textStyle="bold" />
                 <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp" android:text="Choose Student or Parent mode."
+                    android:layout_marginTop="4dp" android:text="Choose your learning mode."
                     android:textSize="14sp" android:textColor="@color/ss_text_secondary" />
                 <TextView android:id="@+id/textSignedInAccount" android:layout_width="wrap_content"
                     android:layout_height="wrap_content" android:layout_marginTop="12dp"

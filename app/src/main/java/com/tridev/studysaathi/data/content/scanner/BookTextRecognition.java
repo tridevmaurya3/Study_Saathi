@@ -24,7 +24,26 @@ final class BookTextRecognition implements AutoCloseable {
             new DevanagariTextRecognizerOptions.Builder().build());
 
     Result read(InputImage image, boolean contents) throws IOException, InterruptedException {
-        return read(image, contents, false);
+        Result original = read(image, contents, false);
+        if (contents) return original;
+        Bitmap source = image.getBitmapInternal();
+        if (source == null || source.getWidth() < 2 || source.getHeight() < 2
+                || source.getWidth() * (long) source.getHeight() > 11000000L) return original;
+        Bitmap enhanced = null;
+        try {
+            enhanced = Bitmap.createBitmap(source.getWidth(),source.getHeight(),Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas canvas = new android.graphics.Canvas(enhanced);
+            android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
+            android.graphics.ColorMatrix matrix = new android.graphics.ColorMatrix(new float[]{
+                1.25f,0,0,0,-22, 0,1.25f,0,0,-22, 0,0,1.25f,0,-22, 0,0,0,1,0});
+            paint.setColorFilter(new android.graphics.ColorMatrixColorFilter(matrix));
+            canvas.drawBitmap(source,0,0,paint);
+            Result second = read(InputImage.fromBitmap(enhanced,image.getRotationDegrees()),false,false);
+            String accepted = com.tridev.studysaathi.data.content.structured.StructuredOcr.selectAutomaticReread(original.combined,second.combined);
+            return new Result(original.latin,original.devanagari,accepted);
+        } catch (IOException | RuntimeException failure) {
+            return original;
+        } finally { if(enhanced!=null)enhanced.recycle(); }
     }
 
     Result readSanskritContents(InputImage image) throws IOException, InterruptedException {

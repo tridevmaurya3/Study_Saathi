@@ -75,6 +75,12 @@ public final class BookPageOcrScanner {
         return BitmapFactory.decodeFile(path, options);
     }
 
+    /** Source-preserving reanalysis of one already saved page. */
+    public static BookOcrResult fromSavedText(String originalPath, String text, int sourcePage) {
+        PageOcrText page = new PageOcrText(Math.max(1,sourcePage), originalPath, "", "", text);
+        return new BookOcrResult("saved-ocr-upgrade", 0L, Collections.singletonList(page));
+    }
+
     public interface ScanCallback {
 
         void onProgress(

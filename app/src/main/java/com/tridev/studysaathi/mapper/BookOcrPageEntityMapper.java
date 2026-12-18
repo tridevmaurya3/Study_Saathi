@@ -185,7 +185,7 @@ public final class BookOcrPageEntityMapper {
         }
 
         for (String rawLine
-                : safeExercises.split("\\R")) {
+                : com.tridev.studysaathi.data.content.structured.ExerciseLayout.sourceEntries(safeExercises)) {
 
             String line =
                     safeText(rawLine);

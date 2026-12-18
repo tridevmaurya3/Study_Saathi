@@ -283,7 +283,7 @@
                             android:textStyle="bold"
                             android:visibility="gone" />
 
-                        <TextView
+                        <com.tridev.studysaathi.ui.widget.StructuredOcrView
                             android:id="@+id/chapterPageReviewExercisesTextView"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"

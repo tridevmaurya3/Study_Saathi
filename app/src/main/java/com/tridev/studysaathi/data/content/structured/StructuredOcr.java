@@ -161,13 +161,12 @@ public final class StructuredOcr {
         StringBuilder result = new StringBuilder();
         for (Block block : parse(raw).blocks) {
             if (block.kind == Kind.CLOCKS) {
-                result.append("<p>Clock times from captions — verify against original diagram.</p><div class=\"ocr-table\"><table>");
+                result.append("<p>Unverified OCR clock captions — verify against original diagram.</p><div class=\"ocr-table\"><table>");
                 for (int start = 0; start < block.rows.size(); start += 3) {
                     result.append("<tr>");
                     for (int i = start; i < Math.min(start + 3, block.rows.size()); i++) {
                         List<String> row = block.rows.get(i);
-                        result.append("<td>").append(clockSvg(row.get(1)))
-                                .append("<br>").append(escape(row.get(0))).append("<br>")
+                        result.append("<td>").append(escape(row.get(0))).append("<br>")
                                 .append(escape(row.get(1))).append("</td>");
                     }
                     result.append("</tr>");

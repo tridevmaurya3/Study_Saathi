@@ -353,13 +353,12 @@ public final class SchoolBookChapterPageReviewActivity
                 )
         );
 
-        showOptionalSection(
-                binding.chapterPageReviewExercisesHeadingTextView,
-                binding.chapterPageReviewExercisesTextView,
-                formatExercises(
-                        page.getExercisesJson()
-                )
-        );
+        String exercises = formatExercises(page.getExercisesJson());
+        int exerciseVisibility = exercises.isEmpty() ? View.GONE : View.VISIBLE;
+        binding.chapterPageReviewExercisesHeadingTextView.setVisibility(exerciseVisibility);
+        binding.chapterPageReviewExercisesTextView.setVisibility(exerciseVisibility);
+        binding.chapterPageReviewExercisesTextView.setText(exercises);
+        binding.chapterPageReviewExplanationTextView.setSourcePage(page.getPersistentPageImagePath());
 
         binding.chapterPageReviewApprovedCheckBox
                 .setChecked(page.isParentApproved());
@@ -381,7 +380,7 @@ public final class SchoolBookChapterPageReviewActivity
         body.addView(ScanDialogs.label(this, "Enhanced OCR", 15, true));
         com.tridev.studysaathi.ui.widget.StructuredOcrView enhanced =
                 new com.tridev.studysaathi.ui.widget.StructuredOcrView(this);
-        enhanced.setText(raw); body.addView(enhanced, new LinearLayout.LayoutParams(-1, -2));
+        enhanced.setText(raw); enhanced.setSourcePage(pages.get(currentPageIndex).getPersistentPageImagePath()); body.addView(enhanced, new LinearLayout.LayoutParams(-1, -2));
         ScanDialogs.divider(body);
         body.addView(ScanDialogs.label(this, "Raw OCR", 15, true));
         TextView original = ScanDialogs.label(this, raw, 15, false);
@@ -1349,32 +1348,8 @@ public final class SchoolBookChapterPageReviewActivity
     }
 
     @NonNull
-    private static String formatExercises(
-            @Nullable String exercisesJson
-    ) {
-        String value = safeText(exercisesJson);
-
-        if (value.isEmpty()
-                || "[]".equals(value)
-                || "{}".equals(value)) {
-            return "";
-        }
-
-        try {
-            if (value.startsWith("[")) {
-                return new JSONArray(value)
-                        .toString(2);
-            }
-
-            if (value.startsWith("{")) {
-                return new JSONObject(value)
-                        .toString(2);
-            }
-        } catch (Exception ignored) {
-            // Invalid OCR JSON is still shown as readable source text.
-        }
-
-        return value;
+    private static String formatExercises(@Nullable String exercisesJson) {
+        return com.tridev.studysaathi.data.content.structured.ExercisePresentation.display(exercisesJson);
     }
 
     @NonNull

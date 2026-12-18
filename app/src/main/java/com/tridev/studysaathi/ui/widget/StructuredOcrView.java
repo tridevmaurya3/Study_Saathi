@@ -18,6 +18,13 @@ public final class StructuredOcrView extends LinearLayout {
     private String raw = "";
     private float textSize = 17f;
     private boolean rawMode;
+    private static final java.util.concurrent.ExecutorService VISUAL_WORKER =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+    private int visualGeneration;
+    private boolean visualPending, visualMissing;
+    private java.util.List<android.graphics.Bitmap> sourceStrips = java.util.Collections.emptyList();
+    private int detectedFigures;
+
     public StructuredOcrView(Context context) { this(context, null); }
     public StructuredOcrView(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -26,7 +33,77 @@ public final class StructuredOcrView extends LinearLayout {
     public void setText(CharSequence text) {
         raw = text == null ? "" : text.toString();
         rawMode = false;
+        visualGeneration++;
+        visualPending = false; visualMissing = false; detectedFigures = 0;
+        sourceStrips = java.util.Collections.emptyList();
         render();
+    }
+    /** Original visual regions, not synthetic figures. The entire source remains in order;
+     * ambiguous OCR numbers never replace source pixels. Runs outside the UI thread. */
+    public void setSourcePage(String path) {
+        final int generation = ++visualGeneration;
+        sourceStrips = java.util.Collections.emptyList();
+        visualMissing = false; visualPending = false; detectedFigures = 0;
+        if (!com.tridev.studysaathi.data.content.structured.SourceCircleRegions.needsSourceVisual(raw)) { render(); return; }
+        final boolean clockPage=com.tridev.studysaathi.data.content.structured.SourceCircleRegions.hasClockEvidence(raw);
+        visualPending = true; render();
+        final Context app = getContext().getApplicationContext();
+        VISUAL_WORKER.execute(() -> {
+            java.util.List<android.graphics.Bitmap> strips = new java.util.ArrayList<>();
+            int count = 0;
+            try {
+                java.io.File source = com.tridev.studysaathi.data.content.storage.DigitalChapterFiles.localScan(app, path);
+                android.graphics.BitmapFactory.Options opts = new android.graphics.BitmapFactory.Options();
+                opts.inJustDecodeBounds = true;
+                android.graphics.BitmapFactory.decodeFile(source.getAbsolutePath(), opts);
+                opts.inSampleSize = 1;
+                while (Math.max(opts.outWidth, opts.outHeight) / opts.inSampleSize > 2200) opts.inSampleSize *= 2;
+                opts.inJustDecodeBounds = false;
+                android.graphics.Bitmap page = android.graphics.BitmapFactory.decodeFile(source.getAbsolutePath(), opts);
+                if (page != null) {
+                    int w=600,h=Math.round(page.getHeight()*600f/page.getWidth());
+                    java.util.List<com.tridev.studysaathi.data.content.structured.SourceCircleRegions.Circle> circles =
+                            java.util.Collections.emptyList();
+                    if(clockPage&&h>=200&&h<=1600){
+                        android.graphics.Bitmap scaled=android.graphics.Bitmap.createScaledBitmap(page,w,h,true);
+                        int[] pixels=new int[w*h]; scaled.getPixels(pixels,0,w,0,0,w,h);
+                        circles=com.tridev.studysaathi.data.content.structured.SourceCircleRegions.detect(pixels,w,h);
+                        if(scaled!=page)scaled.recycle();
+                    }
+                    count=circles.size();
+                    // Cut only between visual rows. Retain every source pixel, including captions,
+                    // paragraphs, exercises and handwritten answers, in vertical source order.
+                    java.util.List<Integer> cuts=new java.util.ArrayList<>();
+                    cuts.add(0);
+                    if(!circles.isEmpty()){
+                        int rowBottom=0;
+                        for(int i=0;i<circles.size();){
+                            int j=i+1,top=circles.get(i).y-circles.get(i).r;
+                            int bottom=circles.get(i).y+circles.get(i).r;
+                            while(j<circles.size()&&Math.abs(circles.get(j).y-circles.get(i).y)<w*.055){
+                                top=Math.min(top,circles.get(j).y-circles.get(j).r);
+                                bottom=Math.max(bottom,circles.get(j).y+circles.get(j).r);j++;
+                            }
+                            int cut=i==0?Math.max(0,top-12):Math.max(rowBottom+5,top-8);
+                            int actual=Math.min(page.getHeight(),Math.round(cut*page.getHeight()/(float)h));
+                            if(actual>cuts.get(cuts.size()-1)+12)cuts.add(actual);
+                            rowBottom=bottom;i=j;
+                        }
+                    }
+                    cuts.add(page.getHeight());
+                    for(int i=1;i<cuts.size();i++){
+                        int start=cuts.get(i-1),height=cuts.get(i)-start;
+                        if(height>0)strips.add(android.graphics.Bitmap.createBitmap(page,0,start,page.getWidth(),height));
+                    }
+                }
+            } catch (Exception unavailable) { strips.clear(); }
+            final int figures=count;
+            post(() -> {
+                if(generation!=visualGeneration)return;
+                sourceStrips=strips; detectedFigures=figures; visualPending=false; visualMissing=strips.isEmpty();
+                render();
+            });
+        });
     }
     public void setRawMode(boolean showRaw) { rawMode = showRaw; render(); }
     public boolean isRawMode() { return rawMode; }
@@ -59,14 +136,36 @@ public final class StructuredOcrView extends LinearLayout {
     private void render() {
         removeAllViews();
         if (rawMode) { addView(text(raw, false), new LayoutParams(-1, -2)); return; }
-        StructuredOcr.Document document = StructuredOcr.parse(raw);
+        if (visualPending) {
+            addView(text("Checking original illustrations…", false)); return;
+        }
+        if (!sourceStrips.isEmpty()) {
+            TextView note=text(detectedFigures>0 ? "Original illustrations · source order" : "Original page · visual verification required", true);
+            note.setTextSize(13); addView(note,new LayoutParams(-1,-2));
+            for(android.graphics.Bitmap strip:sourceStrips){
+                android.widget.ImageView picture=new android.widget.ImageView(getContext());
+                picture.setAdjustViewBounds(true); picture.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+                picture.setImageBitmap(strip); picture.setContentDescription("Original scan region");
+                LayoutParams lp=new LayoutParams(-1,-2);lp.bottomMargin=dp(4);addView(picture,lp);
+            }
+            return;
+        }
+        if(visualMissing) {
+            TextView warning=text("Original illustration unavailable. OCR text below requires source review.",true);
+            warning.setTextSize(13); addView(warning);
+        }
+        String clean = raw.trim();
+        String readable = (clean.startsWith("[") || clean.startsWith("{"))
+                && (clean.contains("\"question\"") || clean.contains("\"question_hindi\"") || clean.contains("\"BOOK_PAGE_OCR\""))
+                ? com.tridev.studysaathi.data.content.structured.ExercisePresentation.display(clean) : raw;
+        StructuredOcr.Document document = StructuredOcr.parse(readable);
         // Retain the existing bilingual contents recognition where it has evidence.
         boolean hasTable = false;
         for (StructuredOcr.Block block : document.blocks) if (block.kind == StructuredOcr.Kind.TABLE || block.kind == StructuredOcr.Kind.CLOCKS) hasTable = true;
         if (!hasTable) {
-            for (com.tridev.studysaathi.ui.OcrReadingFormat.Block block : com.tridev.studysaathi.ui.OcrReadingFormat.parse(raw)) {
+            for (com.tridev.studysaathi.ui.OcrReadingFormat.Block block : com.tridev.studysaathi.ui.OcrReadingFormat.parse(readable)) {
                 if (block.kind == com.tridev.studysaathi.ui.OcrReadingFormat.Kind.CONTENTS) {
-                    com.tridev.studysaathi.ui.OcrReadingView.render(this, raw, textSize);
+                    com.tridev.studysaathi.ui.OcrReadingView.render(this, readable, textSize);
                     return;
                 }
             }
@@ -77,25 +176,22 @@ public final class StructuredOcrView extends LinearLayout {
             if (block.kind == StructuredOcr.Kind.CLOCKS) {
                 LinearLayout clocks = new LinearLayout(getContext());
                 clocks.setOrientation(VERTICAL);
-                TextView note = text("Clock times from captions · Verify hands in original scan", false);
+                TextView note = text("Unverified OCR captions · See original scan for figures", false);
                 note.setTextSize(12); clocks.addView(note, new LayoutParams(-1, -2));
-                for (int start = 0; start < block.rows.size(); start += 3) {
+                for (int start = 0; start < block.rows.size(); start += 4) {
                     LinearLayout group = new LinearLayout(getContext());
                     group.setOrientation(HORIZONTAL);
-                    for (int offset = 0; offset < 3; offset++) {
+                    for (int offset = 0; offset < 4; offset++) {
                         LinearLayout item = new LinearLayout(getContext());
                         item.setOrientation(VERTICAL); item.setGravity(Gravity.CENTER);
                         LayoutParams cell = new LayoutParams(0, -2, 1);
                         cell.setMargins(dp(2), dp(3), dp(2), dp(3)); group.addView(item, cell);
                         if (start + offset >= block.rows.size()) continue;
                         java.util.List<String> data = block.rows.get(start + offset);
-                        String[] timeParts = data.get(1).split(":");
-                        int hour = Integer.parseInt(timeParts[0]), minute = Integer.parseInt(timeParts[1]);
                         item.setBackground(surface(true)); item.setPadding(dp(2), dp(4), dp(2), dp(4));
-                        item.addView(new ClockFaceView(getContext(), hour, minute), new LayoutParams(-1, dp(74)));
                         TextView name = text(data.get(0), true); name.setTextSize(12); name.setGravity(Gravity.CENTER);
                         item.addView(name, new LayoutParams(-1, -2));
-                        TextView time = text(data.get(1), false); time.setTextSize(12); time.setGravity(Gravity.CENTER);
+                        TextView time = text("OCR: " + data.get(1), false); time.setTextSize(12); time.setGravity(Gravity.CENTER);
                         time.setTextColor(color(R.color.ss_primary)); item.addView(time, new LayoutParams(-1, -2));
                     }
                     clocks.addView(group, new LayoutParams(-1, -2));

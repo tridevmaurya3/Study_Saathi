@@ -45,7 +45,7 @@ public final class BookChapterSectionExtractor {
             headingPattern(
                     "exercises?|practice|questions?|"
                             + "assessment|activities|worksheet|"
-                            + "अभ्यास|अभ्यास प्रश्न|प्रश्न|"
+                            + "अभ्यास[-– ]?कार्य|अभ्यास|अभ्यास प्रश्न|प्रश्न|"
                             + "गतिविधि|मूल्यांकन"
             );
 
