@@ -20,9 +20,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
       - name: Install Android SDK 36
-        run: sdkmanager "platforms;android-36"
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-36"
+          log-accepted-android-sdk-licenses: false
       - name: Build debug APK and run unit tests
         run: bash gradlew :app:assembleDebug :app:testDebugUnitTest --no-daemon
       - name: Upload test reports
