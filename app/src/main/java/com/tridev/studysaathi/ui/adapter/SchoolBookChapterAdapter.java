@@ -185,15 +185,30 @@ public final class SchoolBookChapterAdapter
         ) {
             boundStorageChapterId = chapter.getChapterRowId();
             binding.chapterStorageSummary.setText("Loading storage…");
+            binding.chapterStorageSummary.setOnClickListener(null);
+            binding.chapterStorageSummary.setClickable(false);
             long storageId = boundStorageChapterId;
             android.content.Context context = binding.getRoot().getContext().getApplicationContext();
             com.tridev.studysaathi.data.local.database.StudySaathiDatabase.databaseWriteExecutor.execute(() -> {
-                String label;
-                try { label = com.tridev.studysaathi.data.content.storage.MaterialStorageSummary.chapter(context, storageId).label(); }
-                catch (Exception error) { label = "Storage unavailable"; }
-                final String summary = label;
+                String label; boolean missing=false;
+                try {
+                    com.tridev.studysaathi.data.content.storage.MaterialStorageSummary storage=
+                        com.tridev.studysaathi.data.content.storage.MaterialStorageSummary.chapter(context, storageId);
+                    label=storage.label();missing=storage.hasMissingOriginals();
+                } catch (Exception error) {label="Storage unavailable";}
+                final String summary=label;final boolean recover=missing;
                 new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
-                    if (boundStorageChapterId == storageId) binding.chapterStorageSummary.setText(summary);
+                    if(boundStorageChapterId!=storageId)return;
+                    binding.chapterStorageSummary.setText(summary+(recover?"\nRecover Missing Scans ›":""));
+                    if(recover){
+                        binding.chapterStorageSummary.setClickable(true);
+                        binding.chapterStorageSummary.setOnClickListener(v->{
+                            android.content.Context activity=v.getContext();
+                            android.content.Intent intent=new android.content.Intent(activity,com.tridev.studysaathi.BackupRestoreActivity.class);
+                            intent.putExtra(com.tridev.studysaathi.BackupRestoreActivity.EXTRA_PREFER_SCAN_RESTORE,true);
+                            activity.startActivity(intent);
+                        });
+                    }
                 });
             });
             bindChapterIdentity(
@@ -569,4 +584,5 @@ public final class SchoolBookChapterAdapter
         );
     }
 }
+
 

@@ -57,7 +57,7 @@
                         style="@style/TextAppearance.StudySaathi.Heading"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/backup_restore_title"
+                        android:text="Smart Backup Restore"
                         android:textSize="24sp" />
 
                     <TextView
@@ -65,7 +65,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
-                        android:text="@string/backup_restore_subtitle"
+                        android:text="Choose a source and restore method"
                         android:textSize="13sp" />
 
                 </LinearLayout>
@@ -92,7 +92,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-rounded"
-                        android:text="@string/backup_restore_warning_title"
+                        android:text="Protect existing data"
                         android:textColor="@color/ss_error"
                         android:textSize="18sp"
                         android:textStyle="bold" />
@@ -102,7 +102,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="7dp"
                         android:lineSpacingExtra="3dp"
-                        android:text="@string/backup_restore_warning_description"
+                        android:text="Smart Merge keeps newer records. Restore Missing Scans only reconnects matching files. Full Replace requires separate confirmation."
                         android:textColor="@color/ss_text_secondary"
                         android:textSize="13sp" />
 
@@ -124,7 +124,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="5dp"
-                android:text="@string/backup_restore_choose_description"
+                android:text="Choose a ZIP archive from Local storage or Google Drive, or select an older JSON backup."
                 android:textColor="@color/ss_text_secondary"
                 android:textSize="13sp" />
 
@@ -424,3 +424,4 @@
         app:trackThickness="5dp" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
+

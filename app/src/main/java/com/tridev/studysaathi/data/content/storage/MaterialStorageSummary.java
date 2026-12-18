@@ -48,6 +48,7 @@ public final class MaterialStorageSummary {
             if(!path.isEmpty() && paths.add(path)) {
                 long bytes=scanBytes(page); if(bytes>=0){ scans+=bytes; scanCount++; } else missingImages++;
             }
+            if(path.isEmpty() && !page.getRawOcrText().trim().isEmpty()) missingImages++;
             long bytes=digitalBytes(page); if(bytes>0){digital+=bytes;digitalCount++;}
         }
     }
@@ -78,9 +79,11 @@ public final class MaterialStorageSummary {
         }
         return result;
     }
+    public boolean hasMissingOriginals(){return missingImages>0;}
     public String label() {
         return "Scanned: "+ScanPageUi.size(scans)+" ("+scanCount+" pages)"
-                +(missingImages>0?" · "+missingImages+" unavailable":"")
+                +(missingImages>0?" · "+missingImages+" missing originals":"")
                 +"\nDigital: "+ScanPageUi.size(digital)+" ("+digitalCount+" pages)";
     }
 }
+

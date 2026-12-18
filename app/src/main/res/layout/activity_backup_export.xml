@@ -57,7 +57,7 @@
                         style="@style/TextAppearance.StudySaathi.Heading"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/backup_export_title"
+                        android:text="Full Backup"
                         android:textSize="24sp" />
 
                     <TextView
@@ -65,7 +65,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
-                        android:text="@string/backup_export_subtitle"
+                        android:text="Local storage or Google Drive"
                         android:textSize="13sp" />
 
                 </LinearLayout>
@@ -92,7 +92,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-rounded"
-                        android:text="@string/backup_intro_title"
+                        android:text="Complete backup archive"
                         android:textColor="@color/ss_text_primary"
                         android:textSize="19sp"
                         android:textStyle="bold" />
@@ -103,7 +103,7 @@
                         android:layout_marginTop="7dp"
                         android:fontFamily="sans-serif"
                         android:lineSpacingExtra="3dp"
-                        android:text="@string/backup_intro_description"
+                        android:text="Choose Local storage or Google Drive in the file picker. Study data, OCR and available original scan files are packaged in a ZIP archive."
                         android:textColor="@color/ss_text_secondary"
                         android:textSize="14sp" />
 
@@ -369,7 +369,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="7dp"
                         android:lineSpacingExtra="3dp"
-                        android:text="@string/backup_included_description"
+                        android:text="Includes profiles, curriculum, notes, progress, OCR, original scan images, stored book files and digital diagrams."
                         android:textColor="@color/ss_text_secondary"
                         android:textSize="13sp" />
 
@@ -406,12 +406,76 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="7dp"
                         android:lineSpacingExtra="3dp"
-                        android:text="@string/backup_privacy_description"
+                        android:text="Keep the archive in a private location. It contains your personal study data and is not password encrypted."
                         android:textColor="@color/ss_text_secondary"
                         android:textSize="13sp" />
 
                 </LinearLayout>
 
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                app:cardBackgroundColor="@color/ss_purple_soft"
+                app:cardCornerRadius="18dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/ss_outline"
+                app:strokeWidth="1dp">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switchDriveAuto"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:drawableStart="@drawable/ic_study_cloud"
+                        android:drawablePadding="8dp"
+                        android:text="Google Drive Auto Backup"
+                        android:textColor="@color/ss_text_primary"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:id="@+id/textDriveAutoStatus"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:text="Disabled · Connect your verified Google account"
+                        android:textColor="@color/ss_text_secondary"
+                        android:textSize="12sp" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="Full backup · OCR, notes, original PDF / images. Older backups are retained."
+                        android:textColor="@color/ss_text_secondary"
+                        android:textSize="12sp" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/buttonDriveBackupNow"
+                            style="@style/Widget.StudySaathi.Button.Primary"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginEnd="4dp"
+                            android:text="Backup Now"
+                            android:textAllCaps="false"/>
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/buttonDriveReconnect"
+                            style="@style/Widget.StudySaathi.Button.Outlined"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Reconnect"
+                            android:textAllCaps="false"/>
+                    </LinearLayout>
+                </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
             <TextView
@@ -430,7 +494,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="15dp"
-                android:text="@string/backup_create_button"
+                android:text="Create Full Backup"
                 android:textAllCaps="false"
                 android:textSize="16sp" />
 
@@ -450,3 +514,4 @@
         app:trackThickness="5dp" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
+

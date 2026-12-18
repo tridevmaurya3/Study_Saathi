@@ -34,7 +34,9 @@ public final class DigitalChapterFiles {
     }
 
     private static File diagram(Context context, String scanPath) throws IOException {
-        File scan = localScan(context, scanPath);
+        File root = new File(context.getFilesDir(), "book_learning_pages").getCanonicalFile();
+        File scan = new File(scanPath).getCanonicalFile();
+        if (!scan.getPath().startsWith(root.getPath() + File.separator)) throw new IOException("Invalid diagram path.");
         return new File(scan.getPath() + ".diagram.jpg");
     }
 
@@ -146,3 +148,4 @@ public final class DigitalChapterFiles {
         out.write(text.getBytes(StandardCharsets.UTF_8));
     }
 }
+

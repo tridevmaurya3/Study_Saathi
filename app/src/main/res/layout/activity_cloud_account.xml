@@ -555,7 +555,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:lineSpacingExtra="0dp"
-                        android:text="@string/cloud_backup_section_description"
+                        android:text="Digital backup only: OCR, lessons, notes and digital diagrams. Original scans stay on your device; use a full Local or Drive backup for those."
                         android:textColor="@color/ss_text_secondary"
                         android:textSize="12sp"/>
                     <TextView
@@ -997,3 +997,4 @@
         app:trackColor="@color/ss_blue_soft"
         app:trackThickness="5dp"/>
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
+

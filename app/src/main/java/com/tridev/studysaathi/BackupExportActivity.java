@@ -8,6 +8,13 @@ import android.util.Base64;
 import android.view.View;
 
 import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.IntentSenderRequest;
+import com.google.android.gms.auth.api.identity.Identity;
+import com.google.android.gms.auth.api.identity.AuthorizationResult;
+import com.google.firebase.auth.FirebaseUser;
+import com.tridev.studysaathi.backup.DriveAutoBackup;
+import com.tridev.studysaathi.cloud.CloudBackupPayloadBuilder;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -63,6 +70,80 @@ public class BackupExportActivity
             createBackupDocumentLauncher;
 
     private boolean operationInProgress;
+    private ActivityResultLauncher<IntentSenderRequest> driveConsent;
+    private String pendingDriveUid="";
+    private boolean updatingDrive;
+    private final SharedPreferences.OnSharedPreferenceChangeListener driveStateListener=(prefs,key)->runOnUiThread(this::showDriveState);
+
+    @Override protected void onStart(){
+        super.onStart();
+        DriveAutoBackup.preferences(this).registerOnSharedPreferenceChangeListener(driveStateListener);
+        showDriveState();
+    }
+    @Override protected void onStop(){
+        DriveAutoBackup.preferences(this).unregisterOnSharedPreferenceChangeListener(driveStateListener);
+        super.onStop();
+    }
+    @Override protected void onSaveInstanceState(@NonNull Bundle out) {
+        out.putString("pendingDriveUid",pendingDriveUid);super.onSaveInstanceState(out);
+    }
+    private void showDriveState(){
+        if(binding==null)return;
+        boolean enabled=DriveAutoBackup.enabled(this);
+        SharedPreferences prefs=DriveAutoBackup.preferences(this);
+        updatingDrive=true;binding.switchDriveAuto.setChecked(enabled);updatingDrive=false;
+        binding.buttonDriveBackupNow.setEnabled(enabled);
+        binding.buttonDriveReconnect.setVisibility(enabled?View.VISIBLE:View.GONE);
+        String detail=enabled?prefs.getString("email","")+" · Daily (network required)\n"+prefs.getString("status","Scheduled"):"Disabled · Connect your verified Google account";
+        long last=prefs.getLong("last_success",0);
+        if(enabled&&last>0)detail+="\nLast verified: "+java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(last))+" · "+android.text.format.Formatter.formatFileSize(this,prefs.getLong("bytes",0));
+        binding.textDriveAutoStatus.setText(detail);
+    }
+    private void requestDriveAuthorization(){
+        FirebaseUser user=DriveAutoBackup.currentUser();
+        if(user==null){showDriveState();Snackbar.make(binding.getRoot(),"Sign in to a verified Study Saathi account first.",Snackbar.LENGTH_LONG).show();return;}
+        pendingDriveUid=user.getUid();
+        binding.switchDriveAuto.setEnabled(false);
+        Identity.getAuthorizationClient(this).authorize(DriveAutoBackup.request(user.getEmail()))
+            .addOnSuccessListener(result->{
+                if(isFinishing()||isDestroyed())return;
+                if(result.hasResolution()&&result.getPendingIntent()!=null){
+                    driveConsent.launch(new IntentSenderRequest.Builder(result.getPendingIntent().getIntentSender()).build());
+                }else finishDriveAuthorization(result);
+            }).addOnFailureListener(error->driveConsentFailed());
+    }
+    private void driveConsentFailed(){
+        if(isFinishing()||isDestroyed())return;
+        pendingDriveUid="";binding.switchDriveAuto.setEnabled(true);showDriveState();
+        Snackbar.make(binding.getRoot(),"Google Drive permission was not granted. Check the Google account and Drive API setup.",Snackbar.LENGTH_LONG).show();
+    }
+    private void finishDriveAuthorization(AuthorizationResult result){
+        if(isFinishing()||isDestroyed())return;
+        FirebaseUser user=DriveAutoBackup.currentUser();
+        if(user==null||!user.getUid().equals(pendingDriveUid)||!DriveAutoBackup.granted(result)){driveConsentFailed();return;}
+        DriveAutoBackup.enable(this,user);pendingDriveUid="";
+        binding.switchDriveAuto.setEnabled(true);showDriveState();
+    }
+    private void setupDriveBackup(Bundle state){
+        if(state!=null)pendingDriveUid=state.getString("pendingDriveUid","");
+        driveConsent=registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(),result->{
+            if(result.getResultCode()!=RESULT_OK||result.getData()==null){driveConsentFailed();return;}
+            try{finishDriveAuthorization(Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(result.getData()));}
+            catch(Exception error){driveConsentFailed();}
+        });
+        binding.switchDriveAuto.setOnCheckedChangeListener((button,checked)->{
+            if(updatingDrive)return;
+            if(checked){
+                showDriveState();
+                new MaterialAlertDialogBuilder(this).setTitle("Enable daily Google Drive backup?")
+                    .setMessage("Full archives include original scans and personal study data. Each successful backup is saved as a new private ZIP file in your signed-in Google Drive account. Backups are not password encrypted.")
+                    .setNegativeButton(android.R.string.cancel,null).setPositiveButton("Connect",(d,w)->requestDriveAuthorization()).show();
+            }else {DriveAutoBackup.disable(this);showDriveState();}
+        });
+        binding.buttonDriveBackupNow.setOnClickListener(v->{DriveAutoBackup.runNow(this);Snackbar.make(binding.getRoot(),"Backup queued. Check status here.",Snackbar.LENGTH_SHORT).show();});
+        binding.buttonDriveReconnect.setOnClickListener(v->requestDriveAuthorization());
+        showDriveState();
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -78,7 +159,9 @@ public class BackupExportActivity
         database =
                 StudySaathiDatabase.getInstance(this);
 
+        binding.buttonCreateBackup.setText("Create full backup · Local / Drive");
         registerCreateDocumentLauncher();
+        setupDriveBackup(savedInstanceState);
         setupClickListeners();
         showLastBackupStatus();
         loadBackupOverview();
@@ -89,7 +172,7 @@ public class BackupExportActivity
                 registerForActivityResult(
                         new ActivityResultContracts
                                 .CreateDocument(
-                                "application/json"
+                                "application/zip"
                         ),
                         selectedUri -> {
                             if (selectedUri == null) {
@@ -137,7 +220,7 @@ public class BackupExportActivity
         return "StudySaathi_Backup_"
                 + LocalDateTime.now()
                 .format(formatter)
-                + ".json";
+                + ".zip";
     }
 
     private void loadBackupOverview() {
@@ -236,11 +319,11 @@ public class BackupExportActivity
                             preferenceFile.getName()
                     );
 
+            if (!preferenceName.startsWith("study_saathi_")
+                    || preferenceName.equals("study_saathi_cloud_state")
+                    || preferenceName.equals("study_saathi_backup_state")) continue;
             SharedPreferences sharedPreferences =
-                    getSharedPreferences(
-                            preferenceName,
-                            MODE_PRIVATE
-                    );
+                    getSharedPreferences(preferenceName, MODE_PRIVATE);
 
             totalItems +=
                     sharedPreferences.getAll().size();
@@ -295,8 +378,9 @@ public class BackupExportActivity
                 .databaseWriteExecutor
                 .execute(() -> {
                     try {
-                        JSONObject backupJson =
-                                createCompleteBackup();
+                        JSONObject backupJson = new CloudBackupPayloadBuilder(this).buildFullSnapshot();
+                        FirebaseUser owner = DriveAutoBackup.currentUser();
+                        if(owner!=null)backupJson.put("owner_uid",owner.getUid());
 
                         writeBackupFile(
                                 destinationUri,
@@ -568,11 +652,11 @@ public class BackupExportActivity
                             preferenceFile.getName()
                     );
 
+            if (!preferenceName.startsWith("study_saathi_")
+                    || preferenceName.equals("study_saathi_cloud_state")
+                    || preferenceName.equals("study_saathi_backup_state")) continue;
             SharedPreferences sharedPreferences =
-                    getSharedPreferences(
-                            preferenceName,
-                            MODE_PRIVATE
-                    );
+                    getSharedPreferences(preferenceName, MODE_PRIVATE);
 
             JSONObject preferenceFileObject =
                     new JSONObject();
@@ -789,20 +873,12 @@ public class BackupExportActivity
             );
         }
 
-        try (OutputStream safeOutputStream =
-                     outputStream;
-
-             OutputStreamWriter writer =
-                     new OutputStreamWriter(
-                             safeOutputStream,
-                             StandardCharsets.UTF_8
-                     )) {
-
-            writer.write(
-                    backupJson.toString(2)
-            );
-
-            writer.flush();
+        try (OutputStream safeOutputStream = outputStream) {
+            com.tridev.studysaathi.backup.BackupArchive.write(this, backupJson, safeOutputStream);
+        } catch (JSONException | IOException error) {
+            throw error;
+        } catch (Exception error) {
+            throw new IOException("Unable to create full backup", error);
         }
     }
 
@@ -962,3 +1038,4 @@ public class BackupExportActivity
         }
     }
 }
+

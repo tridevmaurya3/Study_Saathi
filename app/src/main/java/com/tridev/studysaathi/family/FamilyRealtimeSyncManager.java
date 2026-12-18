@@ -280,6 +280,12 @@ public final class FamilyRealtimeSyncManager {
     private void upsertLocal(SupportSQLiteDatabase db, TableSpec spec, String syncId,
                              @Nullable String localId, JSONObject payload) throws Exception {
         ContentValues values = jsonValues(payload.getJSONObject("data"));
+        for (String column : new ArrayList<>(values.keySet())) {
+            if (com.tridev.studysaathi.backup.BackupAssetPolicy.isFileColumn(column)) {
+                if (localId != null) values.remove(column);
+                else values.put(column, "");
+            }
+        }
         if (spec.parentTable != null) {
             String parentSyncId = payload.optString("parent_sync_id", "");
             String parentLocalId = localIdForSync(db, spec.parentTable, parentSyncId);
@@ -361,6 +367,10 @@ public final class FamilyRealtimeSyncManager {
             JSONObject data = new JSONObject();
             for (int i = 0; i < cursor.getColumnCount(); i++) {
                 String name = cursor.getColumnName(i);
+                if (com.tridev.studysaathi.backup.BackupAssetPolicy.isFileColumn(name)) {
+                    data.put(name, "");
+                    continue;
+                }
                 switch (cursor.getType(i)) {
                     case Cursor.FIELD_TYPE_NULL: data.put(name, JSONObject.NULL); break;
                     case Cursor.FIELD_TYPE_INTEGER: data.put(name, cursor.getLong(i)); break;
@@ -443,3 +453,4 @@ public final class FamilyRealtimeSyncManager {
     }
     private static final class MissingParentException extends Exception { }
 }
+

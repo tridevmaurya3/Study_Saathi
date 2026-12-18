@@ -20,6 +20,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import com.tridev.studysaathi.backup.BackupDatabaseTablePolicy;
+import com.tridev.studysaathi.backup.BackupArchive;
+import com.tridev.studysaathi.backup.BackupAssetPolicy;
 import com.tridev.studysaathi.cloud.CloudBackupRestoreCoordinator;
 import com.tridev.studysaathi.data.local.database.StudySaathiDatabase;
 import com.tridev.studysaathi.databinding.ActivityBackupRestoreBinding;
@@ -55,6 +57,8 @@ import java.util.Set;
 
 public class BackupRestoreActivity
         extends AppCompatActivity {
+
+    public static final String EXTRA_PREFER_SCAN_RESTORE = "prefer_scan_restore";
 
     public static final String EXTRA_INTERNAL_BACKUP_PATH =
             "com.tridev.studysaathi.extra.INTERNAL_BACKUP_PATH";
@@ -94,6 +98,12 @@ public class BackupRestoreActivity
             openBackupDocumentLauncher;
 
     private JSONObject selectedBackupJson;
+    private BackupArchive.Loaded selectedArchive;
+    private enum RestoreMode { MERGE, SCANS, REPLACE }
+    private void clearArchive() {
+        if (selectedArchive != null) selectedArchive.close();
+        selectedArchive = null;
+    }
     private BackupPreview selectedBackupPreview;
 
     private String selectedBackupFileName = "";
@@ -128,6 +138,11 @@ public class BackupRestoreActivity
         handleIncomingManagedCloudBackup();
     }
 
+    @Override protected void onDestroy() {
+        if (!operationInProgress) clearArchive();
+        super.onDestroy();
+    }
+
     private void registerOpenDocumentLauncher() {
         openBackupDocumentLauncher =
                 registerForActivityResult(
@@ -144,6 +159,7 @@ public class BackupRestoreActivity
                                 return;
                             }
 
+                            clearArchive();
                             deleteSelectedManagedCloudBackup();
 
                             try {
@@ -177,6 +193,7 @@ public class BackupRestoreActivity
 
             openBackupDocumentLauncher.launch(
                     new String[]{
+                            "application/zip",
                             "application/json",
                             "text/plain",
                             "application/octet-stream"
@@ -464,15 +481,14 @@ public class BackupRestoreActivity
                 .databaseWriteExecutor
                 .execute(() -> {
                     try {
-                        String backupText =
-                                readTextFromUri(
-                                        selectedUri
-                                );
-
-                        JSONObject backupJson =
-                                new JSONObject(
-                                        backupText
-                                );
+                        BackupArchive.Loaded loaded;
+                        try (InputStream stream = getContentResolver().openInputStream(selectedUri)) {
+                            if (stream == null) throw new IOException("Unable to open backup.");
+                            loaded = BackupArchive.read(this, stream);
+                        }
+                        JSONObject backupJson = loaded.data;
+                        try { validateAndCreatePreview(backupJson); }
+                        catch (Exception invalid) { loaded.close(); throw invalid; }
 
                         BackupPreview backupPreview =
                                 validateAndCreatePreview(
@@ -487,9 +503,11 @@ public class BackupRestoreActivity
                         runOnUiThread(() -> {
                             if (isFinishing()
                                     || isDestroyed()) {
+                                loaded.close();
                                 return;
                             }
 
+                            selectedArchive = loaded;
                             selectedBackupJson =
                                     backupJson;
 
@@ -625,6 +643,11 @@ public class BackupRestoreActivity
     ) throws JSONException,
             BackupValidationException {
 
+        String owner=backupJson.optString("owner_uid","");
+        if(!owner.isEmpty()){
+            com.google.firebase.auth.FirebaseUser user=com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
+            if(user==null||!owner.equals(user.getUid()))throw new BackupValidationException("Backup belongs to a different Study Saathi account.");
+        }
         String backupFormat =
                 backupJson.optString(
                         "backup_format",
@@ -1136,43 +1159,38 @@ public class BackupRestoreActivity
     }
 
     private void showRestoreConfirmation() {
-        BackupPreview preview =
-                selectedBackupPreview;
-
-        if (preview == null) {
-            return;
-        }
-
-        String confirmationMessage =
-                getString(
-                        R.string.backup_restore_confirmation_message,
-                        preview.profileCount,
-                        preview.lessonProgressCount,
-                        preview.quizAttemptCount,
-                        preview.doubtCount,
-                        preview.preferenceEntryCount
-                );
-
+        boolean hasScans = selectedArchive != null && selectedArchive.assets() > 0;
+        final String[] options = hasScans
+                ? new String[]{"Smart Merge Restore\nKeep newer data and recover missing scans",
+                "Restore Missing Scans\nPDF / images only; digital data stays unchanged",
+                "Full Replace Restore\nReplace digital records from this backup"}
+                : new String[]{"Smart Merge Restore\nKeep newer data and existing scans",
+                "Full Replace Restore\nReplace digital records from this backup"};
+        final int[] choice = {hasScans && getIntent().getBooleanExtra(EXTRA_PREFER_SCAN_RESTORE,false) ? 1 : 0};
         new MaterialAlertDialogBuilder(this)
-                .setTitle(
-                        R.string.backup_restore_confirmation_title
-                )
-                .setMessage(
-                        confirmationMessage
-                )
-                .setNegativeButton(
-                        R.string.backup_restore_cancel,
-                        null
-                )
-                .setPositiveButton(
-                        R.string.backup_restore_confirm_action,
-                        (dialog, which) ->
-                                restoreSelectedBackup()
-                )
-                .show();
+                .setTitle("Smart Backup Restore")
+                .setSingleChoiceItems(options, choice[0], (dialog, which) -> choice[0] = which)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton("Continue", (dialog, which) -> {
+                    RestoreMode mode = choice[0] == 0 ? RestoreMode.MERGE
+                            : hasScans && choice[0] == 1 ? RestoreMode.SCANS : RestoreMode.REPLACE;
+                    if (mode == RestoreMode.REPLACE) {
+                        if(com.tridev.studysaathi.family.FamilyWorkspaceSession.load(this).isActive()){
+                            Snackbar.make(binding.getRoot(),"Use Smart Merge while family synchronization is active.",Snackbar.LENGTH_LONG).show();return;
+                        }
+                        if (selectedBackupJson.optInt("database_schema_version") != DATABASE_SCHEMA_VERSION) {
+                            Snackbar.make(binding.getRoot(), "Use Smart Merge for older backup versions.", Snackbar.LENGTH_LONG).show();
+                            return;
+                        }
+                        new MaterialAlertDialogBuilder(this).setTitle("Replace existing digital data?")
+                                .setMessage("This can replace newer notes and study records. Matching original files are preserved. A safety snapshot is created first.")
+                                .setNegativeButton(android.R.string.cancel, null)
+                                .setPositiveButton("Replace", (d,w) -> restoreSelectedBackup(mode)).show();
+                    } else restoreSelectedBackup(mode);
+                }).show();
     }
 
-    private void restoreSelectedBackup() {
+    private void restoreSelectedBackup(RestoreMode mode) {
         JSONObject backupJson =
                 selectedBackupJson;
 
@@ -1191,8 +1209,10 @@ public class BackupRestoreActivity
 
                     JSONObject safetyBackup = null;
                     File safetyBackupFile = null;
+                    boolean changed = false;
 
                     try {
+                        validateAndCreatePreview(backupJson); // recheck account and structure after preview
                         safetyBackup =
                                 createCompleteBackup();
 
@@ -1201,9 +1221,34 @@ public class BackupRestoreActivity
                                         safetyBackup
                                 );
 
-                        applyCompleteBackup(
-                                backupJson
-                        );
+                        if (mode == RestoreMode.SCANS) {
+                            int recovered = BackupArchive.recover(this, database.getOpenHelper().getWritableDatabase(),
+                                    selectedArchive, safetyBackup);
+                            runOnUiThread(() -> {
+                                showOperationState(false, R.string.backup_restore_restore_button);
+                                new MaterialAlertDialogBuilder(this).setTitle("Missing scans restored")
+                                        .setMessage(recovered + " matching assets recovered. Digital records were not changed.")
+                                        .setPositiveButton(android.R.string.ok, null).show();
+                            });
+                            return;
+                        }
+                        JSONObject incoming = new JSONObject(backupJson.toString());
+                        BackupArchive.sanitizePaths(incoming);
+                        preserveLocalPaths(incoming, safetyBackup);
+                        if (mode == RestoreMode.MERGE) {
+                            mergeDatabase(incoming, safetyBackup);
+                            changed = true;
+                            mergePreferences(incoming.getJSONArray("shared_preferences"));
+                        } else {
+                            if(com.tridev.studysaathi.family.FamilyWorkspaceSession.load(this).isActive())
+                                throw new IOException("Family synchronization is active; use Smart Merge.");
+                            changed = true;
+                            applyCompleteBackup(incoming);
+                        }
+                        int recovered = BackupArchive.recover(this, database.getOpenHelper().getWritableDatabase(),
+                                selectedArchive, createCompleteBackup());
+                        BackupArchive.recoverDigitalDiagrams(this, database.getOpenHelper().getWritableDatabase(), incoming, createCompleteBackup());
+                        BackupArchive.recoverProfileImages(this, incoming, createCompleteBackup());
 
                         applyRestoredReminderSchedule();
 
@@ -1251,7 +1296,9 @@ public class BackupRestoreActivity
                         boolean rollbackSuccessful =
                                 false;
 
-                        if (safetyBackup != null) {
+                        // A merge is non-destructive. Never perform a delete-all rollback of a
+                        // successful merge (especially while family realtime sync is active).
+                        if (mode == RestoreMode.REPLACE && changed && safetyBackup != null) {
                             try {
                                 applyCompleteBackup(
                                         safetyBackup
@@ -1266,8 +1313,7 @@ public class BackupRestoreActivity
                             }
                         }
 
-                        boolean finalRollbackSuccessful =
-                                rollbackSuccessful;
+                        boolean finalRollbackSuccessful = !changed || rollbackSuccessful;
 
                         runOnUiThread(() -> {
                             if (isFinishing()
@@ -1282,14 +1328,111 @@ public class BackupRestoreActivity
 
                             Snackbar.make(
                                     binding.getRoot(),
-                                    finalRollbackSuccessful
+                                    mode==RestoreMode.MERGE && !finalRollbackSuccessful
+                                            ? "Merge data was kept; file/preferences recovery was incomplete. Retry safely with the same backup."
+                                            : getString(finalRollbackSuccessful
                                             ? R.string.backup_restore_failed_rolled_back
-                                            : R.string.backup_restore_failed_manual_recovery,
+                                            : R.string.backup_restore_failed_manual_recovery),
                                     Snackbar.LENGTH_LONG
                             ).show();
                         });
                     }
                 });
+    }
+
+    private void preserveLocalPaths(JSONObject incoming, JSONObject current) throws Exception {
+        Map<String, JSONArray> src = BackupArchive.tables(incoming), dst = BackupArchive.tables(current);
+        for (String table : new String[]{"school_books", "school_book_chapter_pages"}) {
+            JSONArray rows = src.get(table), local = dst.get(table);
+            if (rows == null || local == null) continue;
+            Map<String, JSONObject> matches = new HashMap<>();
+            Set<String> duplicates = new HashSet<>();
+            for (int i=0;i<local.length();i++) {
+                JSONObject row=local.getJSONObject(i);
+                String id=BackupArchive.identity(dst,table,row);
+                if(matches.put(id,row)!=null) duplicates.add(id);
+            }
+            for (int i=0;i<rows.length();i++) {
+                JSONObject row=rows.getJSONObject(i);
+                String id=BackupArchive.identity(src,table,row);
+                JSONObject old=matches.get(id);
+                if(old==null||duplicates.contains(id)) continue;
+                for(String col:BackupAssetPolicy.fileColumns(table)) {
+                    String path=old.optString(col);
+                    if(BackupArchive.existing(this,path)||("persistent_page_image_path".equals(col)&& !path.isEmpty() && BackupArchive.existing(this,path+".diagram.jpg")))row.put(col,path);
+                }
+            }
+        }
+    }
+
+    private static long recordTime(JSONObject row) {
+        long stamp=0;
+        for(String key:new String[]{"updated_at","created_at","last_studied_at","last_revised_at","attempted_at","approved_at"})
+            stamp=Math.max(stamp,row.optLong(key,0));
+        return stamp;
+    }
+
+    /** Never remap an ambiguous/reused integer identity: abort without altering the database. */
+    private void mergeDatabase(JSONObject incoming, JSONObject current) throws Exception {
+        Map<String,JSONArray> src=BackupArchive.tables(incoming), dst=BackupArchive.tables(current);
+        SupportSQLiteDatabase db=database.getOpenHelper().getWritableDatabase();
+        db.beginTransaction();
+        try {
+            for(String table:BackupDatabaseTablePolicy.getInsertOrder(incoming.getInt("database_schema_version"))) {
+                JSONArray rows=src.get(table);
+                if(rows==null)continue;
+                String key=BackupAssetPolicy.primaryKey(table);
+                for(int i=0;i<rows.length();i++) {
+                    JSONObject row=rows.getJSONObject(i);
+                    String id=row.getString(key);
+                    JSONObject old=BackupArchive.row(dst,table,id);
+                    String identity=BackupArchive.identity(src,table,row);
+                    if(old!=null&&!identity.equals(BackupArchive.identity(dst,table,old)))
+                        throw new IOException("Conflicting identity in "+table+"; no records were merged.");
+                    if(old==null) {
+                        JSONArray local=dst.get(table);
+                        if(local!=null)for(int j=0;j<local.length();j++)
+                            if(identity.equals(BackupArchive.identity(dst,table,local.getJSONObject(j))))
+                                throw new IOException("Record id differs across devices; merge requires review.");
+                        if("student_profiles".equals(table)&&local!=null&&local.length()>0)row.put("is_active",0);
+                        db.insert(table,SQLiteDatabase.CONFLICT_ABORT,createContentValues(table,row));
+                    } else if(recordTime(row)>recordTime(old)) {
+                        if("student_profiles".equals(table))row.put("is_active",old.optInt("is_active"));
+                        ContentValues values=createContentValues(table,row);values.remove(key);
+                        for(String col:BackupAssetPolicy.fileColumns(table))values.remove(col);
+                        values.remove("local_content_folder_path");
+                        db.update(table,SQLiteDatabase.CONFLICT_ABORT,values,key+"=?",new Object[]{id});
+                    }
+                }
+            }
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();}
+    }
+
+    private void mergePreferences(JSONArray files) throws Exception {
+        for(int i=0;i<files.length();i++) {
+            JSONObject file=files.getJSONObject(i);String name=file.getString("preference_name");
+            if(!isRestorablePreferenceName(name))continue;
+            SharedPreferences pref=getSharedPreferences(name,MODE_PRIVATE);
+            JSONObject entries=file.getJSONObject("entries");
+            SharedPreferences.Editor editor=pref.edit();
+            Iterator<String> keys=entries.keys();
+            while(keys.hasNext()) {
+                String key=keys.next();JSONObject incoming=entries.getJSONObject(key);
+                boolean use=!pref.contains(key);
+                if(!use&&"study_saathi_notes_v2".equals(name)){
+                    try{
+                        JSONObject oldNote=new JSONObject(pref.getString(key,""));
+                        JSONObject newNote=new JSONObject(incoming.getString("value"));
+                        use=oldNote.optString("id").equals(newNote.optString("id"))
+                                &&oldNote.optLong("profile")==newNote.optLong("profile")
+                                &&newNote.optLong("updated")>oldNote.optLong("updated");
+                    }catch(Exception ignored){}
+                }
+                if(use)restorePreferenceValue(editor,key,incoming);
+            }
+            if(!editor.commit())throw new IOException("Unable to merge preferences");
+        }
     }
 
     private void deleteSelectedManagedCloudBackup() {
@@ -1804,6 +1947,11 @@ public class BackupRestoreActivity
     }
 
     private void applyRestoredReminderSchedule() {
+        com.tridev.studysaathi.data.notes.StudyNotesStore notes=new com.tridev.studysaathi.data.notes.StudyNotesStore(this);
+        for(com.tridev.studysaathi.data.local.entity.StudentProfileEntity profile:database.studentProfileDao().getAllProfiles()){
+            for(com.tridev.studysaathi.data.notes.StudyNotesStore.Note note:notes.list(profile.getProfileId()))
+                com.tridev.studysaathi.data.notes.StudyNoteReminder.schedule(this,note);
+        }
         boolean reminderEnabled =
                 StudyReminderScheduler
                         .isReminderEnabled(this);
@@ -1832,6 +1980,8 @@ public class BackupRestoreActivity
 
         JSONObject rootObject =
                 new JSONObject();
+        com.google.firebase.auth.FirebaseUser owner=com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
+        if(owner!=null)rootObject.put("owner_uid",owner.getUid());
 
         long createdAt =
                 System.currentTimeMillis();
@@ -2033,11 +2183,8 @@ public class BackupRestoreActivity
                             preferenceFile.getName()
                     );
 
-            SharedPreferences sharedPreferences =
-                    getSharedPreferences(
-                            preferenceName,
-                            MODE_PRIVATE
-                    );
+            if (!isRestorablePreferenceName(preferenceName)) continue;
+            SharedPreferences sharedPreferences = getSharedPreferences(preferenceName, MODE_PRIVATE);
 
             JSONObject preferenceFileObject =
                     new JSONObject();
@@ -2370,9 +2517,7 @@ public class BackupRestoreActivity
     private boolean isRestorablePreferenceName(
             @NonNull String preferenceName
     ) {
-        return preferenceName.startsWith(
-                "study_saathi_"
-        );
+        return BackupAssetPolicy.isUserPreference(preferenceName);
     }
 
     @NonNull
@@ -2499,7 +2644,9 @@ public class BackupRestoreActivity
         binding.textBackupCreatedAt.setText(
                 createBackupCreatedText(
                         preview.createdAt
-                )
+                ) + (selectedArchive != null && selectedArchive.assets() > 0
+                        ? "\nOriginal files: " + selectedArchive.assets() + " assets"
+                        : "\nDigital backup · no original scans")
         );
     }
 
@@ -2727,3 +2874,4 @@ public class BackupRestoreActivity
         }
     }
 }
+

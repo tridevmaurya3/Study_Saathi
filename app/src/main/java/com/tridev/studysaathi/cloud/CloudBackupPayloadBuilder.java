@@ -97,6 +97,12 @@ public final class CloudBackupPayloadBuilder {
                 );
     }
 
+    /** Consistent database snapshot for full local/Drive archives; never use the compact cloud payload. */
+    public JSONObject buildFullSnapshot() throws JSONException {
+        long createdAt = System.currentTimeMillis();
+        return createCompleteBackupJson(createdAt, exportDatabase(), exportSharedPreferences());
+    }
+
     /**
      * This method performs database and file operations.
      * Always call it from a background executor.
@@ -121,6 +127,11 @@ public final class CloudBackupPayloadBuilder {
                         exportedPreferences
                 );
 
+        com.google.firebase.auth.FirebaseUser owner=com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
+        if(owner!=null)backupJson.put("owner_uid",owner.getUid());
+        com.tridev.studysaathi.backup.BackupArchive.addDigitalDiagrams(applicationContext, backupJson);
+        com.tridev.studysaathi.backup.BackupArchive.sanitizePaths(backupJson);
+        backupJson.put("original_scans_included", false);
         byte[] rawJsonBytes =
                 backupJson.toString()
                         .getBytes(
@@ -734,21 +745,7 @@ public final class CloudBackupPayloadBuilder {
     private boolean isCloudBackupPreference(
             @NonNull String preferenceName
     ) {
-        if (!preferenceName.startsWith(
-                APP_PREFERENCE_PREFIX
-        )) {
-            return false;
-        }
-
-        if (BACKUP_STATE_PREFERENCES.equals(
-                preferenceName
-        )) {
-            return false;
-        }
-
-        return !CLOUD_STATE_PREFERENCES.equals(
-                preferenceName
-        );
+        return com.tridev.studysaathi.backup.BackupAssetPolicy.isUserPreference(preferenceName);
     }
 
     @NonNull
@@ -1114,4 +1111,5 @@ public final class CloudBackupPayloadBuilder {
         }
     }
 }
+
 
