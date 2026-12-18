@@ -224,7 +224,7 @@ public final class SchoolBookChapterPageReviewActivity
         binding.geminiCancel.setOnClickListener(v -> {
             geminiStopRequested = true;
             binding.geminiCancel.setEnabled(false);
-            binding.geminiStatus.setText("Stopping after saved drafts…");
+            binding.geminiStatus.setText("Stopping safely…");
         });
         binding.chapterReviewCropDiagram.setOnClickListener(view -> cropDiagram());
         binding.chapterReviewShareDigital.setOnClickListener(view -> shareDigitalChapter());
@@ -412,7 +412,7 @@ public final class SchoolBookChapterPageReviewActivity
                 (page.getRawOcrText().equals(draft.proposed) ? "Gemini Enhanced · Accepted" : "Gemini draft ready · Review");
         binding.geminiStatus.setText(state + (pages.isEmpty() ? "" : " · " + ready + "/" + pages.size() + " prepared"));
         binding.geminiImprovePage.setText(draft == null ? "Improve This Page" : "Review / Restore");
-        binding.geminiImproveChapter.setText("Improve All " + pages.size() + " Pages");
+        binding.geminiImproveChapter.setText(ready > 0 && ready < pages.size() ? "Resume " + (pages.size() - ready) + " Pages" : "Improve All " + pages.size() + " Pages");
     }
 
     private void confirmGemini(boolean all) {
@@ -437,39 +437,55 @@ public final class SchoolBookChapterPageReviewActivity
         binding.geminiCancel.setEnabled(true);
         updateButtons();
         binding.chapterPageReviewSaveButton.setText("Processing…");
-        binding.geminiStatus.setText("Preparing 0/" + targets.size() + "…");
+        binding.geminiStatus.setText("Checking saved drafts…");
         Context app = getApplicationContext();
         geminiJob = geminiWorker.submit(() -> {
-            int completed = 0, failed = 0;
+            int completed = 0, failed = 0, consecutiveFailures = 0;
             String reason = "";
             try {
                 for (SchoolBookChapterPageEntity page : targets) {
                     if (geminiStopRequested || Thread.currentThread().isInterrupted()) break;
+                    final int current = page.getPageOrder();
+                    final int ready = completed;
+                    final int errors = failed;
                     try {
                         if (com.tridev.studysaathi.data.content.scanner.GeminiOcrDraft.read(app, page) == null) {
                             String signature = com.tridev.studysaathi.data.content.scanner.GeminiOcrDraft.signature(app,page);
                             String before = page.getRawOcrText();
                             File original = DigitalChapterFiles.localScan(app, page.getPersistentPageImagePath());
-                            String proposed = com.tridev.studysaathi.data.content.scanner.GeminiChapterOcr.read(app, original, before);
+                            String proposed = com.tridev.studysaathi.data.content.scanner.GeminiChapterOcr.read(app, original, before,
+                                    message -> runOnUiThread(() -> {
+                                        if (canUpdateScreen() && geminiRunning)
+                                            binding.geminiStatus.setText(ready + "/" + targets.size() + " ready · " + errors
+                                                    + " failed · Page " + current + "\n" + message);
+                                    }), () -> geminiStopRequested);
                             com.tridev.studysaathi.data.content.scanner.GeminiOcrDraft.save(app,page,signature,before,proposed);
                         }
                         completed++;
+                        consecutiveFailures = 0;
                     } catch (InterruptedException stop) {
                         Thread.currentThread().interrupt(); break;
                     } catch (Exception error) {
                         failed++;
+                        consecutiveFailures++;
                         reason = readableMessage(error, "Gemini could not process this page.");
-                        // Stop on service failures; completed drafts remain ready and the next run skips them.
-                        break;
+                        // Preserve successful drafts and continue after an isolated page failure.
+                        // Stop on a project-wide quota/auth failure or two consecutive failures.
+                        if ((error instanceof com.tridev.studysaathi.data.content.scanner.GeminiChapterOcr.PageFailure
+                                && ((com.tridev.studysaathi.data.content.scanner.GeminiChapterOcr.PageFailure) error).pauseChapter)
+                                || consecutiveFailures >= 2) break;
                     }
-                    final int done = completed;
+                    final int done = completed, failedCount = failed;
                     runOnUiThread(() -> {
-                        if (canUpdateScreen()) binding.geminiStatus.setText("Prepared " + done + "/" + targets.size() + " pages");
+                        if (canUpdateScreen() && geminiRunning)
+                            binding.geminiStatus.setText("Prepared " + done + "/" + targets.size() + " · " + failedCount + " failed");
                     });
                 }
             } finally {
+                final int pending = targets.size() - completed;
                 final String summary = completed + "/" + targets.size() + " drafts prepared. "
-                        + (failed > 0 ? reason : "Review each draft before accepting.");
+                        + (pending > 0 ? pending + " pending. " + (failed > 0 ? reason + " " : "")
+                        + "Resume to retry only pending pages." : "Review each draft before accepting.");
                 runOnUiThread(() -> {
                     if (!canUpdateScreen()) return;
                     geminiRunning = false; savingApproval = false;

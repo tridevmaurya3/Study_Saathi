@@ -28,4 +28,11 @@ public class GeminiChapterOcrTest {
             catch (java.io.IOException expected) { }
         }
     }
+    @Test public void temporaryFailuresCanBeRetried() {
+        org.junit.Assert.assertTrue(GeminiChapterOcr.isTransient(new java.util.concurrent.TimeoutException()));
+        org.junit.Assert.assertTrue(GeminiChapterOcr.isTransient(new java.io.IOException("connection reset")));
+        org.junit.Assert.assertTrue(GeminiChapterOcr.isTransient(new RuntimeException("503 unavailable")));
+        org.junit.Assert.assertFalse(GeminiChapterOcr.isTransient(new IllegalArgumentException("invalid request")));
+        org.junit.Assert.assertFalse(GeminiChapterOcr.isTransient(new RuntimeException("403 access denied")));
+    }
 }
