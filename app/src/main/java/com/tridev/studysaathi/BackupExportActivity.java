@@ -159,7 +159,9 @@ public class BackupExportActivity
     private TextView backupField(String value){
         TextView field=new TextView(this);field.setText(value);field.setTextSize(15);
         field.setTextColor(getColor(R.color.ss_text_primary));field.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        field.setSingleLine(true);field.setPadding(dp(12),0,dp(12),0);field.setMinHeight(dp(44));
+        field.setSingleLine(true);field.setPadding(dp(14),dp(8),dp(14),dp(8));field.setMinHeight(dp(48));
+        field.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));
+        field.setAutoSizeTextTypeUniformWithConfiguration(12,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         field.setBackground(backupShape(getColor(R.color.ss_blue_soft),getColor(R.color.ss_blue_border),12));
         android.graphics.drawable.Drawable arrow=new android.graphics.drawable.Drawable(){
             private final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
@@ -177,7 +179,7 @@ public class BackupExportActivity
         };
         arrow.setBounds(0,0,dp(18),dp(18));field.setCompoundDrawables(null,null,arrow,null);
         field.setFocusable(true);field.setClickable(true);
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(44));lp.topMargin=dp(3);lp.bottomMargin=dp(8);field.setLayoutParams(lp);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(48));lp.topMargin=dp(5);lp.bottomMargin=dp(8);field.setLayoutParams(lp);
         return field;
     }
     private void backupOptions(TextView anchor,String[] options,java.util.function.IntConsumer selected){
@@ -274,8 +276,25 @@ public class BackupExportActivity
         int[] weekday={Math.max(1,Math.min(7,p.getInt("weekday",previous.getDayOfWeek().getValue())))};
         int[] monthday={Math.max(1,Math.min(31,p.getInt("monthday",previous.getDayOfMonth())))};
         int[] interval={Math.max(1,Math.min(365,p.getInt("custom_days",2)))};
-        panel.addView(fieldLabel("Frequency"));
-        TextView freq=backupField(BackupSchedule.frequency(p));panel.addView(freq);
+        LinearLayout scheduleRow=new LinearLayout(this);scheduleRow.setOrientation(LinearLayout.HORIZONTAL);
+        scheduleRow.setGravity(android.view.Gravity.TOP);scheduleRow.setBaselineAligned(false);
+        LinearLayout frequencyColumn=new LinearLayout(this);frequencyColumn.setOrientation(LinearLayout.VERTICAL);
+        frequencyColumn.addView(fieldLabel("Frequency"));
+        TextView freq=backupField(BackupSchedule.frequency(p));frequencyColumn.addView(freq);
+        LinearLayout timeColumn=new LinearLayout(this);timeColumn.setOrientation(LinearLayout.VERTICAL);
+        timeColumn.addView(fieldLabel("Backup time"));
+        int[] time={BackupSchedule.hour(p),BackupSchedule.minute(p)};
+        TextView timeButton=backupField(backupTime(time[0],time[1]));
+        android.graphics.drawable.Drawable clock=getDrawable(android.R.drawable.ic_menu_recent_history);
+        if(clock!=null){clock=clock.mutate();clock.setTint(getColor(R.color.ss_primary));clock.setBounds(0,0,dp(18),dp(18));}
+        // A clock is enough affordance for the time field; removing its second icon avoids clipping.
+        timeButton.setCompoundDrawables(clock,null,null,null);timeButton.setCompoundDrawablePadding(dp(6));
+        timeButton.setOnClickListener(v->selectBackupTime(time,()->timeButton.setText(backupTime(time[0],time[1]))));
+        timeColumn.addView(timeButton);
+        LinearLayout.LayoutParams leftField=new LinearLayout.LayoutParams(0,-2,1);leftField.rightMargin=dp(5);
+        LinearLayout.LayoutParams rightField=new LinearLayout.LayoutParams(0,-2,1);rightField.leftMargin=dp(5);
+        scheduleRow.addView(frequencyColumn,leftField);scheduleRow.addView(timeColumn,rightField);
+        panel.addView(scheduleRow,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout dayRow=new LinearLayout(this);dayRow.setOrientation(LinearLayout.VERTICAL);
         TextView dayLabel=fieldLabel("Backup day");dayRow.addView(dayLabel);
         TextView day=backupField(weekdays[weekday[0]-1]);dayRow.addView(day);panel.addView(dayRow);
@@ -300,12 +319,6 @@ public class BackupExportActivity
                 backupActions(content,custom,"Set interval",()->{interval[0]=wheel.getValue();updateDay.run();custom.dismiss();});custom.show();
             }
         });updateDay.run();
-        int[] time={BackupSchedule.hour(p),BackupSchedule.minute(p)};
-        panel.addView(fieldLabel("Backup time"));
-        TextView timeButton=backupField(backupTime(time[0],time[1]));
-        android.graphics.drawable.Drawable clock=getDrawable(android.R.drawable.ic_menu_recent_history);
-        if(clock!=null){clock=clock.mutate();clock.setTint(getColor(R.color.ss_primary));clock.setBounds(0,0,dp(20),dp(20));timeButton.setCompoundDrawables(clock,null,timeButton.getCompoundDrawables()[2],null);timeButton.setCompoundDrawablePadding(dp(8));}
-        timeButton.setOnClickListener(v->selectBackupTime(time,()->timeButton.setText(backupTime(time[0],time[1]))));panel.addView(timeButton);
         androidx.appcompat.widget.SwitchCompat wifi=settingSwitch("Wi-Fi only",p.getBoolean("wifi",false)), charging=settingSwitch("While charging",p.getBoolean("charging",false)),battery=settingSwitch("Battery not low",p.getBoolean("battery",true));
         panel.addView(wifi);panel.addView(charging);panel.addView(battery);
         TextView explanation=fieldLabel("Runs at or after the selected time when Android and conditions permit.");panel.addView(explanation);
