@@ -170,6 +170,7 @@ public class BackupExportActivity
         androidx.appcompat.widget.SwitchCompat wifi=settingSwitch("Wi-Fi only",p.getBoolean("wifi",false)), charging=settingSwitch("While charging",p.getBoolean("charging",false)),battery=settingSwitch("Battery not low",p.getBoolean("battery",true));
         panel.addView(wifi);panel.addView(charging);panel.addView(battery);
         TextView explanation=fieldLabel("Runs at or after the selected time when Android and conditions permit.");panel.addView(explanation);
+        panel.addView(fieldLabel("Keep latest verified backup · old managed backup removed only after successful verification."));
         com.google.android.material.button.MaterialButton history=new com.google.android.material.button.MaterialButton(this);
         history.setText("Last backup status");history.setOnClickListener(v->{
             SharedPreferences state=type.equals("drive")?DriveAutoBackup.preferences(this):p;
@@ -306,14 +307,14 @@ public class BackupExportActivity
                 if(DriveAutoBackup.configured(this)){DriveAutoBackup.setAutomatic(this,true);showDriveState();return;}
                 pendingDriveAuto=true;showDriveState();
                 new MaterialAlertDialogBuilder(this).setTitle("Enable Google Drive auto backup?")
-                    .setMessage("Full archives include original scans and personal study data. Each successful backup is saved as a new ZIP file in the Google Drive account you choose. Backups are not password encrypted.")
+                    .setMessage("Full archives include original scans and personal study data. The previous managed ZIP is removed only after the new backup is completely verified. Backups are not password encrypted.")
                     .setNegativeButton(android.R.string.cancel,null).setPositiveButton("Choose account",(d,w)->chooseDriveAccount()).show();
             }else {DriveAutoBackup.disable(this);showDriveState();}
         });
         binding.buttonDriveBackupNow.setOnClickListener(v->{DriveAutoBackup.runNow(this);Snackbar.make(binding.getRoot(),"Backup queued. Check status here.",Snackbar.LENGTH_SHORT).show();});
         binding.buttonDriveReconnect.setOnClickListener(v->new MaterialAlertDialogBuilder(this)
             .setTitle("Choose Google Drive account")
-            .setMessage("Full backups include original scans and personal study data. Select the Google account where you want to store them. Existing backups in other accounts stay untouched. ZIP backups are not password encrypted.")
+            .setMessage("Full backups include original scans and personal study data. Select the Google account where you want to store them. Previous managed backups in this account are removed only after verification; other accounts stay untouched. ZIP backups are not password encrypted.")
             .setNegativeButton(android.R.string.cancel,null).setPositiveButton("Choose account",(d,w)->{pendingDriveAuto=DriveAutoBackup.enabled(this);chooseDriveAccount();}).show());
         showDriveState();
     }

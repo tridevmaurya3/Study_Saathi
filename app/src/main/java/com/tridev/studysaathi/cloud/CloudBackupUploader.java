@@ -168,6 +168,17 @@ public final class CloudBackupUploader {
                     .CloudBackupPayload payload,
             @NonNull UploadCallback callback
     ) {
+        uploadRegular(firebaseUser,payload,false,callback);
+    }
+
+    /** Scheduled regular upload must not retire a protected encrypted backup. */
+    public void uploadLatestRegularBackup(@NonNull FirebaseUser firebaseUser,
+            @NonNull CloudBackupPayloadBuilder.CloudBackupPayload payload,@NonNull UploadCallback callback){
+        uploadRegular(firebaseUser,payload,true,callback);
+    }
+
+    private void uploadRegular(@NonNull FirebaseUser firebaseUser,
+            @NonNull CloudBackupPayloadBuilder.CloudBackupPayload payload,boolean preserveEncrypted,@NonNull UploadCallback callback){
         Exception accountError =
                 validateVerifiedUser(
                         firebaseUser
@@ -201,6 +212,7 @@ public final class CloudBackupUploader {
         loadExistingChunksAndUpload(
                 firebaseUser,
                 preparedUpload,
+                preserveEncrypted,
                 callback
         );
     }
@@ -265,6 +277,7 @@ public final class CloudBackupUploader {
         loadExistingChunksAndUpload(
                 firebaseUser,
                 preparedUpload,
+                false,
                 callback
         );
     }
@@ -326,7 +339,7 @@ public final class CloudBackupUploader {
 
     private void loadExistingChunksAndUpload(
             @NonNull FirebaseUser firebaseUser,
-            @NonNull PreparedUpload payload,
+            @NonNull PreparedUpload payload,boolean preserveEncrypted,
             @NonNull UploadCallback callback) {
         String uid=firebaseUser.getUid();
         TRANSFERS.execute(()->{
@@ -339,6 +352,8 @@ public final class CloudBackupUploader {
                     throw new IllegalArgumentException("Invalid cloud backup generation.");
                 DocumentSnapshot before=await(latest.get(Source.SERVER));
                 String expected=id(before);
+                if(preserveEncrypted&&Boolean.TRUE.equals(before.getBoolean("is_client_side_encrypted")))
+                    throw new IllegalStateException("Protected cloud backup requires manual replacement.");
                 // Never modify an already published generation, even when a caller retries the same payload.
                 if(payload.backupId.equals(expected)){
                     throw new IllegalStateException("This backup was already published. Create a new backup.");
@@ -358,6 +373,9 @@ public final class CloudBackupUploader {
                         batch.set(generation.collection(COLLECTION_CHUNKS).document(createChunkDocumentId(i)),payload.chunkDocuments.get(i));
                     await(batch.commit());
                 }
+                // Acknowledged writes alone are not sufficient for deleting the old backup.
+                // Read all staged chunks from the server and compare their content and identity.
+                verifyStagedGeneration(generation,uid,payload);
                 requireAccount(uid);
                 long uploadedAt=System.currentTimeMillis();
                 Map<String,Object> metadata=new HashMap<>(payload.metadata);
@@ -373,15 +391,36 @@ public final class CloudBackupUploader {
                     if(!marker.exists()||Boolean.TRUE.equals(marker.getBoolean("deleting")))
                         throw new IllegalStateException("Backup generation was removed; create a new backup.");
                     if(!Objects.equals(expected,id(current)))throw new IllegalStateException("Another device published a newer backup. Previous backup was kept.");
+                    if(preserveEncrypted&&Boolean.TRUE.equals(current.getBoolean("is_client_side_encrypted")))
+                        throw new IllegalStateException("Protected cloud backup requires manual replacement.");
+                    // Record the retired generation in the same transaction as the new manifest.
+                    // A later cleanup can retry after interruption without guessing from filenames.
+                    DocumentReference retired=null;
+                    DocumentSnapshot retiredMarker=null;
+                    if(CloudBackupLimits.usesGeneration(current.getString("chunk_storage"))&&CloudBackupLimits.safeGenerationId(expected)){
+                        retired=latest.collection(GENERATIONS).document(expected);
+                        retiredMarker=transaction.get(retired);
+                    }
                     transaction.set(latest,metadata);
+                    if(retiredMarker!=null&&retiredMarker.exists())transaction.update(retired,"superseded",true);
                     return null;
                 }));
+                // Confirm the newly committed manifest from the server before any old data is removed.
+                // Cleanup failures never roll back a verified publication.
+                boolean cleanupPending=id(before)!=null;
+                try{
+                    DocumentSnapshot published=await(latest.get(Source.SERVER));
+                    if(payload.backupId.equals(id(published))&&STATUS_COMPLETE.equals(published.getString("status"))
+                            &&payload.checksumSha256.equals(published.getString("checksum_sha256"))){
+                        cleanupPrevious(latest,before,uid,payload.backupId);
+                        pruneAbandoned(latest,uid,payload.backupId);
+                        cleanupPending=false;
+                    }
+                }catch(Exception ignored){cleanupPending=true;}
+                final boolean pendingCleanup=cleanupPending;
                 MAIN.post(()->callback.onSuccess(new UploadResult(payload.backupId,uploadedAt,
                         payload.chunkDocuments.size(),payload.compressedBytes,payload.encryptedBytes,
-                        payload.checksumSha256,payload.clientSideEncrypted)));
-                // Keep recent generations for readers already restoring. Cleanup is best effort and 
-                // can never invalidate the newly published backup.
-                try { pruneAbandoned(latest,uid,payload.backupId); }catch(Exception ignored){}
+                        payload.checksumSha256,payload.clientSideEncrypted,pendingCleanup)));
             }catch(Exception failure){
                 if(generation!=null){
                     try{
@@ -397,12 +436,62 @@ public final class CloudBackupUploader {
         });
     }
 
+    private void verifyStagedGeneration(DocumentReference generation,String uid,PreparedUpload payload)throws Exception{
+        int count=payload.chunkDocuments.size();
+        for(int offset=0;offset<count;offset+=CloudBackupLimits.CHUNKS_PER_BATCH){
+            requireAccount(uid);
+            int end=CloudBackupLimits.endOfBatch(offset,count);
+            QuerySnapshot result=await(generation.collection(COLLECTION_CHUNKS).orderBy("chunk_index")
+                    .startAt(offset).endBefore(end).get(Source.SERVER));
+            if(result.size()!=end-offset)throw new IllegalStateException("Staged cloud backup is incomplete");
+            for(DocumentSnapshot chunk:result.getDocuments()){
+                Long index=chunk.getLong("chunk_index");
+                if(index==null||index<offset||index>=end)throw new IllegalStateException("Invalid staged chunk index");
+                Map<String,Object> expected=payload.chunkDocuments.get(index.intValue());
+                if(!chunk.getId().equals(createChunkDocumentId(index.intValue()))
+                        ||!uid.equals(chunk.getString("owner_uid"))||!payload.backupId.equals(chunk.getString("backup_id"))
+                        ||!Objects.equals(expected.get("payload"),chunk.getString("payload"))
+                        ||!Objects.equals(Long.valueOf(count),chunk.getLong("chunk_count")))
+                    throw new IllegalStateException("Staged cloud backup checksum/content mismatch");
+            }
+        }
+    }
+
+    private void cleanupPrevious(DocumentReference latest,DocumentSnapshot previous,String uid,String published)throws Exception{
+        String old=id(previous);
+        if(old==null||old.equals(published))return;
+        if(CloudBackupLimits.usesGeneration(previous.getString("chunk_storage"))){
+            if(CloudBackupLimits.safeGenerationId(old))
+                deleteGeneration(latest.collection(GENERATIONS).document(old),previous.getLong("chunk_count"),uid);
+            return;
+        }
+        // Legacy chunks can share document IDs on older clients; recheck identity in a transaction.
+        QuerySnapshot legacy=await(latest.collection(COLLECTION_CHUNKS).whereEqualTo("backup_id",old).get(Source.SERVER));
+        List<DocumentSnapshot> docs=legacy.getDocuments();
+        for(int offset=0;offset<docs.size();offset+=CloudBackupLimits.CHUNKS_PER_BATCH){
+            final int start=offset,end=CloudBackupLimits.endOfBatch(offset,docs.size());
+            await(firestore.runTransaction(transaction->{
+                requireAccount(uid);
+                DocumentSnapshot active=transaction.get(latest);
+                if(!CloudBackupLimits.usesGeneration(active.getString("chunk_storage"))||old.equals(id(active)))return null;
+                List<DocumentReference> retired=new ArrayList<>();
+                for(int i=start;i<end;i++){
+                    DocumentSnapshot snap=transaction.get(docs.get(i).getReference());
+                    if(snap.exists()&&old.equals(snap.getString("backup_id"))&&uid.equals(snap.getString("owner_uid")))retired.add(snap.getReference());
+                }
+                for(DocumentReference ref:retired)transaction.delete(ref);
+                return null;
+            }));
+        }
+    }
+
     private void pruneAbandoned(DocumentReference latest,String uid,String published)throws Exception{
         long cutoff=System.currentTimeMillis()-ABANDONED_AGE_MS;
         QuerySnapshot generations=await(latest.collection(GENERATIONS).get(Source.SERVER));
         for(DocumentSnapshot stage:generations.getDocuments()){
             com.google.firebase.Timestamp timestamp=stage.getTimestamp("created_at");
-            if(stage.getId().equals(published)||timestamp==null||timestamp.toDate().getTime()>cutoff)continue;
+            if(stage.getId().equals(published))continue;
+            if(!Boolean.TRUE.equals(stage.getBoolean("superseded"))&&(timestamp==null||timestamp.toDate().getTime()>cutoff))continue;
             // Re-read pointer before deletion so a competing publication cannot be pruned.
             DocumentSnapshot current=await(latest.get(Source.SERVER));
             if(stage.getId().equals(id(current)))continue;
@@ -1439,6 +1528,7 @@ public final class CloudBackupUploader {
         private final String checksumSha256;
 
         private final boolean clientSideEncrypted;
+        private final boolean cleanupPending;
 
         private UploadResult(
                 @NonNull String backupId,
@@ -1447,7 +1537,7 @@ public final class CloudBackupUploader {
                 int compressedBytes,
                 int encryptedBytes,
                 @NonNull String checksumSha256,
-                boolean clientSideEncrypted
+                boolean clientSideEncrypted,boolean cleanupPending
         ) {
             this.backupId =
                     backupId;
@@ -1469,6 +1559,7 @@ public final class CloudBackupUploader {
 
             this.clientSideEncrypted =
                     clientSideEncrypted;
+            this.cleanupPending=cleanupPending;
         }
 
         @NonNull
@@ -1500,6 +1591,8 @@ public final class CloudBackupUploader {
         public boolean isClientSideEncrypted() {
             return clientSideEncrypted;
         }
+
+        public boolean isCleanupPending(){return cleanupPending;}
 
         public int getStoredPayloadBytes() {
             return clientSideEncrypted

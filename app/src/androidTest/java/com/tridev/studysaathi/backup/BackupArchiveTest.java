@@ -109,4 +109,22 @@ public class BackupArchiveTest {
             catch(IOException expected){}
         }finally{scan.delete();}
     }
+    @Test public void rotationVerificationRejectsTruncatedArchive()throws Exception{
+        Context c=ApplicationProvider.getApplicationContext();
+        File scan=File.createTempFile("rotation-scan-",".jpg",c.getFilesDir());
+        File good=File.createTempFile("rotation-good-",".zip",c.getCacheDir());
+        File truncated=File.createTempFile("rotation-bad-",".zip",c.getCacheDir());
+        try{
+            try(FileOutputStream out=new FileOutputStream(scan)){out.write(new byte[]{1,2,3});}
+            JSONObject root=data(scan).put("backup_format","study_saathi_backup").put("shared_preferences",new JSONArray());
+            try(FileOutputStream out=new FileOutputStream(good)){BackupArchive.write(c,root,out);}
+            BackupArchive.verify(good);
+            try(InputStream in=new FileInputStream(good);OutputStream out=new FileOutputStream(truncated)){
+                byte[] b=new byte[1024];long remaining=good.length()/2;int n;
+                while(remaining>0&&(n=in.read(b,0,(int)Math.min(b.length,remaining)))!=-1){out.write(b,0,n);remaining-=n;}
+            }
+            try{BackupArchive.verify(truncated);fail("Incomplete ZIP accepted");}catch(IOException expected){}
+            BackupArchive.verify(good);
+        }finally{scan.delete();good.delete();truncated.delete();}
+    }
 }

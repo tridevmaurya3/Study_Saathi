@@ -154,7 +154,10 @@ public final class SmartTutorAnswerVerifier {
             );
         }
 
-        if (normalizedAnswer.length() < MINIMUM_USEFUL_ANSWER_LENGTH) {
+        // A complete equation from the deterministic engine can legitimately be shorter than prose.
+        boolean shortCompleteOfflineEquation = safeSource == SmartTutorAnswerResult.AnswerSource.OFFLINE_BASIC_MATH
+                && normalizedAnswer.matches("[0-9().+*/\\-×÷\\s]+=[\\s+\\-]*[0-9]+(?:[.][0-9]+)?");
+        if (normalizedAnswer.length() < MINIMUM_USEFUL_ANSWER_LENGTH && !shortCompleteOfflineEquation) {
             return VerificationResult.retryRecommended(
                     VerificationReason.ANSWER_TOO_SHORT,
                     studentMessage(

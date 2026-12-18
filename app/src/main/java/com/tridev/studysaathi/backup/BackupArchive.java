@@ -258,6 +258,47 @@ public final class BackupArchive {
             while(keys.hasNext()){String k=keys.next();if(BackupAssetPolicy.isFileColumn(k))r.put(k,"");}
         }
     }
+    /** Verify complete ZIP, manifest and each declared asset without extracting files. */
+    public static void verify(File file)throws Exception{
+        try(ZipFile zip=new ZipFile(file)){
+            ZipEntry manifest=zip.getEntry("backup.json");
+            if(manifest==null||manifest.isDirectory())throw new IOException("Missing backup manifest");
+            ByteArrayOutputStream metadata=new ByteArrayOutputStream();
+            try(InputStream in=zip.getInputStream(manifest)){copy(in,metadata,MAX_JSON);}
+            byte[] raw=metadata.toByteArray();
+            CRC32 crc=new CRC32();crc.update(raw);
+            if(manifest.getCrc()!=crc.getValue()||manifest.getSize()!=raw.length)throw new IOException("Manifest checksum mismatch");
+            JSONObject root=new JSONObject(new String(raw,StandardCharsets.UTF_8));
+            if(!"study_saathi_backup".equals(root.optString("backup_format"))
+                    ||!"full_archive".equals(root.optString("backup_target")))throw new IOException("Not a full Study Saathi backup");
+            tables(root);root.getJSONArray("shared_preferences");
+            JSONArray assets=root.getJSONArray("scan_assets");
+            if(assets.length()>MAX_ENTRIES)throw new IOException("Too many assets");
+            Map<String,String> expected=new HashMap<>();
+            Map<String,Long> lengths=new HashMap<>();
+            for(int i=0;i<assets.length();i++){
+                JSONObject a=assets.getJSONObject(i);String name=a.getString("entry"),sha=a.getString("sha256");long length=a.getLong("bytes");
+                if(!name.matches("files/[0-9]{1,6}")||!sha.matches("[a-f0-9]{64}")||length<0)throw new IOException("Invalid asset");
+                String previous=expected.put(name,sha);Long oldLength=lengths.put(name,length);
+                if(previous!=null&&(!previous.equals(sha)||!Objects.equals(oldLength,length)))throw new IOException("Conflicting asset metadata");
+            }
+            Set<String> seen=new HashSet<>();
+            Enumeration<? extends ZipEntry> entries=zip.entries();long total=0;
+            while(entries.hasMoreElements()){
+                ZipEntry entry=entries.nextElement();
+                if(!seen.add(entry.getName())||entry.isDirectory())throw new IOException("Duplicate or invalid archive entry");
+                if("backup.json".equals(entry.getName()))continue;
+                String sha=expected.remove(entry.getName());
+                Long length=lengths.get(entry.getName());
+                if(sha==null||length==null||length!=entry.getSize()||length>MAX_FILES-total)throw new IOException("Unexpected or oversized archive asset");
+                MessageDigest hash=digest();CRC32 fileCrc=new CRC32();long actual=0;
+                try(InputStream in=zip.getInputStream(entry)){byte[] buffer=new byte[65536];int n;while((n=in.read(buffer))!=-1){actual+=n;if(actual>length)throw new IOException("Asset size mismatch");hash.update(buffer,0,n);fileCrc.update(buffer,0,n);}}
+                if(actual!=length||!sha.equals(hex(hash.digest()))||entry.getCrc()!=fileCrc.getValue())throw new IOException("Corrupt archive asset");
+                total+=actual;
+            }
+            if(!expected.isEmpty()||!seen.contains("backup.json"))throw new IOException("Missing archive asset");
+        }
+    }
     public static Loaded read(Context c,InputStream input)throws Exception{
         try(BufferedInputStream in=new BufferedInputStream(input)){
             in.mark(4);int first=in.read(),second=in.read();in.reset();

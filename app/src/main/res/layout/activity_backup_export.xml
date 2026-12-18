@@ -117,7 +117,7 @@
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ZIP archives include original scans and personal study data. Keep them private; they are not password encrypted." android:textColor="@color/ss_text_secondary" android:textSize="11sp" android:layout_marginTop="8dp"/>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Keep latest verified backup: the previous managed backup is removed only after verification. ZIP archives contain personal study data and are not password encrypted." android:textColor="@color/ss_text_secondary" android:textSize="11sp" android:layout_marginTop="8dp"/>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
     <com.google.android.material.progressindicator.CircularProgressIndicator android:id="@+id/progressBackupExport" android:layout_width="48dp" android:layout_height="48dp" android:layout_gravity="center" android:visibility="gone" app:indicatorColor="@color/ss_primary" app:indicatorSize="48dp" app:trackColor="@color/ss_blue_soft" app:trackThickness="5dp"/>

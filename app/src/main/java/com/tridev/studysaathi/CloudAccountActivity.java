@@ -1887,9 +1887,8 @@ public class CloudAccountActivity
                                     false
                             );
 
-                            showMessage(
-                                    R.string.cloud_backup_upload_success
-                            );
+                            if(uploadResult.isCleanupPending())Snackbar.make(binding.getRoot(),"New cloud backup saved · old backup cleanup pending",Snackbar.LENGTH_LONG).show();
+                            else showMessage(R.string.cloud_backup_upload_success);
 
                             loadCloudBackupMetadataIfAvailable();
                         });

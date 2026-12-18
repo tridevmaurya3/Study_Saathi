@@ -39,4 +39,9 @@ public class SmartTutorAnswerVerifierTest {
 
         assertTrue(result.shouldRetry());
     }
+    @Test public void incompleteOfflineMathStillRejected() {
+        SmartTutorAnswerVerifier.VerificationResult result=SmartTutorAnswerVerifier.verify(
+                "12 + 8 =",SmartTutorAnswerResult.AnswerSource.OFFLINE_BASIC_MATH,false,"12 + 8","Mathematics","English");
+        assertTrue(result.shouldRetry());
+    }
 }
