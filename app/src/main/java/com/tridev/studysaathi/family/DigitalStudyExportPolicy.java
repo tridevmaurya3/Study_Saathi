@@ -24,6 +24,19 @@ public final class DigitalStudyExportPolicy {
             case "school_book_chapter_pages": return "chapter_page_id page_order source_document_page_number page_type page_title introduction_english introduction_hindi explanation_english explanation_hindi key_points_english key_points_hindi examples_english examples_hindi exercises_json summary_english summary_hindi raw_ocr_text";
             case "lesson_progress": return "education_board student_class subject_name chapter_title progress_percent is_completed last_studied_at completed_at";
             case "quiz_attempts": return "education_board student_class subject_name chapter_title correct_answers total_questions percentage attempted_at";
+            case "smart_exam_results": return "attempt_id subject_name chapter_title total_questions correct_answers wrong_answers skipped_answers pending_review earned_marks total_marks score_percent duration_seconds elapsed_seconds submitted_at";
+            default: return "";
+        }
+    }
+
+    public static String scopeFor(String table) {
+        if (table == null) return "";
+        switch (table) {
+            case "student_profiles": return "profile";
+            case "school_curriculum_profiles": case "school_subjects": case "school_books": return "curriculum";
+            case "school_book_chapters": case "school_book_chapter_contents": case "school_book_chapter_pages": return "digital_content";
+            case "lesson_progress": return "progress";
+            case "quiz_attempts": case "smart_exam_results": return "quiz_results";
             default: return "";
         }
     }
@@ -40,6 +53,8 @@ public final class DigitalStudyExportPolicy {
                 String lower = text.toLowerCase(Locale.ROOT);
                 // Never export a file reference or encoded asset in a nominal text field.
                 if (lower.contains("data:image/") || lower.contains("data:application/pdf")
+                        || lower.contains("data:application/octet-stream") || lower.contains("data:audio/")
+                        || lower.contains("data:video/")
                         || lower.contains("file://") || lower.contains("content://")
                         || lower.startsWith("blob:") || lower.startsWith("/storage/")
                         || lower.startsWith("/data/") || lower.startsWith("/sdcard/")) {

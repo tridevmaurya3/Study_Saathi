@@ -40,6 +40,9 @@ public final class ExamRules {
         public int index;
         public boolean submitted;
         public long submittedAt;
+        // Bound at exam generation; serialized along with the session across recreation.
+        public String resultId;
+        public long resultProfileId, resultProfileCreatedAt, resultSubmittedWallTime;
         public Session(List<Question> questions,String subject,String chapter,int durationSeconds,long now){
             if(questions.isEmpty()||durationSeconds<=0)throw new IllegalArgumentException("Empty exam");
             this.questions=Collections.unmodifiableList(new ArrayList<>(questions));this.subject=subject;this.chapter=chapter;this.durationSeconds=durationSeconds;

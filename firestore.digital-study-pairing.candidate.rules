@@ -66,8 +66,95 @@ service cloud.firestore {
         allow list: if parentOwner();
         allow update, delete: if false;
       }
-      // Phase 2 is pairing-only. No educational payload access is granted.
+      // Pairing links never contain educational payloads; use the canonical path below.
       match /{document=**} { allow read, write: if false; }
     }
+    // Canonical data is stored once per owner/student. A recipient grant points to
+    // an approved link and is checked on every read, including after revocation.
+    match /digital_study_owners_v1/{ownerUid}/students/{studentId} {
+      function sourceOwner() { return verified() && request.auth.uid == ownerUid && codeValid(studentId); }
+      function linkData(code) {
+        return get(/databases/$(database)/documents/digital_study_links_v1/$(code)).data;
+      }
+      function validGrant(uid, code) {
+        let link = linkData(code);
+        return codeValid(code) && link.status == 'active' && link.owner_uid == ownerUid
+          && link.student_id == studentId && link.recipient_uid == uid;
+      }
+      function canReadScope(scope) {
+        let grant = get(/databases/$(database)/documents/digital_study_owners_v1/$(ownerUid)/students/$(studentId)/access/$(request.auth.uid)).data;
+        let link = linkData(grant.link_code);
+        return verified() && codeValid(studentId) && link.status == 'active'
+          && link.owner_uid == ownerUid && link.student_id == studentId
+          && link.recipient_uid == request.auth.uid && scope in link.scopes;
+      }
+      function tableScope(table) {
+        return table == 'student_profiles' ? 'profile'
+          : table in ['school_curriculum_profiles','school_subjects','school_books'] ? 'curriculum'
+          : table in ['school_book_chapters','school_book_chapter_contents','school_book_chapter_pages'] ? 'digital_content'
+          : table == 'lesson_progress' ? 'progress'
+          : table in ['quiz_attempts','smart_exam_results'] ? 'quiz_results' : '';
+      }
+      match /access/{recipientUid} {
+        allow create, update: if sourceOwner()
+          && request.resource.data.keys().hasAll(['link_code','updated_at'])
+          && request.resource.data.keys().hasOnly(['link_code','updated_at'])
+          && codeValid(request.resource.data.link_code)
+          && validGrant(recipientUid, request.resource.data.link_code)
+          && request.resource.data.updated_at == request.time;
+        allow get: if sourceOwner() || (verified() && recipientUid == request.auth.uid
+          && validGrant(recipientUid, resource.data.link_code));
+        allow list, delete: if sourceOwner();
+      }
+      match /records/{recordId} {
+        function validManifest(d) {
+          return codeValid(recordId)
+            && d.keys().hasAll(['table','scope','parent_id','revision','version','chunk_count','byte_count','sha256','deleted','updated_at'])
+            && d.keys().hasOnly(['table','scope','parent_id','revision','version','chunk_count','byte_count','sha256','deleted','updated_at'])
+            && d.table is string && d.scope == tableScope(d.table) && d.scope != ''
+            && (d.parent_id == '' || (codeValid(d.parent_id) && d.parent_id != recordId))
+            && d.revision is int && d.revision > 0 && codeValid(d.version)
+            && d.deleted is bool && d.chunk_count is int && d.byte_count is int
+            && d.sha256 is string && d.sha256.matches('^[a-f0-9]{64})
+            && ((d.deleted && d.chunk_count == 0 && d.byte_count == 0)
+              || (!d.deleted && d.chunk_count >= 1 && d.chunk_count <= 16
+                && d.byte_count >= 1 && d.byte_count <= 2097152))
+            && d.updated_at == request.time;
+        }
+        allow get, list: if sourceOwner() || canReadScope(resource.data.scope);
+        allow create: if sourceOwner() && validManifest(request.resource.data)
+          && request.resource.data.revision == 1 && !request.resource.data.deleted;
+        allow update: if sourceOwner() && validManifest(request.resource.data)
+          && request.resource.data.revision == resource.data.revision + 1
+          && request.resource.data.version != resource.data.version
+          && request.resource.data.table == resource.data.table
+          && request.resource.data.scope == resource.data.scope
+          && request.resource.data.parent_id == resource.data.parent_id;
+        allow delete: if false;
+        match /chunks/{chunkId} {
+          function current() {
+            return get(/databases/$(database)/documents/digital_study_owners_v1/$(ownerUid)/students/$(studentId)/records/$(recordId)).data;
+          }
+          function after() {
+            return getAfter(/databases/$(database)/documents/digital_study_owners_v1/$(ownerUid)/students/$(studentId)/records/$(recordId)).data;
+          }
+          allow get, list: if sourceOwner() || (canReadScope(current().scope)
+            && !current().deleted && resource.data.version == current().version);
+          allow create: if sourceOwner()
+            && request.resource.data.keys().hasAll(['version','index','content'])
+            && request.resource.data.keys().hasOnly(['version','index','content'])
+            && codeValid(request.resource.data.version)
+            && chunkId.matches('^' + request.resource.data.version + '_[0-9]{2})
+            && request.resource.data.index is int && request.resource.data.index >= 0
+            && request.resource.data.index < after().chunk_count
+            && request.resource.data.content is string
+            && request.resource.data.content.size() > 0 && request.resource.data.content.size() <= 131072
+            && after().version == request.resource.data.version && !after().deleted;
+          allow update: if false;
+          allow delete: if sourceOwner() && (current().deleted || resource.data.version != current().version);
+        }
+      }
+    }
+
   }
 }

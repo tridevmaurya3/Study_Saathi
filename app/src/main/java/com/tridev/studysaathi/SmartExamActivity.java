@@ -15,6 +15,7 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.tridev.studysaathi.data.ai.*;
 import com.tridev.studysaathi.data.exam.ExamRules;
+import com.tridev.studysaathi.data.exam.SmartExamResultStore;
 import com.tridev.studysaathi.data.learning.DigitalChapterReference;
 import com.tridev.studysaathi.data.local.entity.*;
 import com.tridev.studysaathi.data.repository.*;
@@ -67,7 +68,7 @@ public final class SmartExamActivity extends AppCompatActivity {
         });
         if(session!=null){
             running=!session.submitted;
-            if(session.submitted)showResult();else if(session.remaining(SystemClock.elapsedRealtime())==0)finishExam();else showQuestion();
+            if(session.submitted){saveSubmittedResult();showResult();}else if(session.remaining(SystemClock.elapsedRealtime())==0)finishExam();else showQuestion();
         }else showSetup();
         loadProfile();
     }
@@ -160,10 +161,11 @@ public final class SmartExamActivity extends AppCompatActivity {
     private void cancelGeneration(){if(!generating)return;request++;generating=false;showSetup();}
     private void startExam(){if(generating||profile==null||chapter==null||reference.isEmpty()||marks<count)return;generating=true;showSetup();int token=++request;
         final String s=subjectName(),ch=chapterName();
+        final long examProfileId=profile.getProfileId(),examProfileCreatedAt=profile.getCreatedAt();
         SmartExamGenerator.generate(s,ch,profile.getStudentClass(),profile.getExplanationLanguage(),reference,count,marks,difficulty,format,new SmartExamGenerator.Callback(){
             @Override public boolean isActive(){return alive()&&token==request&&generating;}
             @Override public void progress(int verified,int total){if(!isActive())return;message("Preparing question paper…\n"+verified+" of "+total+" questions verified");if(generationProgress!=null)generationProgress.setProgress(verified);}
-            public void ready(List<ExamRules.Question> paper){if(!alive()||token!=request)return;generating=false;session=new ExamRules.Session(paper,s,ch,minutes*60,SystemClock.elapsedRealtime());running=true;onlyMistakes=false;showQuestion();}
+            public void ready(List<ExamRules.Question> paper){if(!alive()||token!=request)return;generating=false;session=new ExamRules.Session(paper,s,ch,minutes*60,SystemClock.elapsedRealtime());session.resultId=UUID.randomUUID().toString();session.resultProfileId=examProfileId;session.resultProfileCreatedAt=examProfileCreatedAt;running=true;onlyMistakes=false;showQuestion();}
             public void error(String error){if(!alive()||token!=request)return;generating=false;showSetup();message(error);}
         });
     }
@@ -188,7 +190,13 @@ public final class SmartExamActivity extends AppCompatActivity {
         LinearLayout nav=row();MaterialButton prev=button("Previous",false,()->{session.index--;showQuestion();});prev.setEnabled(index>0);cell(nav,prev,6);MaterialButton next=button("Next",true,()->{session.index++;showQuestion();});next.setEnabled(index+1<session.questions.size());cell(nav,next,0);add(root,nav,5);add(root,button("Submit Test",false,this::confirmSubmit),5);main.post(tick);
     }
     private void confirmSubmit(){new MaterialAlertDialogBuilder(this).setTitle("Submit test?").setMessage(session.skipped()+" unanswered questions. Answers become visible after submission.").setNegativeButton("Continue",null).setPositiveButton("Submit",(d,w)->finishExam()).show();}
-    private void finishExam(){if(session==null)return;session.submit(SystemClock.elapsedRealtime());running=false;main.removeCallbacks(tick);showResult();}
+    private void finishExam(){if(session==null)return;session.submit(SystemClock.elapsedRealtime());running=false;main.removeCallbacks(tick);saveSubmittedResult();showResult();}
+    private void saveSubmittedResult(){
+        if(session==null||!session.submitted)return;
+        if(session.resultSubmittedWallTime<=0)session.resultSubmittedWallTime=System.currentTimeMillis();
+        if(!new SmartExamResultStore(this).save(session))
+            Toast.makeText(this,"Exam result could not be saved to history.",Toast.LENGTH_LONG).show();
+    }
     private void showResult(){
         main.removeCallbacks(tick);screen(session.subject+" • "+session.chapter);
         LinearLayout score=card(R.color.ss_surface);LinearLayout metrics=row();cell(metrics,label(session.earned()+" / "+session.total(),30,true,R.color.ss_text_primary),4);cell(metrics,label(Math.round(100f*session.earned()/session.total())+"%",30,true,R.color.ss_primary),0);add(score,metrics,0);

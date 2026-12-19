@@ -1,0 +1,204 @@
+package com.tridev.studysaathi.family;
+
+import com.google.android.gms.tasks.Task;
+import com.google.firebase.FirebaseApp;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.*;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
+
+/** Candidate canonical digital-only transport. Not auto-started or bound to production UI.
+ * The integration Firebase project must use reviewed matching security rules.
+ */
+public final class DigitalStudyRecordRepository {
+    private final FirebaseAuth auth;
+    private final FirebaseFirestore db;
+
+    public DigitalStudyRecordRepository(FirebaseApp integrationApp) {
+        auth = FirebaseAuth.getInstance(integrationApp);
+        db = FirebaseFirestore.getInstance(integrationApp);
+    }
+    private FirebaseUser verified() {
+        FirebaseUser user = auth.getCurrentUser();
+        if (user == null || !user.isEmailVerified()) throw new IllegalStateException("Verified account required");
+        return user;
+    }
+    private DocumentReference student(String owner, String studentId) {
+        if (owner == null || owner.isEmpty() || owner.contains("/") || !DigitalStudyPairingRepository.validId(studentId))
+            throw new IllegalArgumentException("Invalid source identity");
+        return db.collection("digital_study_owners_v1").document(owner).collection("students").document(studentId);
+    }
+    private DocumentReference record(String owner, String studentId, String recordId) {
+        if (!DigitalStudyPairingRepository.validId(recordId)) throw new IllegalArgumentException("Invalid record ID");
+        return student(owner, studentId).collection("records").document(recordId);
+    }
+
+    /** Enable a canonical reader pointer only for a server-approved pairing link. */
+    public Task<Void> grantAccess(String code) {
+        String owner = verified().getUid();
+        if (!DigitalStudyPairingRepository.validId(code)) throw new IllegalArgumentException("Invalid code");
+        return db.collection(DigitalStudyPairingRepository.COLLECTION).document(code).get(Source.SERVER)
+                .continueWithTask(task -> {
+                    DocumentSnapshot grant = task.getResult();
+                    if (!owner.equals(grant.getString("owner_uid")) || !"active".equals(grant.getString("status")))
+                        throw new IllegalStateException("Pairing is not approved");
+                    String recipient = grant.getString("recipient_uid");
+                    if (recipient == null || recipient.isEmpty() || recipient.contains("/"))
+                        throw new IllegalStateException("Invalid recipient");
+                    Map<String, Object> pointer = new HashMap<>();
+                    pointer.put("link_code", code); pointer.put("updated_at", FieldValue.serverTimestamp());
+                    return student(owner, grant.getString("student_id")).collection("access").document(recipient).set(pointer);
+                });
+    }
+
+    /** Atomic content + manifest transaction, with optimistic revision and same-content deduplication.
+     * The caller must keep its local pending change until the returned Task succeeds.
+     */
+    public Task<Long> publish(String studentId, String recordId, String parentId,
+                              String table, Map<String, ?> localRow, long expectedRevision) {
+        Map<String, Object> projected = DigitalStudyExportPolicy.project(table, localRow);
+        if (projected.isEmpty()) throw new IllegalArgumentException("No approved digital fields");
+        String payload = new JSONObject(new TreeMap<>(projected)).toString();
+        return write(studentId, recordId, parentId, table, expectedRevision, DigitalStudyTextChunks.encode(payload), false);
+    }
+
+    /** Keep a versioned tombstone so an older offline edit cannot revive a deleted record silently. */
+    public Task<Long> delete(String studentId, String recordId, String parentId, String table, long expectedRevision) {
+        if (expectedRevision < 1) throw new IllegalArgumentException("No published record");
+        return write(studentId, recordId, parentId, table, expectedRevision, null, true);
+    }
+
+    private Task<Long> write(String studentId, String recordId, String parentId, String table,
+                             long expectedRevision, DigitalStudyTextChunks.Encoded encoded, boolean deleted) {
+        String owner = verified().getUid();
+        String scope = DigitalStudyExportPolicy.scopeFor(table);
+        if (scope.isEmpty() || expectedRevision < 0 || parentId == null || !DigitalStudyPairingRepository.validId(recordId) || recordId.equals(parentId)
+                || (!parentId.isEmpty() && !DigitalStudyPairingRepository.validId(parentId)))
+            throw new IllegalArgumentException("Invalid digital record mapping");
+        DocumentReference ref = record(owner, studentId, recordId);
+        String version = DigitalStudyPairingRepository.newOpaqueId();
+        String hash = deleted ? DigitalStudyTextChunks.digest("") : encoded.sha256;
+        return db.runTransaction(tx -> {
+            DocumentSnapshot current = tx.get(ref);
+            long revision = current.exists() ? requiredLong(current, "revision") : 0;
+            if (current.exists() && (!table.equals(current.getString("table"))
+                    || !scope.equals(current.getString("scope")) || !parentId.equals(current.getString("parent_id"))))
+                throw new IllegalStateException("Record identity mismatch");
+            if (current.exists() && deleted == Boolean.TRUE.equals(current.getBoolean("deleted"))
+                    && hash.equals(current.getString("sha256"))) return revision;
+            if (revision != expectedRevision || (deleted && revision == 0))
+                throw new FirebaseFirestoreException("Digital record revision conflict", FirebaseFirestoreException.Code.ABORTED);
+            Map<String, Object> manifest = new HashMap<>();
+            manifest.put("table", table); manifest.put("scope", scope); manifest.put("parent_id", parentId);
+            manifest.put("revision", revision + 1); manifest.put("version", version);
+            manifest.put("chunk_count", deleted ? 0 : encoded.chunks.size());
+            manifest.put("byte_count", deleted ? 0 : encoded.byteCount);
+            manifest.put("sha256", hash); manifest.put("deleted", deleted);
+            manifest.put("updated_at", FieldValue.serverTimestamp());
+            tx.set(ref, manifest);
+            if (!deleted) for (int i = 0; i < encoded.chunks.size(); i++) {
+                Map<String, Object> part = new HashMap<>();
+                part.put("version", version); part.put("index", i); part.put("content", encoded.chunks.get(i));
+                tx.set(ref.collection("chunks").document(chunkId(version, i)), part);
+            }
+            return revision + 1;
+        });
+    }
+
+    /** Remove an obsolete version only after its replacement was committed. Rules deny current-chunk deletion. */
+    public Task<Void> pruneVersion(String studentId, String recordId, String obsoleteVersion) {
+        String owner = verified().getUid();
+        if (!DigitalStudyPairingRepository.validId(obsoleteVersion))
+            throw new IllegalArgumentException("Invalid digital version");
+        DocumentReference ref = record(owner, studentId, recordId);
+        return ref.collection("chunks").whereEqualTo("version", obsoleteVersion).get(Source.SERVER)
+                .continueWithTask(task -> {
+                    QuerySnapshot old = task.getResult();
+                    if (old.size() > DigitalStudyTextChunks.MAX_CHUNKS)
+                        throw new IllegalArgumentException("Unexpected obsolete version size");
+                    WriteBatch batch = db.batch();
+                    for (DocumentSnapshot part : old.getDocuments()) batch.delete(part.getReference());
+                    return batch.commit();
+                });
+    }
+
+    private static long requiredLong(DocumentSnapshot doc, String key) {
+        Long value = doc.getLong(key);
+        if (value == null) throw new IllegalArgumentException("Invalid digital manifest");
+        return value;
+    }
+    private static String chunkId(String version, int index) {
+        return String.format(Locale.ROOT, "%s_%02d", version, index);
+    }
+
+    /** Real-time manifest subscription. Ignore cached events; UI must clear on error/revocation. */
+    public ListenerRegistration observe(String owner, String studentId, String scope, EventListener<QuerySnapshot> listener) {
+        verified();
+        DigitalStudyPairingRepository.validateScopes(Collections.singletonList(scope));
+        return student(owner, studentId).collection("records").whereEqualTo("scope", scope)
+                .addSnapshotListener(MetadataChanges.INCLUDE, (snapshot, error) -> {
+                    if (error != null) listener.onEvent(null, error);
+                    else if (snapshot != null && !snapshot.getMetadata().isFromCache()
+                            && !snapshot.getMetadata().hasPendingWrites()) listener.onEvent(snapshot, null);
+                });
+    }
+
+    /** Read current version only, from the server. Return empty for a tombstone.
+     * Never render until checksum and current revision have both been verified.
+     */
+    public Task<Map<String, Object>> read(String owner, String studentId, String recordId) {
+        verified();
+        DocumentReference ref = record(owner, studentId, recordId);
+        return ref.get(Source.SERVER).continueWithTask(manifestTask -> {
+            DocumentSnapshot manifest = manifestTask.getResult();
+            if (!manifest.exists()) throw new IllegalArgumentException("Record unavailable");
+            if (Boolean.TRUE.equals(manifest.getBoolean("deleted")))
+                return com.google.android.gms.tasks.Tasks.forResult(Collections.<String,Object>emptyMap());
+            String version = manifest.getString("version");
+            String table = manifest.getString("table");
+            long revision = requiredLong(manifest, "revision");
+            long countLong = requiredLong(manifest, "chunk_count"), bytesLong = requiredLong(manifest, "byte_count");
+            if (!DigitalStudyPairingRepository.validId(version) || countLong < 1
+                    || countLong > DigitalStudyTextChunks.MAX_CHUNKS || bytesLong < 1
+                    || bytesLong > DigitalStudyTextChunks.MAX_RECORD_BYTES
+                    || !DigitalStudyExportPolicy.scopeFor(table).equals(manifest.getString("scope")))
+                throw new IllegalArgumentException("Invalid digital record manifest");
+            int count = (int)countLong;
+            return ref.collection("chunks").whereEqualTo("version", version).get(Source.SERVER)
+                    .continueWithTask(chunksTask -> {
+                        QuerySnapshot chunks = chunksTask.getResult();
+                        if (chunks.size() != count) throw new IllegalArgumentException("Incomplete digital record");
+                        List<String> parts = new ArrayList<>(Collections.nCopies(count, null));
+                        for (DocumentSnapshot part : chunks.getDocuments()) {
+                            long index = requiredLong(part, "index");
+                            if (index < 0 || index >= count || !chunkId(version, (int) index).equals(part.getId())
+                                    || parts.get((int) index) != null) throw new IllegalArgumentException("Invalid digital chunk");
+                            parts.set((int)index, part.getString("content"));
+                        }
+                        String json = DigitalStudyTextChunks.decode(parts, (int)bytesLong, manifest.getString("sha256"));
+                        JSONObject object = new JSONObject(json);
+                        Map<String,Object> raw = new HashMap<>();
+                        Iterator<String> keys = object.keys();
+                        while (keys.hasNext()) { String key=keys.next(); raw.put(key,object.get(key)); }
+                        Map<String,Object> checked = DigitalStudyExportPolicy.project(table, raw);
+                        if (!checked.equals(raw)) throw new IllegalArgumentException("Unapproved digital payload");
+                        return ref.get(Source.SERVER).continueWith(latestTask -> {
+                            DocumentSnapshot latest = latestTask.getResult();
+                            if (!latest.exists() || requiredLong(latest,"revision") != revision
+                                    || !version.equals(latest.getString("version")) || Boolean.TRUE.equals(latest.getBoolean("deleted")))
+                                throw new IllegalStateException("Digital record changed; read again");
+                            return checked;
+                        });
+                    });
+        });
+    }
+}

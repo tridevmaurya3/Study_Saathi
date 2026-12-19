@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, setDoc, getDoc, updateDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { doc, setDoc, getDoc, updateDoc, serverTimestamp, Timestamp, writeBatch, collection, getDocs, query, where, deleteDoc } from 'firebase/firestore';
 
 const projectId = 'demo-digital-study-pairing';
 const rules = readFileSync(new URL('../../firestore.digital-study-pairing.candidate.rules', import.meta.url), 'utf8');
@@ -43,11 +43,61 @@ try {
   await assertFails(updateDoc(ref(owner), { scopes: ['quiz_results'] }));
   await assertFails(setDoc(doc(owner, 'digital_study_links_v1', code, 'records', 'example'), { data: 'test' }));
   await assertFails(setDoc(request(stranger, 'stranger'), payload('stranger')));
+
+  // Phase 3 canonical storage: one record, multiple authorized readers, owner-only writes.
+  const recordId = '6'.repeat(32), version1 = '7'.repeat(32), version2 = '8'.repeat(32);
+  const base = (db, ownerId = 'owner') => ['digital_study_owners_v1', ownerId, 'students', student];
+  const record = (db, id = recordId, ownerId = 'owner') => doc(db, ...base(db, ownerId), 'records', id);
+  const access = (db, uid) => doc(db, ...base(db), 'access', uid);
+  const chunk = (db, version, index = 0) => doc(db, ...base(db), 'records', recordId, 'chunks', version + '_' + String(index).padStart(2,'0'));
+  const manifest = (version, revision, table = 'school_book_chapter_pages', scope = 'digital_content', deleted = false) => ({
+    table, scope, parent_id: '', revision, version, chunk_count: deleted ? 0 : 1,
+    byte_count: deleted ? 0 : 10, sha256: 'a'.repeat(64), deleted, updated_at: serverTimestamp()
+  });
+  const part = version => ({ version, index: 0, content: 'digital OCR lesson' });
+  const pointer = () => ({ link_code: code, updated_at: serverTimestamp() });
+  await assertFails(setDoc(access(recipient,'recipient'), pointer()));
+  await assertFails(setDoc(access(owner,'stranger'), pointer()));
+  await assertSucceeds(setDoc(access(owner,'recipient'), pointer()));
+  await assertFails(setDoc(chunk(owner,version1),part(version1)));
+  await assertFails(setDoc(record(stranger,recordId,'owner'),manifest(version1,1)));
+  await assertFails(setDoc(record(owner,'9'.repeat(32)),{...manifest(version1,1), original_scan:'not allowed'}));
+  await assertFails(setDoc(record(owner,'a'.repeat(32)),manifest(version1,1,'private_notes','digital_content')));
+  const first = writeBatch(owner);
+  first.set(record(owner),manifest(version1,1));
+  first.set(chunk(owner,version1),part(version1));
+  await assertSucceeds(first.commit());
+  await assertSucceeds(getDoc(record(recipient)));
+  await assertSucceeds(getDoc(chunk(recipient,version1)));
+  await assertSucceeds(getDocs(query(collection(recipient,...base(recipient),'records'),where('scope','==','digital_content'))));
+  await assertSucceeds(getDocs(query(collection(recipient,...base(recipient),'records',recordId,'chunks'),where('version','==',version1))));
+  await assertFails(getDoc(record(stranger)));
+  await assertFails(getDoc(chunk(stranger,version1)));
+  await assertFails(updateDoc(record(recipient),manifest(version2,2)));
+  await assertFails(updateDoc(record(owner),manifest(version2,3)));
+  await assertFails(deleteDoc(chunk(owner,version1)));
+  await assertFails(setDoc(chunk(owner,version1),part(version1)));
+  const quizId = 'b'.repeat(32);
+  await assertSucceeds(setDoc(record(owner,quizId),manifest(version1,1,'quiz_attempts','quiz_results')));
+  await assertFails(getDoc(record(recipient,quizId)));
+  const second = writeBatch(owner);
+  second.set(record(owner),manifest(version2,2));
+  second.set(chunk(owner,version2),part(version2));
+  await assertSucceeds(second.commit());
+  await assertFails(getDoc(chunk(recipient,version1)));
+  await assertSucceeds(getDoc(chunk(recipient,version2)));
+  await assertSucceeds(deleteDoc(chunk(owner,version1)));
+  await assertSucceeds(updateDoc(record(owner),manifest('c'.repeat(32),3,'school_book_chapter_pages','digital_content',true)));
+  await assertFails(getDoc(chunk(recipient,version2)));
+  await assertSucceeds(deleteDoc(chunk(owner,version2)));
+
   await assertSucceeds(updateDoc(ref(recipient), { status: 'revoked', updated_at: serverTimestamp() }));
   await assertFails(getDoc(ref(recipient)));
+  await assertFails(getDoc(record(recipient)));
+  await assertFails(getDoc(access(recipient,'recipient')));
   await assertFails(updateDoc(ref(owner), activate('recipient')));
   await assertFails(setDoc(doc(owner, 'users', 'owner'), { demo: true }));
-  console.log('PASS: pairing allow/deny, verified identity, approval, revocation, scope immutability and payload isolation');
+  console.log('PASS: pairing allow/deny, verified identity, approval, revocation, scope immutability and payload isolation; canonical access, scoped queries, revision conflict, chunk isolation, tombstones');
 } finally {
   await env.cleanup();
 }
