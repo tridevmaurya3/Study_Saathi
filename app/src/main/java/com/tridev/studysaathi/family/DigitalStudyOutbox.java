@@ -24,14 +24,50 @@ public final class DigitalStudyOutbox extends SQLiteOpenHelper {
         this(context, new File(context.getNoBackupFilesDir(), "digital_study_outbox_v1.db"));
     }
     DigitalStudyOutbox(Context context, File file) {
-        super(context.getApplicationContext(), file.getAbsolutePath(), null, 1);
+        super(context.getApplicationContext(), file.getAbsolutePath(), null, 2);
     }
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE digital_outbox (seq INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL, owner TEXT NOT NULL, link TEXT NOT NULL, student TEXT NOT NULL, record_id TEXT NOT NULL, parent_id TEXT NOT NULL, table_name TEXT NOT NULL, payload TEXT NOT NULL, deleted INTEGER NOT NULL, expected INTEGER NOT NULL, failures INTEGER NOT NULL DEFAULT 0, retry_at INTEGER NOT NULL DEFAULT 0, blocked INTEGER NOT NULL DEFAULT 0)");
         db.execSQL("CREATE INDEX digital_outbox_record ON digital_outbox(project,owner,student,record_id,seq)");
+        createReceipts(db);
     }
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        if(oldVersion==1&&newVersion==2){createReceipts(db);return;}
         throw new IllegalStateException("Outbox migration required");
+    }
+    private static void createReceipts(SQLiteDatabase db){
+        db.execSQL("CREATE TABLE IF NOT EXISTS digital_receipts (project TEXT NOT NULL, owner TEXT NOT NULL, student TEXT NOT NULL, record_id TEXT NOT NULL, link TEXT NOT NULL, revision INTEGER NOT NULL, hash TEXT NOT NULL, sent_at INTEGER NOT NULL, PRIMARY KEY(project,owner,student,record_id))");
+    }
+    public static final class Summary {
+        public final int pending,blocked;public final long lastSent;
+        Summary(int pending,int blocked,long lastSent){this.pending=pending;this.blocked=blocked;this.lastSent=lastSent;}
+    }
+    /** Counts and last acknowledgement are scoped to the exact project/account/link. */
+    public Summary summary(String project,String owner,String link){
+        synchronized(LOCK){
+            String[] args={project,owner,link};int pending=0,blocked=0;long sent=0;
+            SQLiteDatabase db=getReadableDatabase();
+            try(Cursor c=db.rawQuery("SELECT COUNT(*), COALESCE(SUM(blocked),0) FROM digital_outbox WHERE project=? AND owner=? AND link=?",args)){if(c.moveToFirst()){pending=c.getInt(0);blocked=c.getInt(1);}}
+            try(Cursor c=db.rawQuery("SELECT COALESCE(MAX(sent_at),0) FROM digital_receipts WHERE project=? AND owner=? AND link=?",args)){if(c.moveToFirst())sent=c.getLong(0);}
+            return new Summary(pending,blocked,sent);
+        }
+    }
+    /** Capture a projected snapshot only when different from the last acknowledged state.
+     * Never adopt an unknown remote revision or overwrite a conflicting record.
+     */
+    long capture(String project,String owner,String link,String student,String recordId,String parentId,String table,Map<String,?> row){
+        Map<String,Object> projected=DigitalStudyExportPolicy.project(table,row);
+        if(projected.isEmpty())throw new IllegalArgumentException("No digital fields");
+        String hash=DigitalStudyTextChunks.digest(new JSONObject(new TreeMap<>(projected)).toString());
+        synchronized(LOCK){
+            SQLiteDatabase db=getReadableDatabase();String[] key={project,owner,student,recordId};
+            long revision=0;String oldHash="";
+            try(Cursor c=db.query("digital_receipts",new String[]{"revision","hash"},RECORD,key,null,null,null)){if(c.moveToFirst()){revision=c.getLong(0);oldHash=c.getString(1);}}
+            boolean pending;
+            try(Cursor c=db.query(TABLE,new String[]{"seq"},RECORD,key,null,null,null,"1")){pending=c.moveToFirst();}
+            if(!pending&&hash.equals(oldHash))return -1;
+            return enqueue(project,owner,link,student,recordId,parentId,table,projected,false,revision);
+        }
     }
     public static final class Entry {
         public final long seq, expectedRevision;
@@ -118,6 +154,8 @@ public final class DigitalStudyOutbox extends SQLiteOpenHelper {
             SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
             try{
                 if(db.delete(TABLE,"seq=? AND "+RECORD,new String[]{Long.toString(e.seq),e.project,e.owner,e.student,e.recordId})==1){
+                    ContentValues receipt=new ContentValues();receipt.put("project",e.project);receipt.put("owner",e.owner);receipt.put("student",e.student);receipt.put("record_id",e.recordId);receipt.put("link",e.link);receipt.put("revision",revision);receipt.put("hash",DigitalStudyTextChunks.digest(e.payload));receipt.put("sent_at",System.currentTimeMillis());
+                    if(db.insertWithOnConflict("digital_receipts",null,receipt,SQLiteDatabase.CONFLICT_REPLACE)==-1)throw new IllegalStateException("Receipt not stored");
                     try(Cursor c=db.query(TABLE,new String[]{"seq"},RECORD,e.recordArgs(),null,null,"seq ASC","1")){
                         if(c.moveToFirst()){
                             ContentValues v=new ContentValues();v.put("expected",revision);

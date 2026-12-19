@@ -61,4 +61,19 @@ public class DigitalStudyOutboxTest {
         assertEquals(seq,queue.next(PROJECT,OWNER,LINK,10100).seq);
         assertEquals(1,next().failures);
     }
+    @Test public void captureDeduplicatesAcknowledgedSnapshotAndUsesRevision(){
+        Map<String,Object> row=new HashMap<>();row.put("student_name","A");
+        queue.capture(PROJECT,OWNER,LINK,STUDENT,RECORD,"","student_profiles",row);
+        assertEquals(1,queue.summary(PROJECT,OWNER,LINK).pending);
+        queue.acknowledge(next(),1);
+        assertEquals(0,queue.summary(PROJECT,OWNER,LINK).pending);
+        assertTrue(queue.summary(PROJECT,OWNER,LINK).lastSent>0);
+        assertEquals(0,queue.summary(PROJECT,OTHER,LINK).lastSent);
+        assertEquals(-1,queue.capture(PROJECT,OWNER,LINK,STUDENT,RECORD,"","student_profiles",row));
+        row.put("student_name","B");
+        queue.capture(PROJECT,OWNER,LINK,STUDENT,RECORD,"","student_profiles",row);
+        assertEquals(1,next().expectedRevision);
+        queue.failed(next(),false,100);
+        assertEquals(1,queue.summary(PROJECT,OWNER,LINK).blocked);
+    }
 }

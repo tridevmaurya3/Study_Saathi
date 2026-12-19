@@ -57,11 +57,14 @@ public final class DigitalStudyPairingPanel {
             FirebaseUser user=auth.getCurrentUser();if(user==null){message("Sign in first.");return;}
             run(user.reload(),ignored->{renderAccount();message(verified()?"Account verified.":"Email is not verified yet.");});
         });
-        action("Sign out of integration",()->{auth.signOut();code.setText("");password.setText("");renderAccount();message("Integration account signed out. Existing app account is unchanged.");});
+        action("Sign out of integration",()->{DigitalStudySyncWorker.stopAll(activity);auth.signOut();code.setText("");password.setText("");renderAccount();message("Integration account signed out. Existing app account is unchanged.");});
         add(code);
         action("Create private invite",this::createInvite);
         action("Review connection requests",this::showRequests);
         action("Check pairing status",this::checkStatus);
+        action("Start test sync now & background",this::startSync);
+        action("Sync status",this::syncStatus);
+        action("Pause test sync",this::pauseSync);
         action("Disconnect pairing",this::disconnect);
         add(status);renderAccount();
     }
@@ -87,7 +90,7 @@ public final class DigitalStudyPairingPanel {
             String owner=document.getString("owner_uid"),student=document.getString("student_id"),recipient=document.getString("recipient_uid");
             if(owner==null||student==null||recipient==null||owner.equals(recipient)||(!expected.equals(owner)&&!expected.equals(recipient))){message("Pairing identity is invalid.");return;}
             run(db.collection("digital_study_owners_v1").document(owner).collection("students").document(student).collection("access").document(recipient).get(Source.SERVER),
-                pointer->message(value.equals(pointer.getString("link_code"))?"Pairing approved. Live study data sync is not activated yet.":"Access pointer unavailable. Pairing cannot be used."));
+                pointer->message(value.equals(pointer.getString("link_code"))?"Pairing approved. Start test sync explicitly to share supported categories.":"Access pointer unavailable. Pairing cannot be used."));
         });
     }
     private void disconnect(){
@@ -97,7 +100,7 @@ public final class DigitalStudyPairingPanel {
                 .setNegativeButton("Cancel",null).setPositiveButton("Disconnect",(d,w)->{
                     if(!alive()||!expected.equals(uid())||busy||!verified())return;
                     java.util.Map<String,Object> update=new java.util.HashMap<>();update.put("status","revoked");update.put("updated_at",FieldValue.serverTimestamp());
-                    run(link(value).update(update),ignored->{code.setText("");message("Disconnected. Cleaning pending local records…");
+                    run(link(value).update(update),ignored->{DigitalStudySyncWorker.stop(activity,app.getOptions().getProjectId(),expected,value);code.setText("");message("Disconnected. Cleaning pending local records…");
                         new Thread(()->{
                             boolean cleaned=false;
                             try(DigitalStudyOutbox outbox=new DigitalStudyOutbox(activity.getApplicationContext())){
@@ -109,6 +112,46 @@ public final class DigitalStudyPairingPanel {
                 }).show();
     }
 
+    private void startSync(){
+        String value=validCode();if(value==null)return;
+        String owner=uid();FirebaseUser primary=FirebaseAuth.getInstance().getCurrentUser();
+        long local=consent.profileId(),created=consent.createdAt();
+        if(primary==null||local<=0||created<=0){message("Select the original student first.");return;}
+        String primaryUid=primary.getUid(),student=new DigitalStudyIdentityStore(activity).studentId(projectOwner(owner),local,created);
+        run(repository.inspect(value),grant->{
+            Object scopes=grant.get("scopes");
+            if(!owner.equals(grant.getString("owner_uid"))||!student.equals(grant.getString("student_id"))||!"active".equals(grant.getString("status"))
+                    ||!(scopes instanceof List)||(!((List<?>)scopes).contains("profile")&&!((List<?>)scopes).contains("progress"))){
+                message("An active grant for this student with profile/progress permission is required.");return;
+            }
+            new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity).setTitle("Start test sync?")
+                .setMessage("Use synthetic student data only. Approved profile and learning progress will be queued for immediate and periodic background delivery. No scanned documents are included.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Start",(d,w)->{
+                    FirebaseUser current=FirebaseAuth.getInstance().getCurrentUser();
+                    if(!alive()||!owner.equals(uid())||current==null||!primaryUid.equals(current.getUid())||consent.profileId()!=local||consent.createdAt()!=created)return;
+                    try{DigitalStudySyncWorker.schedule(activity,app,owner,primaryUid,value,local,created);message("Test sync scheduled. Check Sync status for confirmed uploads.");}
+                    catch(RuntimeException e){message("Unable to schedule test sync.");}
+                }).show();
+        });
+    }
+    private void pauseSync(){
+        String link=validCode();if(link==null)return;
+        DigitalStudySyncWorker.stop(activity,app.getOptions().getProjectId(),uid(),link);
+        message("Pause requested. Pending digital changes are retained. In-flight writes may still complete.");
+    }
+    private void syncStatus(){
+        String link=validCode();if(link==null)return;
+        String owner=uid(),project=app.getOptions().getProjectId();
+        new Thread(()->{
+            String result;
+            try(DigitalStudyOutbox queue=new DigitalStudyOutbox(activity.getApplicationContext())){
+                DigitalStudyOutbox.Summary summary=queue.summary(project,owner,link);
+                String last=summary.lastSent==0?"No confirmed upload":java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(summary.lastSent));
+                result="Pending: "+summary.pending+" • Blocked: "+summary.blocked+"\nLast confirmed upload: "+last;
+            }catch(RuntimeException e){result="Unable to read local sync status.";}
+            final String message=result;activity.runOnUiThread(()->{if(alive()&&owner.equals(uid())&&link.equals(code.getText().toString().trim()))message(message);});
+        },"digital-study-sync-status").start();
+    }
     private void createInvite(){
         try{
             String owner=uid();List<String> scopes=consent.scopes();
@@ -144,7 +187,7 @@ public final class DigitalStudyPairingPanel {
                 .setPositiveButton("Approve",(d,w)->{
                     if(!alive()||busy||!selectedOwner.equals(uid())||localId!=consent.profileId()||createdAt!=consent.createdAt()
                             ||!scopes.equals(consent.scopes())){message("Account or selection changed. Review again.");return;}
-                    try{run(repository.approve(value,request.getId(),student,scopes),ignored->message("Pairing approved. Digital data sync is not activated yet."));}
+                    try{run(repository.approve(value,request.getId(),student,scopes),ignored->message("Pairing approved. You can start isolated test sync for supported categories."));}
                     catch(RuntimeException e){message("Approval unavailable. Check the original student and permissions.");}
                 }).show();
     }
