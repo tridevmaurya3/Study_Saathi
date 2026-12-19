@@ -39,6 +39,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.zip.GZIPOutputStream;
 
@@ -58,6 +59,8 @@ public final class FamilyRealtimeSyncManager {
     private final ScheduledExecutorService executor =
             Executors.newSingleThreadScheduledExecutor();
     private ListenerRegistration listener;
+    private ScheduledFuture<?> flushJob;
+    private String runningUid = "";
     private String runningFamilyId = "";
     private final Map<String, DocumentSnapshot> deferredChildren = new HashMap<>();
 
@@ -106,17 +109,20 @@ public final class FamilyRealtimeSyncManager {
             FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
             boolean valid = state.isActive() && user != null && user.isEmailVerified();
             if (!valid) { stopListener(); return; }
-            if (state.familyId.equals(runningFamilyId) && listener != null) return;
+            if (state.familyId.equals(runningFamilyId) && user.getUid().equals(runningUid)
+                    && listener != null) return;
             stopListener();
             runningFamilyId = state.familyId;
+            runningUid = user.getUid();
             bootstrapExistingRecords(database());
             attachListener(state);
-            executor.scheduleWithFixedDelay(this::flushSafely, 0L,
+            flushJob = executor.scheduleWithFixedDelay(this::flushSafely, 0L,
                     POLL_SECONDS, TimeUnit.SECONDS);
         });
     }
 
     private void attachListener(@NonNull FamilyWorkspaceSession.State state) {
+        final String listenerUid = runningUid;
         listener = records(state.familyId).orderBy("rank", Query.Direction.ASCENDING)
                 .addSnapshotListener((snapshot, error) -> {
                     if (error != null) { Log.w(TAG, "Realtime listener failed.", error); return; }
@@ -124,15 +130,28 @@ public final class FamilyRealtimeSyncManager {
                     List<DocumentChange> changes = new ArrayList<>(snapshot.getDocumentChanges());
                     changes.sort(Comparator.comparingInt(change ->
                             intValue(change.getDocument().getLong("rank"))));
-                    executor.execute(() -> applyChanges(state, changes));
+                    executor.execute(() -> {
+                        if (sessionMatches(state.familyId, listenerUid)) applyChanges(state, changes);
+                    });
                 });
     }
 
     private void stopListener() {
         if (listener != null) listener.remove();
         listener = null;
+        if (flushJob != null) flushJob.cancel(false);
+        flushJob = null;
         runningFamilyId = "";
+        runningUid = "";
         deferredChildren.clear();
+    }
+
+    private boolean sessionMatches(String familyId, String uid) {
+        FamilyWorkspaceSession.State current = FamilyWorkspaceSession.load(context);
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        return current.isActive() && familyId.equals(current.familyId)
+                && familyId.equals(runningFamilyId) && uid.equals(runningUid)
+                && user != null && user.isEmailVerified() && uid.equals(user.getUid());
     }
 
     private void flushSafely() {
@@ -140,7 +159,7 @@ public final class FamilyRealtimeSyncManager {
             FamilyWorkspaceSession.State state = FamilyWorkspaceSession.load(context);
             FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
             if (!state.isActive() || user == null || !user.isEmailVerified()
-                    || !state.familyId.equals(runningFamilyId)) return;
+                    || !sessionMatches(state.familyId, user.getUid())) return;
             flushOutbox(state, user);
         } catch (Exception error) {
             Log.w(TAG, "Realtime outbox will retry.", error);
@@ -150,12 +169,14 @@ public final class FamilyRealtimeSyncManager {
     private void flushOutbox(FamilyWorkspaceSession.State state, FirebaseUser user)
             throws Exception {
         SupportSQLiteDatabase db = database();
-        try (Cursor cursor = db.query("SELECT table_name,local_id,sync_id,operation "
+        try (Cursor cursor = db.query("SELECT table_name,local_id,sync_id,operation,changed_at "
                 + "FROM family_sync_outbox ORDER BY changed_at ASC LIMIT 25")) {
             while (cursor.moveToNext()) {
                 String table = cursor.getString(0), localId = cursor.getString(1);
                 String syncId = cursor.getString(2), operation = cursor.getString(3);
-                TableSpec spec = spec(table); if (spec == null) { removeOutbox(db, table, syncId); continue; }
+                long revision = cursor.getLong(4);
+                if (!sessionMatches(state.familyId, user.getUid())) return;
+                TableSpec spec = spec(table); if (spec == null) { acknowledgeOutbox(db, table, syncId, revision); continue; }
                 DocumentReference record = records(state.familyId).document(syncId);
                 if ("DELETE".equals(operation)) {
                     Map<String,Object> tombstone = baseMetadata(spec, syncId, user.getUid());
@@ -187,7 +208,7 @@ public final class FamilyRealtimeSyncManager {
                     Tasks.await(record.set(metadata)); // Published only after all chunks exist.
                     cleanupOldChunks(record, version);
                 }
-                removeOutbox(db, table, syncId);
+                acknowledgeOutbox(db, table, syncId, revision);
             }
         }
     }
@@ -376,7 +397,8 @@ public final class FamilyRealtimeSyncManager {
                     case Cursor.FIELD_TYPE_INTEGER: data.put(name, cursor.getLong(i)); break;
                     case Cursor.FIELD_TYPE_FLOAT: data.put(name, cursor.getDouble(i)); break;
                     case Cursor.FIELD_TYPE_BLOB:
-                        data.put(name, "blob:" + Base64.encodeToString(cursor.getBlob(i), Base64.NO_WRAP)); break;
+                        // Original binary assets must never leave this device via record sync.
+                        break;
                     default: data.put(name, cursor.getString(i));
                 }
             }
@@ -436,7 +458,11 @@ public final class FamilyRealtimeSyncManager {
     private static String checksum(String value) throws Exception { byte[] hash=MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
         return Base64.encodeToString(hash,Base64.NO_WRAP|Base64.URL_SAFE); }
     private static void setSuppressed(SupportSQLiteDatabase db, boolean value) { db.execSQL("UPDATE family_sync_runtime SET suppress_triggers=? WHERE singleton_id=1",new Object[]{value?1:0}); }
-    private static void removeOutbox(SupportSQLiteDatabase db,String table,String syncId) { db.delete("family_sync_outbox","table_name=? AND sync_id=?",new Object[]{table,syncId}); }
+    private static void acknowledgeOutbox(SupportSQLiteDatabase db,String table,String syncId,long revision) {
+        // Do not acknowledge an edit or delete that arrived during the remote write.
+        db.delete("family_sync_outbox","table_name=? AND sync_id=? AND changed_at=?",
+                new Object[]{table,syncId,Long.toString(revision)});
+    }
     private static boolean mappingExists(SupportSQLiteDatabase db,String table,String local) { return syncIdForLocal(db,table,local)!=null; }
     private static boolean hasPendingOutbox(SupportSQLiteDatabase db,String table,String sync) { try(Cursor c=db.query("SELECT 1 FROM family_sync_outbox WHERE table_name=? AND sync_id=? LIMIT 1",new Object[]{table,sync})){return c.moveToFirst();} }
     @Nullable private static String syncIdForLocal(SupportSQLiteDatabase db,String table,String local) { try(Cursor c=db.query("SELECT sync_id FROM family_sync_record_map WHERE table_name=? AND local_id=? LIMIT 1",new Object[]{table,local})){return c.moveToFirst()?c.getString(0):null;} }

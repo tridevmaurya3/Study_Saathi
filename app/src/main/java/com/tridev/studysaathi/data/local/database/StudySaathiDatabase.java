@@ -258,7 +258,8 @@ public abstract class StudySaathiDatabase extends RoomDatabase {
             new Migration(9, 10) {
                 @Override
                 public void migrate(@NonNull SupportSQLiteDatabase database) {
-                    createFamilySyncMetadata(database, false);
+                    // Recreate only metadata triggers; retain all queued records and mappings.
+            createFamilySyncMetadata(database, true);
                 }
             };
 
@@ -366,7 +367,7 @@ public abstract class StudySaathiDatabase extends RoomDatabase {
                 + "' AND `local_id`=" + rowId;
         String changedAt = "CAST(strftime('%s','now') AS INTEGER)*1000";
         return "UPDATE `family_sync_outbox` SET `local_id`=" + rowId
-                + ",`operation`='" + operation + "',`changed_at`=" + changedAt
+                + ",`operation`='" + operation + "',`changed_at`=MAX(`changed_at`+1," + changedAt + ")"
                 + " WHERE `table_name`='" + table + "' AND `sync_id`=(SELECT `sync_id` "
                 + mapping + "); "
                 + "INSERT INTO `family_sync_outbox` "

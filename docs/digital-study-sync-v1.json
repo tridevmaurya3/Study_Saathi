@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "status": "foundation-only-no-transport",
+  "sourceApp": "study_saathi",
+  "recordIdentity": "Opaque stable record ID and mapped student ID, never raw local row ID",
+  "authorization": "Explicit per-student and per-category server-validated grant; default deny",
+  "fields": {
+    "student_profiles": [
+      "student_name",
+      "education_board",
+      "student_class",
+      "study_medium",
+      "explanation_language",
+      "is_active"
+    ],
+    "school_curriculum_profiles": [
+      "education_board",
+      "school_pattern",
+      "section",
+      "academic_session",
+      "study_medium"
+    ],
+    "school_subjects": [
+      "subject_id",
+      "subject_name_english",
+      "subject_name_hindi",
+      "subject_code",
+      "book_name",
+      "book_code",
+      "publisher_name"
+    ],
+    "school_books": [
+      "book_id",
+      "book_title",
+      "book_subtitle",
+      "author_name",
+      "publisher_name",
+      "edition_name",
+      "publication_year",
+      "academic_session",
+      "class_name",
+      "education_board",
+      "study_medium",
+      "isbn_10",
+      "isbn_13",
+      "book_code",
+      "detected_cover_text"
+    ],
+    "school_book_chapters": [
+      "chapter_id",
+      "chapter_number",
+      "chapter_title_english",
+      "chapter_title_hindi",
+      "chapter_subtitle",
+      "unit_name",
+      "chapter_description",
+      "learning_objectives",
+      "important_topics"
+    ],
+    "school_book_chapter_contents": [
+      "content_id",
+      "language_mode",
+      "chapter_introduction_english",
+      "chapter_introduction_hindi",
+      "detailed_explanation_english",
+      "detailed_explanation_hindi",
+      "key_points_english",
+      "key_points_hindi",
+      "important_terms_english",
+      "important_terms_hindi",
+      "worked_examples_english",
+      "worked_examples_hindi",
+      "real_life_examples_english",
+      "real_life_examples_hindi",
+      "common_mistakes_english",
+      "common_mistakes_hindi",
+      "chapter_summary_english",
+      "chapter_summary_hindi",
+      "practice_questions_json",
+      "content_source",
+      "review_status"
+    ],
+    "school_book_chapter_pages": [
+      "chapter_page_id",
+      "page_order",
+      "source_document_page_number",
+      "page_type",
+      "page_title",
+      "introduction_english",
+      "introduction_hindi",
+      "explanation_english",
+      "explanation_hindi",
+      "key_points_english",
+      "key_points_hindi",
+      "examples_english",
+      "examples_hindi",
+      "exercises_json",
+      "summary_english",
+      "summary_hindi",
+      "raw_ocr_text"
+    ],
+    "lesson_progress": [
+      "education_board",
+      "student_class",
+      "subject_name",
+      "chapter_title",
+      "progress_percent",
+      "is_completed",
+      "last_studied_at",
+      "completed_at"
+    ],
+    "quiz_attempts": [
+      "education_board",
+      "student_class",
+      "subject_name",
+      "chapter_title",
+      "correct_answers",
+      "total_questions",
+      "percentage",
+      "attempted_at"
+    ]
+  },
+  "excluded": [
+    "original file bytes",
+    "binary blobs",
+    "local paths and document URLs",
+    "private notes",
+    "doubt and AI chat history",
+    "location",
+    "vault",
+    "whole app backup"
+  ],
+  "futureCategories": [
+    "shared_notes",
+    "assignments",
+    "study_planner",
+    "exam_revision",
+    "focus_timer"
+  ],
+  "limits": "Large text needs bounded versioned chunks; do not silently truncate; publish only after complete verification"
+}
