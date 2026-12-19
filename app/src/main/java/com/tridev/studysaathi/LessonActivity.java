@@ -242,8 +242,7 @@ public class LessonActivity extends AppCompatActivity {
         binding.structuredPageNavigation.setVisibility(View.GONE);
         binding.cardExplanation.setVisibility(View.GONE);
         setOptionalLessonSectionsVisible(false);
-        binding.buttonPractice.setVisibility(View.GONE);
-        findViewById(R.id.buttonStartExam).setVisibility(View.GONE);
+        binding.lessonActionRow.setVisibility(View.GONE);
         binding.cardSmartReview.setVisibility(View.GONE);
         binding.buttonCompleteLesson.setVisibility(View.GONE);
         showBookmarkUnavailable();
@@ -272,8 +271,7 @@ public class LessonActivity extends AppCompatActivity {
         binding.cardExplanation.setVisibility(source.hasReadableText() ? View.VISIBLE : View.GONE);
         setOptionalLessonSectionsVisible(source.approvedSummary != null);
         binding.structuredPageNavigation.setVisibility(source.approvedSummary == null && !source.readingPages.isEmpty() ? View.VISIBLE : View.GONE);
-        binding.buttonPractice.setVisibility(source.hasReadableText() ? View.VISIBLE : View.GONE);
-        findViewById(R.id.buttonStartExam).setVisibility(source.hasReadableText()?View.VISIBLE:View.GONE);
+        binding.lessonActionRow.setVisibility(source.hasReadableText() ? View.VISIBLE : View.GONE);
         binding.buttonCompleteLesson.setVisibility(source.hasReadableText() ? View.VISIBLE : View.GONE);
         if (source.approvedSummary != null) {
             binding.textExplanationHeading.setText(R.string.easy_explanation);
@@ -439,8 +437,7 @@ public class LessonActivity extends AppCompatActivity {
         binding.cardExplanation.setVisibility(View.GONE);
         binding.cardSmartReview.setVisibility(View.GONE);
         setOptionalLessonSectionsVisible(false);
-        binding.buttonPractice.setVisibility(View.GONE);
-        findViewById(R.id.buttonStartExam).setVisibility(View.GONE);
+        binding.lessonActionRow.setVisibility(View.GONE);
         binding.buttonPractice.setEnabled(true);
         binding.buttonCompleteLesson.setVisibility(View.GONE);
         binding.buttonCompleteLesson.setEnabled(false);
@@ -928,39 +925,39 @@ public class LessonActivity extends AppCompatActivity {
 
     private void showHindiContent() {
         binding.textExplanation.setText(
-                lessonContent.getHindiExplanation()
+                com.tridev.studysaathi.data.ai.FactualAccuracyGuard.safeLessonSection(lessonContent.getHindiExplanation(), true)
         );
 
         binding.textKeyPoints.setText(
-                lessonContent.getHindiKeyPoints()
+                com.tridev.studysaathi.data.ai.FactualAccuracyGuard.safeLessonSection(lessonContent.getHindiKeyPoints(), true)
         );
 
         binding.textExample.setText(
-                lessonContent.getHindiExample()
+                com.tridev.studysaathi.data.ai.FactualAccuracyGuard.safeLessonSection(lessonContent.getHindiExample(), true)
         );
 
         binding.textPracticeQuestion.setText(
-                lessonContent
-                        .getHindiPracticeQuestion()
+                com.tridev.studysaathi.data.ai.FactualAccuracyGuard.safeLessonSection(lessonContent
+                        .getHindiPracticeQuestion(), true)
         );
     }
 
     private void showEnglishContent() {
         binding.textExplanation.setText(
-                lessonContent.getEnglishExplanation()
+                com.tridev.studysaathi.data.ai.FactualAccuracyGuard.safeLessonSection(lessonContent.getEnglishExplanation(), false)
         );
 
         binding.textKeyPoints.setText(
-                lessonContent.getEnglishKeyPoints()
+                com.tridev.studysaathi.data.ai.FactualAccuracyGuard.safeLessonSection(lessonContent.getEnglishKeyPoints(), false)
         );
 
         binding.textExample.setText(
-                lessonContent.getEnglishExample()
+                com.tridev.studysaathi.data.ai.FactualAccuracyGuard.safeLessonSection(lessonContent.getEnglishExample(), false)
         );
 
         binding.textPracticeQuestion.setText(
-                lessonContent
-                        .getEnglishPracticeQuestion()
+                com.tridev.studysaathi.data.ai.FactualAccuracyGuard.safeLessonSection(lessonContent
+                        .getEnglishPracticeQuestion(), false)
         );
     }
 
@@ -968,34 +965,34 @@ public class LessonActivity extends AppCompatActivity {
         binding.textExplanation.setText(
                 getString(
                         R.string.bilingual_content_format,
-                        lessonContent.getEnglishExplanation(),
-                        lessonContent.getHindiExplanation()
+                        com.tridev.studysaathi.data.ai.FactualAccuracyGuard.safeLessonSection(lessonContent.getEnglishExplanation(), false),
+                        com.tridev.studysaathi.data.ai.FactualAccuracyGuard.safeLessonSection(lessonContent.getHindiExplanation(), true)
                 )
         );
 
         binding.textKeyPoints.setText(
                 getString(
                         R.string.bilingual_content_format,
-                        lessonContent.getEnglishKeyPoints(),
-                        lessonContent.getHindiKeyPoints()
+                        com.tridev.studysaathi.data.ai.FactualAccuracyGuard.safeLessonSection(lessonContent.getEnglishKeyPoints(), false),
+                        com.tridev.studysaathi.data.ai.FactualAccuracyGuard.safeLessonSection(lessonContent.getHindiKeyPoints(), true)
                 )
         );
 
         binding.textExample.setText(
                 getString(
                         R.string.bilingual_content_format,
-                        lessonContent.getEnglishExample(),
-                        lessonContent.getHindiExample()
+                        com.tridev.studysaathi.data.ai.FactualAccuracyGuard.safeLessonSection(lessonContent.getEnglishExample(), false),
+                        com.tridev.studysaathi.data.ai.FactualAccuracyGuard.safeLessonSection(lessonContent.getHindiExample(), true)
                 )
         );
 
         binding.textPracticeQuestion.setText(
                 getString(
                         R.string.bilingual_content_format,
-                        lessonContent
-                                .getEnglishPracticeQuestion(),
-                        lessonContent
-                                .getHindiPracticeQuestion()
+                        com.tridev.studysaathi.data.ai.FactualAccuracyGuard.safeLessonSection(lessonContent
+                                .getEnglishPracticeQuestion(), false),
+                        com.tridev.studysaathi.data.ai.FactualAccuracyGuard.safeLessonSection(lessonContent
+                                .getHindiPracticeQuestion(), true)
                 )
         );
     }

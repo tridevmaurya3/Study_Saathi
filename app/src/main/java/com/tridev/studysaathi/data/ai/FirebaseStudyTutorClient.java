@@ -1017,13 +1017,15 @@ public final class FirebaseStudyTutorClient {
                         : SmartTutorAnswerResult.fromCloudflare(safe.getAnswerText(), result.getModelName());
                 BookAnswerGroundingValidator.Result grounding = BookAnswerGroundingValidator.validate(
                         answer.getRawAnswerText(), request.getApprovedChapterReference());
+                boolean factualConflict = FactualAccuracyGuard.conflicts(answer.getRawAnswerText());
                 if (allowRetry && !safe.wasReplacedForSafety()
-                        && grounding.getApprovedPageCount() > 0
-                        && (grounding.needsCitationCaution() || grounding.hasUnsupportedCitation())) {
-                    String correction = prompt + "\n\nRewrite the answer with exact inline page citations. "
-                            + "Use a separate explicit Page N or पुस्तक पृष्ठ N label for each page used. "
-                            + "Only cite VERIFIED_BOOK_PAGE numbers present above. "
-                            + "If no evidence supports a fact, say it is unavailable, not a guessed citation.";
+                        && (factualConflict || (grounding.getApprovedPageCount() > 0
+                        && (grounding.needsCitationCaution() || grounding.hasUnsupportedCitation())))) {
+                    String correction = prompt + "\n\nRewrite and correct the answer. "
+                            + (grounding.getApprovedPageCount() > 0
+                            ? "Use exact inline Page N or पुस्तक पृष्ठ N citations, only for VERIFIED_BOOK_PAGE numbers present above. "
+                            : "Do not invent page citations. ")
+                            + FactualAccuracyGuard.INSTRUCTION;
                     askCloudflareGrounded(correction, request, new TutorResultCallback() {
                         @Override public void onSuccess(@NonNull SmartTutorAnswerResult corrected) {
                             callback.onSuccess(corrected);

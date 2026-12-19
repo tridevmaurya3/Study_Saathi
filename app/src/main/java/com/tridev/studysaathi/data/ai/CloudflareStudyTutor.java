@@ -40,7 +40,7 @@ public final class CloudflareStudyTutor {
         AtomicBoolean complete = new AtomicBoolean();
         Runnable timeout = () -> {
             if (complete.compareAndSet(false, true)) {
-                callback.onError(new RequestException("जवाब आने में समय लग रहा है। फिर कोशिश करें।"));
+                callback.onError(new RequestException(408,"जवाब आने में समय लग रहा है। फिर कोशिश करें।"));
             }
         };
         MAIN.postDelayed(timeout, 50_000);
@@ -115,16 +115,18 @@ public final class CloudflareStudyTutor {
 
     static RequestException errorForStatus(int status) {
         switch (status) {
-            case 400: return new RequestException("सवाल या उसका संदर्भ बहुत लंबा है। छोटा करके भेजें।");
+            case 400: return new RequestException(status,"सवाल या उसका संदर्भ बहुत लंबा है। छोटा करके भेजें।");
             case 401:
-            case 403: return new RequestException("Study Saathi खाते में फिर साइन इन करके सवाल भेजें।");
-            case 429: return new RequestException("Cloudflare AI की उपयोग सीमा पूरी हो गई है। कुछ देर बाद दोबारा कोशिश करें।");
-            case 502: return new RequestException("AI से खाली जवाब मिला। सवाल दोबारा भेजें।");
-            default: return new RequestException("Cloudflare AI अभी उपलब्ध नहीं है। कुछ देर बाद फिर कोशिश करें।");
+            case 403: return new RequestException(status,"Study Saathi खाते में फिर साइन इन करके सवाल भेजें।");
+            case 429: return new RequestException(status,"Cloudflare AI की उपयोग सीमा पूरी हो गई है। कुछ देर बाद दोबारा कोशिश करें।");
+            case 502: return new RequestException(status,"AI से खाली जवाब मिला। सवाल दोबारा भेजें।");
+            default: return new RequestException(status,"Cloudflare AI अभी उपलब्ध नहीं है। कुछ देर बाद फिर कोशिश करें।");
         }
     }
 
     public static final class RequestException extends IOException {
-        private RequestException(String message) { super(message); }
+        private final int status;
+        private RequestException(int status, String message) { super(message); this.status=status; }
+        boolean isTransient() { return status==408 || status==502 || status==503 || status==504; }
     }
 }

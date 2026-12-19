@@ -497,33 +497,55 @@
 
             </com.google.android.material.card.MaterialCardView>
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/buttonPractice"
-                style="@style/Widget.StudySaathi.Button.Outlined"
+            <LinearLayout
+                android:id="@+id/lessonActionRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:layout_marginEnd="64dp"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:paddingStart="6dp"
-                android:paddingEnd="6dp"
                 android:layout_marginTop="7dp"
-                android:text="Generate Smart Review"
-                android:textAllCaps="false"
-                android:textSize="14sp" />
+                android:orientation="horizontal"
+                android:visibility="gone">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/buttonStartExam"
-                style="@style/Widget.StudySaathi.Button.Outlined"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
-                android:layout_marginEnd="64dp"
-                android:minHeight="48dp"
-                android:text="Smart Exam"
-                android:textAllCaps="false"
-                android:visibility="gone" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/buttonPractice"
+                    style="@style/Widget.StudySaathi.Button.Outlined"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:minWidth="0dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:maxLines="1"
+                    android:text="Generate Smart Review"
+                    android:textAllCaps="false"
+                    android:textSize="14sp"
+                    app:autoSizeTextType="uniform"
+                    app:autoSizeMinTextSize="9sp"
+                    app:autoSizeMaxTextSize="14sp"
+                    app:autoSizeStepGranularity="1sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/buttonStartExam"
+                    style="@style/Widget.StudySaathi.Button.Outlined"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:minWidth="0dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:maxLines="1"
+                    android:text="Smart Exam"
+                    android:textAllCaps="false"
+                    android:textSize="14sp"
+                    app:autoSizeTextType="uniform"
+                    app:autoSizeMinTextSize="9sp"
+                    app:autoSizeMaxTextSize="14sp"
+                    app:autoSizeStepGranularity="1sp" />
+            </LinearLayout>
 
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardSmartReview"

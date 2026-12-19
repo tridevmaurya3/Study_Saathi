@@ -28,6 +28,7 @@ public final class SmartExamActivity extends AppCompatActivity {
     private TextView timer,status;
     private View subjectField,chapterField;
     private MaterialButton start;
+    private ProgressBar generationProgress;
     private StudentProfileEntity profile;
     private List<SchoolSubjectEntity> subjects=new ArrayList<>();
     private List<SchoolBookChapterEntity> chapters=new ArrayList<>();
@@ -118,12 +119,14 @@ public final class SmartExamActivity extends AppCompatActivity {
         cell(values,selector("Total marks",String.valueOf(marks),R.color.ss_green_soft,()->pick("Total marks",new String[]{"15","20","30","50"},v->{marks=Integer.parseInt(v);showSetup();})),6);
         cell(values,selector("Duration",minutes+" min",R.color.ss_yellow_soft,()->pick("Duration",new String[]{"5","10","15","20","30"},v->{minutes=Integer.parseInt(v);showSetup();})),0);add(settings,values,8);
         add(settings,label("Difficulty",15,false,R.color.ss_text_secondary),8);LinearLayout difficulties=row();
-        for(String d:new String[]{"Easy","Mixed","Hard"})cell(difficulties,button(d,d.equals(difficulty),()->{difficulty=d;showSetup();}),d.equals("Hard")?0:4);
+        for(String d:new String[]{"Easy","Mixed","Hard"})cell(difficulties,button(d,d.equals(difficulty),()->{if(!generating){difficulty=d;showSetup();}}),d.equals("Hard")?0:4);
         add(settings,difficulties,4);
         add(settings,selector("Question format",displayFormat(format),()->pick("Question format",new String[]{"Mixed","MCQ","True / False","Fill in blanks","Written"},v->{format="MCQ".equals(v)?"mcq":"True / False".equals(v)?"truefalse":"Fill in blanks".equals(v)?"fill":"Written".equals(v)?"written":"Mixed";showSetup();})),8);
         TextView locked=label("🔒  Answers hidden until submission",15,true,R.color.ss_primary);locked.setPadding(dp(10),dp(10),dp(10),dp(10));locked.setBackground(shape(R.color.ss_teal_soft,0,12));add(settings,locked,8);
-        status=label(reference.isEmpty()?"Select an approved chapter":"Source: approved chapter pages",13,false,R.color.ss_text_secondary);add(settings,status,8);
-        start=button(generating?"Preparing question paper…":"Start Test",true,this::startExam);start.setEnabled(!generating&&profile!=null&&!reference.isEmpty()&&marks>=count);add(settings,start,10);add(settings,button("Cancel",false,this::exitExam),5);add(body,settings,8);
+        status=label(generating?"Preparing question paper…":reference.isEmpty()?"Select an approved chapter":"Source: approved chapter pages",13,false,R.color.ss_text_secondary);add(settings,status,8);
+        generationProgress=null;
+        if(generating){generationProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);generationProgress.setMax(count);generationProgress.setProgressTintList(ColorStateList.valueOf(c(R.color.ss_primary)));add(settings,generationProgress,6);}
+        start=button(generating?"Preparing question paper…":"Start Test",true,this::startExam);start.setEnabled(!generating&&profile!=null&&!reference.isEmpty()&&marks>=count);add(settings,start,10);add(settings,button("Cancel",false,generating?this::cancelGeneration:this::exitExam),5);add(body,settings,8);
     }
     private String displayFormat(String s){switch(s){case "mcq":return "MCQ";case "truefalse":return "True / False";case "fill":return "Fill in blanks";case "written":return "Written";default:return "Mixed";}}
     private interface Choice{void selected(String value);}
@@ -142,21 +145,24 @@ public final class SmartExamActivity extends AppCompatActivity {
         public void onSuccess(@NonNull List<SchoolSubjectEntity> list){if(!alive())return;subjects=new ArrayList<>(list);if(session!=null){return;}for(SchoolSubjectEntity s:list){if(s.getSubjectNameEnglish().equalsIgnoreCase(preferredSubject)||s.getSubjectNameHindi().equalsIgnoreCase(preferredSubject)||s.getBilingualDisplayName().equalsIgnoreCase(preferredSubject)){setSubject(s);return;}}if(!list.isEmpty())setSubject(list.get(0));else message("No confirmed subjects.");}
         public void onError(@NonNull Exception e){if(session==null)message("Subjects unavailable.");}
     });}
-    private void chooseSubject(){if(generating||subjects.isEmpty())return;String[] names=new String[subjects.size()];for(int i=0;i<names.length;i++)names[i]=subjects.get(i).getBilingualDisplayName();com.tridev.studysaathi.ui.widget.StudyChoiceDialog.show(this,"Select Subject",names,subjects.indexOf(subject),(d,i)->{preferredChapter="";setSubject(subjects.get(i));});}
+    private void chooseSubject(){if(generating||subjects.isEmpty())return;List<SchoolSubjectEntity> choices=new ArrayList<>(subjects);String[] names=new String[choices.size()];for(int i=0;i<names.length;i++)names[i]=choices.get(i).getBilingualDisplayName();com.tridev.studysaathi.ui.widget.StudyChoiceDialog.show(this,"Select Subject",names,choices.indexOf(subject),(d,i)->{preferredChapter="";setSubject(choices.get(i));});}
     private void setSubject(SchoolSubjectEntity s){subject=s;chapter=null;reference="";chapters.clear();int token=++request;showSetup();new ChildSchoolBookChapterRepository(this).getChildChaptersForSubject(s.getSubjectRowId(),new ChildSchoolBookChapterRepository.ChildChaptersCallback(){
         public void onSuccess(@NonNull ChildSchoolBookChapterRepository.ChildChapterResult result){if(!alive()||token!=request)return;chapters=new ArrayList<>(result.getChapters());for(SchoolBookChapterEntity ch:chapters){if(ch.getDisplayTitle().equalsIgnoreCase(preferredChapter)||ch.getChapterTitleHindi().equalsIgnoreCase(preferredChapter)||chapterTitle(ch).equalsIgnoreCase(preferredChapter)){setChapter(ch);return;}}if(!chapters.isEmpty())setChapter(chapters.get(0));else message("No approved chapters for this subject.");}
         public void onError(@NonNull Exception e){if(token==request)message("Chapters unavailable.");}
     });}
     private String chapterTitle(SchoolBookChapterEntity ch){return "Chapter "+ch.getChapterNumber()+" — "+ch.getDisplayTitle();}
-    private void chooseChapter(){if(generating||chapters.isEmpty())return;String[] names=new String[chapters.size()];for(int i=0;i<names.length;i++)names[i]=chapterTitle(chapters.get(i));com.tridev.studysaathi.ui.widget.StudyChoiceDialog.show(this,"Select Chapter",names,chapters.indexOf(chapter),(d,i)->setChapter(chapters.get(i)));}
+    private void chooseChapter(){if(generating||chapters.isEmpty())return;List<SchoolBookChapterEntity> choices=new ArrayList<>(chapters);String[] names=new String[choices.size()];for(int i=0;i<names.length;i++)names[i]=chapterTitle(choices.get(i));com.tridev.studysaathi.ui.widget.StudyChoiceDialog.show(this,"Select Chapter",names,choices.indexOf(chapter),(d,i)->setChapter(choices.get(i)));}
     private void setChapter(SchoolBookChapterEntity ch){chapter=ch;reference="";int token=++request;showSetup();DigitalChapterReference.load(this,ch.getChapterRowId(),new DigitalChapterReference.Callback(){
         public void onLoaded(DigitalChapterReference ref){if(!alive()||token!=request)return;reference=ref.hasText()?ref.forQuestion("Chapter review and examination questions"):"";showSetup();}
         public void onError(Exception e){if(token==request)message("Approved chapter unavailable.");}
     });}
     private void message(String msg){if(alive()&&status!=null)status.setText(msg);}
+    private void cancelGeneration(){if(!generating)return;request++;generating=false;showSetup();}
     private void startExam(){if(generating||profile==null||chapter==null||reference.isEmpty()||marks<count)return;generating=true;showSetup();int token=++request;
         final String s=subjectName(),ch=chapterName();
         SmartExamGenerator.generate(s,ch,profile.getStudentClass(),profile.getExplanationLanguage(),reference,count,marks,difficulty,format,new SmartExamGenerator.Callback(){
+            @Override public boolean isActive(){return alive()&&token==request&&generating;}
+            @Override public void progress(int verified,int total){if(!isActive())return;message("Preparing question paper…\n"+verified+" of "+total+" questions verified");if(generationProgress!=null)generationProgress.setProgress(verified);}
             public void ready(List<ExamRules.Question> paper){if(!alive()||token!=request)return;generating=false;session=new ExamRules.Session(paper,s,ch,minutes*60,SystemClock.elapsedRealtime());running=true;onlyMistakes=false;showQuestion();}
             public void error(String error){if(!alive()||token!=request)return;generating=false;showSetup();message(error);}
         });

@@ -142,6 +142,13 @@ public final class SmartTutorAnswerVerifier {
 
         String searchableAnswer = normalizedAnswer.toLowerCase(Locale.ROOT);
 
+        if (FactualAccuracyGuard.conflicts(answerText)) {
+            return VerificationResult.retryRecommended(VerificationReason.FACTUAL_CONTRADICTION,
+                    studentMessage(languageMode, "A scientific fact could not be verified. Check the textbook and regenerate.",
+                            "वैज्ञानिक तथ्य की पुष्टि नहीं हुई। पुस्तक से मिलाकर उत्तर फिर तैयार करें।",
+                            "Scientific fact की पुष्टि नहीं हुई। Answer दोबारा generate करें।"));
+        }
+
         if (containsAny(searchableAnswer, PROMPT_LEAKAGE_PHRASES)) {
             return VerificationResult.retryRecommended(
                     VerificationReason.PROMPT_OR_SYSTEM_LEAKAGE,
@@ -369,6 +376,7 @@ public final class SmartTutorAnswerVerifier {
                         + "the relevant textbook page or a clearer question image.\n"
         );
 
+        instruction.append(FactualAccuracyGuard.INSTRUCTION).append("\n");
         instruction.append(
                 "MANDATORY LANGUAGE CONTRACT: This contract overrides any looser or generic "
                         + "language wording elsewhere in this prompt, even if that wording appears later. "
@@ -674,7 +682,8 @@ public final class SmartTutorAnswerVerifier {
         PROMPT_OR_SYSTEM_LEAKAGE,
         UNSUPPORTED_CERTAINTY,
         INCOMPLETE_ANSWER,
-        LANGUAGE_MISMATCH
+        LANGUAGE_MISMATCH,
+        FACTUAL_CONTRADICTION
     }
 
     public static final class VerificationResult {
