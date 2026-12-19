@@ -1,0 +1,146 @@
+package com.tridev.studysaathi.family;
+
+import android.content.ContentValues;
+import android.content.Context;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteOpenHelper;
+import org.json.JSONObject;
+import java.io.File;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.TreeMap;
+
+/** Durable, private, device-local FIFO of immutable projected changes.
+ * Independent of Room and legacy backup/sync; never automatically activated.
+ * Invoke from a background thread. No original files, paths or raw rows are stored.
+ */
+public final class DigitalStudyOutbox extends SQLiteOpenHelper {
+    private static final String TABLE = "digital_outbox";
+    private static final Object LOCK = new Object();
+    private static final String RECORD = "project=? AND owner=? AND student=? AND record_id=?";
+    public DigitalStudyOutbox(Context context) {
+        this(context, new File(context.getNoBackupFilesDir(), "digital_study_outbox_v1.db"));
+    }
+    DigitalStudyOutbox(Context context, File file) {
+        super(context.getApplicationContext(), file.getAbsolutePath(), null, 1);
+    }
+    @Override public void onCreate(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE digital_outbox (seq INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL, owner TEXT NOT NULL, link TEXT NOT NULL, student TEXT NOT NULL, record_id TEXT NOT NULL, parent_id TEXT NOT NULL, table_name TEXT NOT NULL, payload TEXT NOT NULL, deleted INTEGER NOT NULL, expected INTEGER NOT NULL, failures INTEGER NOT NULL DEFAULT 0, retry_at INTEGER NOT NULL DEFAULT 0, blocked INTEGER NOT NULL DEFAULT 0)");
+        db.execSQL("CREATE INDEX digital_outbox_record ON digital_outbox(project,owner,student,record_id,seq)");
+    }
+    @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        throw new IllegalStateException("Outbox migration required");
+    }
+    public static final class Entry {
+        public final long seq, expectedRevision;
+        public final String project, owner, link, student, recordId, parentId, table;
+        public final boolean deleted;
+        public final int failures;
+        private final String payload;
+        Entry(Cursor c) {
+            seq=c.getLong(c.getColumnIndexOrThrow("seq"));
+            project=str(c,"project"); owner=str(c,"owner"); link=str(c,"link"); student=str(c,"student");
+            recordId=str(c,"record_id"); parentId=str(c,"parent_id"); table=str(c,"table_name");
+            payload=str(c,"payload"); deleted=c.getInt(c.getColumnIndexOrThrow("deleted"))!=0;
+            expectedRevision=c.getLong(c.getColumnIndexOrThrow("expected"));
+            failures=c.getInt(c.getColumnIndexOrThrow("failures"));
+        }
+        private static String str(Cursor c,String key) {return c.getString(c.getColumnIndexOrThrow(key));}
+        Map<String,Object> row() throws org.json.JSONException {
+            Map<String,Object> row=new HashMap<>();
+            if (!deleted) {
+                JSONObject json=new JSONObject(payload);
+                Iterator<String> keys=json.keys();
+                while(keys.hasNext()){String key=keys.next();row.put(key,json.get(key));}
+            }
+            return row;
+        }
+        String[] recordArgs(){return new String[]{project,owner,student,recordId};}
+    }
+    /** Queue an immutable snapshot only; an edit during upload becomes a separate FIFO entry.
+     * expectedRevision is the last verified remote revision for the first queued operation.
+     * A subsequent operation inherits its predecessor's acknowledged server revision.
+     */
+    public long enqueue(String project,String owner,String link,String student,String recordId,
+                        String parentId,String table,Map<String,?> row,boolean deleted,long expectedRevision) {
+        if(project==null||project.isEmpty()||owner==null||owner.isEmpty()||owner.contains("/")
+                ||!DigitalStudyPairingRepository.validId(link)||!DigitalStudyPairingRepository.validId(student)
+                ||!DigitalStudyPairingRepository.validId(recordId)||parentId==null||recordId.equals(parentId)
+                ||(!parentId.isEmpty()&&!DigitalStudyPairingRepository.validId(parentId))
+                ||DigitalStudyExportPolicy.scopeFor(table).isEmpty()||expectedRevision<0)
+            throw new IllegalArgumentException("Invalid queued identity");
+        String payload="";
+        if(!deleted){
+            Map<String,Object> projected=DigitalStudyExportPolicy.project(table,row);
+            if(projected.isEmpty())throw new IllegalArgumentException("No digital fields");
+            payload=new JSONObject(new TreeMap<>(projected)).toString();
+            DigitalStudyTextChunks.encode(payload);
+        }
+        String[] key={project,owner,student,recordId};
+        synchronized(LOCK){
+            SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
+            try{
+                boolean predecessor=false;
+                try(Cursor c=db.query(TABLE,null,RECORD,key,null,null,"seq DESC","1")){
+                    if(c.moveToFirst()){
+                        predecessor=true;Entry e=new Entry(c);
+                        if(!link.equals(e.link)||!table.equals(e.table)||!parentId.equals(e.parentId))
+                            throw new IllegalStateException("Pending record belongs to another grant or mapping");
+                        if(e.deleted==deleted && e.payload.equals(payload)){db.setTransactionSuccessful();return e.seq;}
+                    }
+                }
+                if(deleted&&!predecessor&&expectedRevision==0)
+                    throw new IllegalArgumentException("No published or pending record");
+                ContentValues v=new ContentValues();
+                v.put("project",project);v.put("owner",owner);v.put("link",link);v.put("student",student);
+                v.put("record_id",recordId);v.put("parent_id",parentId);v.put("table_name",table);
+                v.put("payload",payload);v.put("deleted",deleted?1:0);v.put("expected",expectedRevision);
+                long seq=db.insertOrThrow(TABLE,null,v);db.setTransactionSuccessful();return seq;
+            }finally{db.endTransaction();}
+        }
+    }
+    /** Select only the oldest change per record, isolating blocked records from others. */
+    public Entry next(String project,String owner,String link,long now) {
+        synchronized(LOCK){
+            try(Cursor c=getReadableDatabase().rawQuery(
+                    "SELECT q.* FROM digital_outbox q WHERE q.project=? AND q.owner=? AND q.link=? AND q.blocked=0 AND q.retry_at<=? AND NOT EXISTS (SELECT 1 FROM digital_outbox p WHERE p.project=q.project AND p.owner=q.owner AND p.student=q.student AND p.record_id=q.record_id AND p.seq<q.seq) ORDER BY q.seq LIMIT 1",
+                    new String[]{project,owner,link,Long.toString(now)})){
+                return c.moveToFirst()?new Entry(c):null;
+            }
+        }
+    }
+    /** Remove exactly the acknowledged operation; update only its immediate successor. */
+    void acknowledge(Entry e,long revision) {
+        if(revision<1)throw new IllegalArgumentException("Invalid committed revision");
+        synchronized(LOCK){
+            SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
+            try{
+                if(db.delete(TABLE,"seq=? AND "+RECORD,new String[]{Long.toString(e.seq),e.project,e.owner,e.student,e.recordId})==1){
+                    try(Cursor c=db.query(TABLE,new String[]{"seq"},RECORD,e.recordArgs(),null,null,"seq ASC","1")){
+                        if(c.moveToFirst()){
+                            ContentValues v=new ContentValues();v.put("expected",revision);
+                            db.update(TABLE,v,"seq=?",new String[]{Long.toString(c.getLong(0))});
+                        }
+                    }
+                }
+                db.setTransactionSuccessful();
+            }finally{db.endTransaction();}
+        }
+    }
+    void failed(Entry e,boolean retryable,long now) {
+        synchronized(LOCK){
+            ContentValues v=new ContentValues();int n=Math.min(e.failures+1,DigitalStudyRetry.MAX_FAILURES);
+            v.put("failures",n);v.put("blocked",!retryable||n>=DigitalStudyRetry.MAX_FAILURES?1:0);
+            v.put("retry_at",now+DigitalStudyRetry.delayMillis(n));
+            getWritableDatabase().update(TABLE,v,"seq=? AND failures=?",new String[]{Long.toString(e.seq),Integer.toString(e.failures)});
+        }
+    }
+    /** Remove local pending copies when the corresponding pairing is revoked.
+     * Never deletes original study records. Invoke only after confirmed revocation or explicit discard.
+     */
+    public int discardGrant(String project,String owner,String link) {
+        synchronized(LOCK){return getWritableDatabase().delete(TABLE,"project=? AND owner=? AND link=?",new String[]{project,owner,link});}
+    }
+}

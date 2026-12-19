@@ -68,17 +68,35 @@ public final class DigitalStudyRecordRepository {
         Map<String, Object> projected = DigitalStudyExportPolicy.project(table, localRow);
         if (projected.isEmpty()) throw new IllegalArgumentException("No approved digital fields");
         String payload = new JSONObject(new TreeMap<>(projected)).toString();
-        return write(studentId, recordId, parentId, table, expectedRevision, DigitalStudyTextChunks.encode(payload), false);
+        return write(studentId, recordId, parentId, table, expectedRevision, DigitalStudyTextChunks.encode(payload), false, null, null);
     }
 
     /** Keep a versioned tombstone so an older offline edit cannot revive a deleted record silently. */
     public Task<Long> delete(String studentId, String recordId, String parentId, String table, long expectedRevision) {
         if (expectedRevision < 1) throw new IllegalArgumentException("No published record");
-        return write(studentId, recordId, parentId, table, expectedRevision, null, true);
+        return write(studentId, recordId, parentId, table, expectedRevision, null, true, null, null);
+    }
+
+    /** Outbox-only path: require the exact owner, active pairing and current reader pointer
+     * in the same transaction as the record write. Revocation retries the transaction. */
+    Task<Long> publishQueued(String owner, String code, String studentId, String recordId,
+                             String parentId, String table, Map<String, ?> row,
+                             long expectedRevision, boolean deleted) {
+        if (!verified().getUid().equals(owner) || !DigitalStudyPairingRepository.validId(code))
+            throw new IllegalStateException("Integration account or grant changed");
+        if (deleted && expectedRevision < 1) throw new IllegalArgumentException("No published record");
+        DigitalStudyTextChunks.Encoded encoded = null;
+        if (!deleted) {
+            Map<String,Object> projected = DigitalStudyExportPolicy.project(table, row);
+            if (projected.isEmpty() || !projected.equals(row))
+                throw new IllegalArgumentException("Invalid queued payload");
+            encoded = DigitalStudyTextChunks.encode(new JSONObject(new TreeMap<>(projected)).toString());
+        }
+        return write(studentId, recordId, parentId, table, expectedRevision, encoded, deleted, owner, code);
     }
 
     private Task<Long> write(String studentId, String recordId, String parentId, String table,
-                             long expectedRevision, DigitalStudyTextChunks.Encoded encoded, boolean deleted) {
+                             long expectedRevision, DigitalStudyTextChunks.Encoded encoded, boolean deleted, String expectedOwner, String grantCode) {
         String owner = verified().getUid();
         String scope = DigitalStudyExportPolicy.scopeFor(table);
         if (scope.isEmpty() || expectedRevision < 0 || parentId == null || !DigitalStudyPairingRepository.validId(recordId) || recordId.equals(parentId)
@@ -88,6 +106,20 @@ public final class DigitalStudyRecordRepository {
         String version = DigitalStudyPairingRepository.newOpaqueId();
         String hash = deleted ? DigitalStudyTextChunks.digest("") : encoded.sha256;
         return db.runTransaction(tx -> {
+            if (expectedOwner != null) {
+                if (!expectedOwner.equals(owner) || !expectedOwner.equals(verified().getUid()))
+                    throw new IllegalStateException("Integration account changed");
+                DocumentSnapshot grant = tx.get(db.collection(DigitalStudyPairingRepository.COLLECTION).document(grantCode));
+                Object scopes = grant.get("scopes");
+                String recipient = grant.getString("recipient_uid");
+                if (!owner.equals(grant.getString("owner_uid")) || !studentId.equals(grant.getString("student_id"))
+                        || !"active".equals(grant.getString("status")) || !(scopes instanceof List)
+                        || !((List<?>)scopes).contains(scope) || recipient == null || recipient.isEmpty() || recipient.contains("/"))
+                    throw new FirebaseFirestoreException("Digital sharing grant unavailable", FirebaseFirestoreException.Code.PERMISSION_DENIED);
+                DocumentSnapshot pointer = tx.get(student(owner, studentId).collection("access").document(recipient));
+                if (!grantCode.equals(pointer.getString("link_code")))
+                    throw new FirebaseFirestoreException("Digital sharing grant replaced", FirebaseFirestoreException.Code.PERMISSION_DENIED);
+            }
             DocumentSnapshot current = tx.get(ref);
             long revision = current.exists() ? requiredLong(current, "revision") : 0;
             if (current.exists() && (!table.equals(current.getString("table"))

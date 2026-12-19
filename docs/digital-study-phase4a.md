@@ -1,0 +1,11 @@
+# Phase 4A — durable source outbox (candidate, not active)
+
+- Separate SQLite queue in Android's no-backup directory; no Room schema or legacy backup changes.
+- Queue only projected digital JSON, immutable snapshots, opaque record/student IDs, scoped to integration project, owner and grant. It excludes binary scan fields, original documents and unapproved columns. This local queue is private to the app sandbox, not separately encrypted; it must be discarded on confirmed revocation and never exported as backup.
+- FIFO per canonical record; newer edits are separate operations. Acknowledgement deletes only the acknowledged sequence and propagates the committed revision to its next operation. Identical queued content is deduplicated. A blocked record cannot block other record IDs.
+- The explicit runner requires a named integration Firebase app and verified expected account. Each queued transaction checks the active link, student, scope and live reader pointer before writing. Network failures get bounded exponential backoff; permanent failures, permission errors and conflicts block rather than erase or overwrite. A timeout may be an ambiguous commit; retry the same immutable snapshot using the existing transport's same-content deduplication.
+- The owner can discard pending copies for one grant, without deleting original records. Automatic grant-change observation and discard wiring remain pending.
+- The queue and runner are not connected to repository write callbacks or WorkManager, and will not send data until a later explicit integration activation. No production Firebase rules, endpoint, account settings or UI changed.
+- Next: bind verified student mapping + consent UI, durable change capture, WorkManager scheduling/reconciliation of blocked records, grant revocation observer and in-memory receiver, Family Hub Android/Web and end-to-end tests. No live cross-app sync claim until these are tested.
+
+Validation: JVM unit test checks bounded retry; Android instrumentation tests cover reopen, exact acknowledgement, deduplication, ordering, retry and account/grant isolation. Instrumentation requires a device or emulator; the standard CI build/unit-test workflow alone does not execute it.
