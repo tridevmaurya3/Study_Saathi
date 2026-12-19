@@ -1,0 +1,73 @@
+// CANDIDATE / EMULATOR ONLY. Do not deploy this complete file to production:
+// it deliberately denies every existing application path. Merge only the new match
+// after reviewing the actual deployed rules and verifying emulator tests.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function verified() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.email is string;
+    }
+    function codeValid(value) { return value is string && value.matches('^[a-f0-9]{32}$'); }
+    function validScopes(scopes) {
+      return scopes is list && scopes.size() > 0 && scopes.size() <= 5
+        && scopes.toSet().size() == scopes.size()
+        && scopes.hasOnly(['profile','curriculum','digital_content','progress','quiz_results']);
+    }
+    match /digital_study_links_v1/{code} {
+      function owner() { return verified() && resource.data.owner_uid == request.auth.uid; }
+      function recipient() {
+        return verified() && resource.data.status == 'active'
+          && resource.data.recipient_uid == request.auth.uid;
+      }
+      function selectedRequestExists(uid) {
+        return uid is string && uid.size() > 0 && uid.size() <= 128
+          && exists(/databases/$(database)/documents/digital_study_links_v1/$(code)/requests/$(uid));
+      }
+      allow create: if verified() && codeValid(code)
+        && request.resource.data.keys().hasAll(['owner_uid','student_id','scopes','status','recipient_uid','created_at','expires_at','updated_at'])
+        && request.resource.data.keys().hasOnly(['owner_uid','student_id','scopes','status','recipient_uid','created_at','expires_at','updated_at'])
+        && request.resource.data.owner_uid == request.auth.uid
+        && codeValid(request.resource.data.student_id)
+        && validScopes(request.resource.data.scopes)
+        && request.resource.data.status == 'pending'
+        && request.resource.data.recipient_uid == ''
+        && request.resource.data.created_at == request.time
+        && request.resource.data.updated_at == request.time
+        && request.resource.data.expires_at is timestamp
+        && request.resource.data.expires_at > request.time
+        && request.resource.data.expires_at <= request.time + duration.value(15, 'm');
+      allow get: if owner() || recipient();
+      allow list: if owner();
+      allow update: if
+        (owner() && resource.data.status == 'pending' && resource.data.expires_at > request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','recipient_uid','updated_at'])
+          && request.resource.data.status == 'active'
+          && selectedRequestExists(request.resource.data.recipient_uid)
+          && request.resource.data.updated_at == request.time)
+        || ((owner() || recipient()) && resource.data.status in ['pending','active']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updated_at'])
+          && request.resource.data.status == 'revoked'
+          && request.resource.data.updated_at == request.time);
+      allow delete: if false;
+      match /requests/{uid} {
+        function parent() {
+          return get(/databases/$(database)/documents/digital_study_links_v1/$(code)).data;
+        }
+        function parentOwner() { return verified() && parent().owner_uid == request.auth.uid; }
+        allow create: if verified() && uid == request.auth.uid && codeValid(code)
+          && parent().status == 'pending' && parent().expires_at > request.time
+          && request.resource.data.keys().hasAll(['uid','email','requested_at'])
+          && request.resource.data.keys().hasOnly(['uid','email','requested_at'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.email == request.auth.token.email
+          && request.resource.data.requested_at == request.time;
+        allow get: if parentOwner() || (verified() && uid == request.auth.uid);
+        allow list: if parentOwner();
+        allow update, delete: if false;
+      }
+      // Phase 2 is pairing-only. No educational payload access is granted.
+      match /{document=**} { allow read, write: if false; }
+    }
+  }
+}

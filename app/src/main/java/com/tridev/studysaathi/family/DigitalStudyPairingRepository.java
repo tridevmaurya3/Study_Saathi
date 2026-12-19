@@ -1,0 +1,129 @@
+package com.tridev.studysaathi.family;
+
+import com.google.android.gms.tasks.Task;
+import com.google.firebase.FirebaseApp;
+import com.google.firebase.Timestamp;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.DocumentReference;
+import com.google.firebase.firestore.FieldValue;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.Query;
+import com.google.firebase.firestore.QuerySnapshot;
+
+import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** Phase 2 pairing client. Not wired to production UI until candidate rules are validated.
+ * Both clients must authenticate in the same integration Firebase project.
+ * This API does not grant or transfer educational records.
+ */
+public final class DigitalStudyPairingRepository {
+    static final String COLLECTION = "digital_study_links_v1";
+    private static final long INVITE_TTL_MS = 10 * 60 * 1000L;
+    private static final SecureRandom RANDOM = new SecureRandom();
+    private static final Set<String> SCOPES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "profile", "curriculum", "digital_content", "progress", "quiz_results")));
+    private final FirebaseAuth auth;
+    private final FirebaseFirestore db;
+
+    public DigitalStudyPairingRepository(FirebaseApp integrationApp) {
+        auth = FirebaseAuth.getInstance(integrationApp);
+        db = FirebaseFirestore.getInstance(integrationApp);
+    }
+
+    // Persist an opaque random ID in the source app's student mapping, not a local row ID.
+    public static String newOpaqueId() {
+        byte[] bytes = new byte[16];
+        RANDOM.nextBytes(bytes);
+        char[] result = new char[32];
+        String hex = "0123456789abcdef";
+        for (int i = 0; i < bytes.length; i++) {
+            result[i * 2] = hex.charAt((bytes[i] & 0xff) >>> 4);
+            result[i * 2 + 1] = hex.charAt(bytes[i] & 0x0f);
+        }
+        return new String(result);
+    }
+
+    static boolean validId(String id) { return id != null && id.matches("[a-f0-9]{32}"); }
+
+    static List<String> validateScopes(List<String> scopes) {
+        if (scopes == null || scopes.isEmpty() || scopes.size() > SCOPES.size()
+                || !SCOPES.containsAll(scopes) || new HashSet<>(scopes).size() != scopes.size())
+            throw new IllegalArgumentException("Specify unique explicit sharing scopes");
+        return new ArrayList<>(scopes);
+    }
+
+    private FirebaseUser verified() {
+        FirebaseUser user = auth.getCurrentUser();
+        if (user == null || !user.isEmailVerified() || user.getEmail() == null)
+            throw new IllegalStateException("Sign in with a verified integration account");
+        return user;
+    }
+
+    private DocumentReference link(String code) {
+        if (!validId(code)) throw new IllegalArgumentException("Invalid pairing code");
+        return db.collection(COLLECTION).document(code);
+    }
+
+    public Task<String> createInvite(String opaqueStudentId, List<String> scopes) {
+        FirebaseUser user = verified();
+        if (!validId(opaqueStudentId)) throw new IllegalArgumentException("Invalid student ID");
+        String code = newOpaqueId();
+        Map<String, Object> data = new HashMap<>();
+        data.put("owner_uid", user.getUid());
+        data.put("student_id", opaqueStudentId);
+        data.put("scopes", validateScopes(scopes));
+        data.put("status", "pending");
+        data.put("recipient_uid", "");
+        data.put("created_at", FieldValue.serverTimestamp());
+        data.put("updated_at", FieldValue.serverTimestamp());
+        data.put("expires_at", new Timestamp(new Date(System.currentTimeMillis() + INVITE_TTL_MS)));
+        return link(code).set(data).continueWith(task -> {
+            if (!task.isSuccessful()) throw task.getException();
+            return code;
+        });
+    }
+
+    // The invite is write-only to the recipient until the source owner explicitly approves.
+    public Task<Void> requestLink(String code) {
+        FirebaseUser user = verified();
+        Map<String, Object> request = new HashMap<>();
+        request.put("uid", user.getUid());
+        request.put("email", user.getEmail());
+        request.put("requested_at", FieldValue.serverTimestamp());
+        return link(code).collection("requests").document(user.getUid()).set(request);
+    }
+
+    public Task<QuerySnapshot> listRequests(String code) {
+        verified();
+        return link(code).collection("requests").orderBy("requested_at", Query.Direction.ASCENDING).get();
+    }
+
+    public Task<Void> approve(String code, String explicitlySelectedRecipientUid) {
+        verified();
+        if (explicitlySelectedRecipientUid == null || explicitlySelectedRecipientUid.isEmpty())
+            throw new IllegalArgumentException("Select a verified requester");
+        Map<String, Object> update = new HashMap<>();
+        update.put("status", "active");
+        update.put("recipient_uid", explicitlySelectedRecipientUid);
+        update.put("updated_at", FieldValue.serverTimestamp());
+        return link(code).update(update);
+    }
+
+    public Task<Void> revoke(String code) {
+        verified();
+        Map<String, Object> update = new HashMap<>();
+        update.put("status", "revoked");
+        update.put("updated_at", FieldValue.serverTimestamp());
+        return link(code).update(update);
+    }
+}
