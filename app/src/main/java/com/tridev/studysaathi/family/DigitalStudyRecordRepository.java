@@ -99,8 +99,10 @@ public final class DigitalStudyRecordRepository {
                              long expectedRevision, DigitalStudyTextChunks.Encoded encoded, boolean deleted, String expectedOwner, String grantCode) {
         String owner = verified().getUid();
         String scope = DigitalStudyExportPolicy.scopeFor(table);
+        String parentTable = DigitalStudyHierarchy.parentTable(table);
         if (scope.isEmpty() || expectedRevision < 0 || parentId == null || !DigitalStudyPairingRepository.validId(recordId) || recordId.equals(parentId)
-                || (!parentId.isEmpty() && !DigitalStudyPairingRepository.validId(parentId)))
+                || (!parentId.isEmpty() && !DigitalStudyPairingRepository.validId(parentId))
+                || parentTable.isEmpty()!=parentId.isEmpty())
             throw new IllegalArgumentException("Invalid digital record mapping");
         DocumentReference ref = record(owner, studentId, recordId);
         String version = DigitalStudyPairingRepository.newOpaqueId();
@@ -119,6 +121,29 @@ public final class DigitalStudyRecordRepository {
                 DocumentSnapshot pointer = tx.get(student(owner, studentId).collection("access").document(recipient));
                 if (!grantCode.equals(pointer.getString("link_code")))
                     throw new FirebaseFirestoreException("Digital sharing grant replaced", FirebaseFirestoreException.Code.PERMISSION_DENIED);
+                if (!deleted) {
+                    for(String ancestor=parentTable;!ancestor.isEmpty();ancestor=DigitalStudyHierarchy.parentTable(ancestor)) {
+                        if (!((List<?>)scopes).contains(DigitalStudyExportPolicy.scopeFor(ancestor)))
+                            throw new FirebaseFirestoreException("Ancestor sharing scope unavailable", FirebaseFirestoreException.Code.PERMISSION_DENIED);
+                    }
+                }
+            }
+            // A local receipt is not proof of current remote parent existence.
+            // Validate the finite typed ancestor chain in the same transaction.
+            if (!deleted) {
+                String ancestorId=parentId;
+                for(String ancestor=parentTable;!ancestor.isEmpty();ancestor=DigitalStudyHierarchy.parentTable(ancestor)) {
+                    DocumentSnapshot parent=tx.get(record(owner,studentId,ancestorId));
+                    if (!parent.exists() || !Boolean.FALSE.equals(parent.getBoolean("deleted"))
+                            || !ancestor.equals(parent.getString("table"))
+                            || !DigitalStudyExportPolicy.scopeFor(ancestor).equals(parent.getString("scope"))
+                            || requiredLong(parent,"revision")<1)
+                        throw new FirebaseFirestoreException("Digital ancestor unavailable",FirebaseFirestoreException.Code.FAILED_PRECONDITION);
+                    ancestorId=parent.getString("parent_id");
+                    if (ancestorId==null || DigitalStudyHierarchy.parentTable(ancestor).isEmpty()!=ancestorId.isEmpty()
+                            || (!ancestorId.isEmpty()&&!DigitalStudyPairingRepository.validId(ancestorId)))
+                        throw new IllegalStateException("Digital ancestor mapping mismatch");
+                }
             }
             DocumentSnapshot current = tx.get(ref);
             long revision = current.exists() ? requiredLong(current, "revision") : 0;

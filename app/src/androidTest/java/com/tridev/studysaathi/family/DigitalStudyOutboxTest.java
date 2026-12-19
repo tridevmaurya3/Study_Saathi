@@ -154,7 +154,71 @@ public class DigitalStudyOutboxTest {
         Map<String,Object> row=new HashMap<>();row.put("book_title",title);return row;
     }
 
+    private static final String ROOT="88888888888888888888888888888888";
+    private void enqueueParents() {
+        queue.capture(PROJECT,OWNER,LINK,STUDENT,ROOT,"","school_curriculum_profiles",
+            java.util.Collections.singletonMap("education_board","CBSE"));
+        queue.capture(PROJECT,OWNER,LINK,STUDENT,PARENT,ROOT,"school_subjects",
+            java.util.Collections.singletonMap("subject_name_english","Math"));
+    }
+    private void acknowledgeParents() {
+        enqueueParents();
+        assertEquals(ROOT,next().recordId);queue.acknowledge(next(),1);
+        assertEquals(PARENT,next().recordId);queue.acknowledge(next(),1);
+    }
+
+    @Test public void childQueuedBeforeParentsWaitsUntilBothAreAcknowledged() {
+        queue.capture(PROJECT,OWNER,LINK,STUDENT,RECORD,PARENT,"school_books",bookRow("Math"));
+        assertNull(next());assertFalse(queue.hasRetryableHead(PROJECT,OWNER,LINK));
+        acknowledgeParents();
+        assertEquals(RECORD,next().recordId);
+    }
+
+    @Test public void blockedParentUpdateHoldsChildButNotIndependentRecord() {
+        acknowledgeParents();
+        queue.capture(PROJECT,OWNER,LINK,STUDENT,PARENT,ROOT,"school_subjects",
+            java.util.Collections.singletonMap("subject_name_english","Updated"));
+        queue.capture(PROJECT,OWNER,LINK,STUDENT,RECORD,PARENT,"school_books",bookRow("Math"));
+        assertEquals(PARENT,next().recordId);queue.failed(next(),false,100);
+        assertNull(next());assertFalse(queue.hasRetryableHead(PROJECT,OWNER,LINK));
+        add(OWNER,OTHER_RECORD,"Independent",0);
+        assertEquals(OTHER_RECORD,next().recordId);
+    }
+
+    @Test public void wrongTypeReceiptCannotAuthorizeBook() {
+        queue.capture(PROJECT,OWNER,LINK,STUDENT,PARENT,"","student_profiles",
+            java.util.Collections.singletonMap("student_name","Wrong parent type"));
+        queue.acknowledge(next(),1);
+        queue.capture(PROJECT,OWNER,LINK,STUDENT,RECORD,PARENT,"school_books",bookRow("Math"));
+        assertNull(next());
+        assertFalse(queue.hasRetryableHead(PROJECT,OWNER,LINK));
+    }
+
+    @Test public void parentDeletionWaitsForLiveChildAndLaterChildTombstone() {
+        acknowledgeParents();
+        queue.capture(PROJECT,OWNER,LINK,STUDENT,RECORD,PARENT,"school_books",bookRow("Math"));
+        queue.acknowledge(next(),1);
+        queue.captureDeletion(PROJECT,OWNER,LINK,STUDENT,ROOT,"school_curriculum_profiles");
+        queue.captureDeletion(PROJECT,OWNER,LINK,STUDENT,PARENT,ROOT,"school_subjects");
+        assertNull(next());assertFalse(queue.hasRetryableHead(PROJECT,OWNER,LINK));
+        queue.captureDeletion(PROJECT,OWNER,LINK,STUDENT,RECORD,PARENT,"school_books");
+        assertEquals(RECORD,next().recordId);queue.acknowledge(next(),2);
+        assertEquals(PARENT,next().recordId);queue.acknowledge(next(),2);
+        assertEquals(ROOT,next().recordId);queue.acknowledge(next(),2);
+        assertNull(next());
+    }
+
+    @Test public void parentRetryWindowDoesNotCauseChildToBypassIt() {
+        enqueueParents();
+        queue.capture(PROJECT,OWNER,LINK,STUDENT,RECORD,PARENT,"school_books",bookRow("Math"));
+        queue.failed(next(),true,100);
+        assertNull(queue.next(PROJECT,OWNER,LINK,101));
+        assertTrue(queue.hasRetryableHead(PROJECT,OWNER,LINK));
+        assertEquals(ROOT,queue.next(PROJECT,OWNER,LINK,10100).recordId);
+    }
+
     @Test public void childTombstonePreservesParentAndRevisionAcrossRestart() throws Exception {
+        acknowledgeParents();
         queue.capture(PROJECT,OWNER,LINK,STUDENT,RECORD,PARENT,"school_books",bookRow("Math"));
         long tombstone=queue.captureDeletion(PROJECT,OWNER,LINK,STUDENT,RECORD,PARENT,"school_books");
         assertEquals(tombstone,queue.captureDeletion(PROJECT,OWNER,LINK,STUDENT,RECORD,PARENT,"school_books"));
@@ -172,6 +236,7 @@ public class DigitalStudyOutboxTest {
     }
 
     @Test public void wrongParentCannotDeduplicateOrTombstoneAcknowledgedChild() {
+        acknowledgeParents();
         queue.capture(PROJECT,OWNER,LINK,STUDENT,RECORD,PARENT,"school_books",bookRow("Math"));
         queue.acknowledge(next(),1);
         assertEquals(-1,queue.capture(PROJECT,OWNER,LINK,STUDENT,RECORD,PARENT,"school_books",bookRow("Math")));
@@ -189,6 +254,7 @@ public class DigitalStudyOutboxTest {
     }
 
     @Test public void acknowledgedParentCannotBeReplacedWithAnotherRecordType() {
+        acknowledgeParents();
         queue.capture(PROJECT,OWNER,LINK,STUDENT,RECORD,PARENT,"school_books",bookRow("Math"));
         queue.acknowledge(next(),1);
         try {

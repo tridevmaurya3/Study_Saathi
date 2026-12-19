@@ -166,15 +166,8 @@ public final class DigitalStudyOutbox extends SQLiteOpenHelper {
                 ||!DigitalStudyPairingRepository.validId(recordId)||parentId==null||recordId.equals(parentId)
                 ||(!parentId.isEmpty()&&!DigitalStudyPairingRepository.validId(parentId))
                 ||DigitalStudyExportPolicy.scopeFor(table).isEmpty()||expectedRevision<0
-                ||requiresParent(table)==parentId.isEmpty())
+                ||DigitalStudyHierarchy.parentTable(table).isEmpty()!=parentId.isEmpty())
             throw new IllegalArgumentException("Invalid queued identity");
-    }
-    private static boolean requiresParent(String table) {
-        switch(table) {
-            case "school_subjects": case "school_books": case "school_book_chapters":
-            case "school_book_chapter_contents": case "school_book_chapter_pages": return true;
-            default: return false;
-        }
     }
     /** Queue an immutable snapshot only; an edit during upload becomes a separate FIFO entry.
      * expectedRevision is the last verified remote revision for the first queued operation.
@@ -217,23 +210,49 @@ public final class DigitalStudyOutbox extends SQLiteOpenHelper {
             }finally{db.endTransaction();}
         }
     }
-    /** Select only the oldest change per record, isolating blocked records from others. */
+    // Identity comparisons deliberately span grants for the same canonical owner/student,
+    // so a stale pending operation on another grant cannot be bypassed.
+    private static final String SAME_STUDENT =
+            "p.project=q.project AND p.owner=q.owner AND p.student=q.student";
+    private static final String HEAD =
+            "q.project=? AND q.owner=? AND q.link=? AND q.blocked=0" +
+            " AND NOT EXISTS (SELECT 1 FROM digital_outbox p WHERE "+SAME_STUDENT+
+            " AND p.record_id=q.record_id AND p.seq<q.seq)";
+    private static final String PARENT_TYPE = DigitalStudyHierarchy.parentTableSql();
+    private static final String TOMBSTONE_HASH = DigitalStudyTextChunks.digest("");
+    private static final String ELIGIBLE =
+            " AND ((q.parent_id='' AND ("+PARENT_TYPE+")='') OR (q.parent_id<>'' AND ("+PARENT_TYPE+")<>''))"+
+            " AND ((q.deleted=0 AND (q.parent_id='' OR ("+
+            " EXISTS (SELECT 1 FROM digital_receipts p WHERE "+SAME_STUDENT+
+            " AND p.record_id=q.parent_id AND p.table_name=("+PARENT_TYPE+") AND p.revision>0 AND p.hash<>?)"+
+            " AND NOT EXISTS (SELECT 1 FROM digital_outbox p WHERE "+SAME_STUDENT+
+            " AND p.record_id=q.parent_id AND (p.seq<q.seq OR p.blocked<>0))"+
+            " ))) OR (q.deleted=1"+
+            // Child deletion is allowed even if its parent is missing; a parent
+            // deletion waits for all known live children and earlier child work.
+            " AND NOT EXISTS (SELECT 1 FROM digital_receipts p WHERE "+SAME_STUDENT+
+            " AND p.parent_id=q.record_id AND p.hash<>?)"+
+            " AND NOT EXISTS (SELECT 1 FROM digital_outbox p WHERE "+SAME_STUDENT+
+            " AND p.parent_id=q.record_id AND p.seq<q.seq)))";
+
+    /** Oldest eligible record head: children wait for the acknowledged parent,
+     * and parent tombstones wait for known live children to be tombstoned. */
     public Entry next(String project,String owner,String link,long now) {
         synchronized(LOCK){
             try(Cursor c=getReadableDatabase().rawQuery(
-                    "SELECT q.* FROM digital_outbox q WHERE q.project=? AND q.owner=? AND q.link=? AND q.blocked=0 AND q.retry_at<=? AND NOT EXISTS (SELECT 1 FROM digital_outbox p WHERE p.project=q.project AND p.owner=q.owner AND p.student=q.student AND p.record_id=q.record_id AND p.seq<q.seq) ORDER BY q.seq LIMIT 1",
-                    new String[]{project,owner,link,Long.toString(now)})){
+                    "SELECT q.* FROM digital_outbox q WHERE "+HEAD+ELIGIBLE+" AND q.retry_at<=? ORDER BY q.seq LIMIT 1",
+                    new String[]{project,owner,link,TOMBSTONE_HASH,TOMBSTONE_HASH,Long.toString(now)})){
                 return c.moveToFirst()?new Entry(c):null;
             }
         }
     }
-    /** A future retry is still pending, but blocked records and their successors are not.
-     * Prevent a network worker treating a backoff window as an empty queue. */
+    /** Same eligibility as next, excluding only the time gate. A waiting child
+     * with no runnable dependency is not treated as a retryable head. */
     boolean hasRetryableHead(String project,String owner,String link) {
         synchronized(LOCK){
             try(Cursor c=getReadableDatabase().rawQuery(
-                    "SELECT 1 FROM digital_outbox q WHERE q.project=? AND q.owner=? AND q.link=? AND q.blocked=0 AND NOT EXISTS (SELECT 1 FROM digital_outbox p WHERE p.project=q.project AND p.owner=q.owner AND p.student=q.student AND p.record_id=q.record_id AND p.seq<q.seq) LIMIT 1",
-                    new String[]{project,owner,link})){return c.moveToFirst();}
+                    "SELECT 1 FROM digital_outbox q WHERE "+HEAD+ELIGIBLE+" LIMIT 1",
+                    new String[]{project,owner,link,TOMBSTONE_HASH,TOMBSTONE_HASH})){return c.moveToFirst();}
         }
     }
     /** Remove exactly the acknowledged operation; update only its immediate successor. */
