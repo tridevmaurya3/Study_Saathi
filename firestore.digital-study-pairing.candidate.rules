@@ -115,7 +115,7 @@ service cloud.firestore {
             && (d.parent_id == '' || (codeValid(d.parent_id) && d.parent_id != recordId))
             && d.revision is int && d.revision > 0 && codeValid(d.version)
             && d.deleted is bool && d.chunk_count is int && d.byte_count is int
-            && d.sha256 is string && d.sha256.matches('^[a-f0-9]{64})
+            && d.sha256 is string && d.sha256.matches('^[a-f0-9]{64}$')
             && ((d.deleted && d.chunk_count == 0 && d.byte_count == 0)
               || (!d.deleted && d.chunk_count >= 1 && d.chunk_count <= 16
                 && d.byte_count >= 1 && d.byte_count <= 2097152))
@@ -144,7 +144,7 @@ service cloud.firestore {
             && request.resource.data.keys().hasAll(['version','index','content'])
             && request.resource.data.keys().hasOnly(['version','index','content'])
             && codeValid(request.resource.data.version)
-            && chunkId.matches('^' + request.resource.data.version + '_[0-9]{2})
+            && chunkId.matches('^' + request.resource.data.version + '_[0-9]{2}$')
             && request.resource.data.index is int && request.resource.data.index >= 0
             && request.resource.data.index < after().chunk_count
             && request.resource.data.content is string
