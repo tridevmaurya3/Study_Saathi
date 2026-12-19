@@ -9,16 +9,20 @@ import androidx.annotation.NonNull;
 import com.tridev.studysaathi.data.local.dao.StudentProfileDao;
 import com.tridev.studysaathi.data.local.database.StudySaathiDatabase;
 import com.tridev.studysaathi.data.local.entity.StudentProfileEntity;
+import com.tridev.studysaathi.family.DigitalStudyDeletionJournal;
+import com.tridev.studysaathi.family.DigitalStudyChangeSync;
 
 import java.util.List;
 
 public class StudentProfileRepository {
 
     private final StudySaathiDatabase database;
+    private final Context appContext;
     private final StudentProfileDao studentProfileDao;
     private final Handler mainThreadHandler;
 
     public StudentProfileRepository(@NonNull Context context) {
+        appContext = context.getApplicationContext();
         database =
                 StudySaathiDatabase.getInstance(context);
 
@@ -146,6 +150,7 @@ public class StudentProfileRepository {
                 database.runInTransaction(() -> {
                     androidx.sqlite.db.SupportSQLiteDatabase sql =
                             database.getOpenHelper().getWritableDatabase();
+                    DigitalStudyDeletionJournal.recordExplicitProfileDeletion(sql, profileId);
                     Object[] args = new Object[]{profileId};
                     sql.execSQL("DELETE FROM school_book_chapter_pages WHERE chapter_row_id IN (SELECT chapter_row_id FROM school_book_chapters WHERE book_row_id IN (SELECT book_row_id FROM school_books WHERE subject_row_id IN (SELECT subject_row_id FROM school_subjects WHERE profile_id = ?)))", args);
                     sql.execSQL("DELETE FROM school_book_chapter_contents WHERE chapter_row_id IN (SELECT chapter_row_id FROM school_book_chapters WHERE book_row_id IN (SELECT book_row_id FROM school_books WHERE subject_row_id IN (SELECT subject_row_id FROM school_subjects WHERE profile_id = ?)))", args);
@@ -167,6 +172,7 @@ public class StudentProfileRepository {
                         }
                     }
                 });
+                DigitalStudyChangeSync.sourceDeletionCommitted(appContext);
                 mainThreadHandler.post(callback::onSuccess);
             } catch (Exception exception) {
                 mainThreadHandler.post(() -> callback.onError(exception));

@@ -129,7 +129,7 @@ public final class DigitalStudyChangeSync {
             long profile = data.getLong("profile", -1), created = data.getLong("created", -1);
             if (!student.equals(new DigitalStudyIdentityStore(c).studentId(project + ":" + owner, profile, created))) return true;
             try (DigitalStudyOutbox queue = new DigitalStudyOutbox(c)) {
-                return DigitalStudySyncWorker.capture(c, project, owner, student, profile, created, scopes,
+                return DigitalStudySyncWorker.capture(c, project, owner, data.getString("default_uid"), student, profile, created, scopes,
                         () -> stopped.getAsBoolean() || !matches(c, data),
                         (record, table, row) -> {
                             // Hold the consent lock only for one snapshot. Pause can interrupt a bulk scan.
@@ -140,7 +140,8 @@ public final class DigitalStudyChangeSync {
                                     if (!student.equals(current.optString("verified_student", "")) ||
                                             !scopes.equals(verifiedScopes(current.optBoolean("verified_profile"), current.optBoolean("verified_progress")))) return false;
                                 } catch (Exception e) { return false; }
-                                queue.capture(project, owner, link, student, record, "", table, row);
+                                if (row == null) queue.captureDeletion(project, owner, link, student, record, table);
+                                else queue.capture(project, owner, link, student, record, "", table, row);
                                 return true;
                             }
                         });
@@ -193,6 +194,13 @@ public final class DigitalStudyChangeSync {
     private static File[] entries(Context c) {
         File[] files = directory(c).listFiles((dir, name) -> name.matches("digital-study-[a-f0-9]{64}"));
         return files == null ? new File[0] : files;
+    }
+
+    /** Raw SQLite deletes may not dispatch Room invalidation immediately. */
+    public static void sourceDeletionCommitted(Context c) {
+        if (DigitalStudyIntegrationSession.configured()) {
+            try { changed(c.getApplicationContext()); } catch (RuntimeException ignored) { /* Periodic recovery. */ }
+        }
     }
 
     private static void changed(Context c) {

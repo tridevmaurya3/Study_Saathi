@@ -24,10 +24,23 @@ public final class DigitalStudyIdentityStore {
             throw new IllegalArgumentException("Invalid local record identity");
         return getOrCreate("record", ownerUid, studentId, table, stableSourceKey);
     }
-    private String getOrCreate(String... parts) {
+    /** Deletion never manufactures a mapping for an unknown local record. */
+    String knownRecordId(String ownerUid, String studentId, String table, String stableSourceKey) {
+        if (ownerUid == null || ownerUid.isEmpty() || !DigitalStudyPairingRepository.validId(studentId)
+                || DigitalStudyExportPolicy.scopeFor(table).isEmpty() || stableSourceKey == null || stableSourceKey.isEmpty())
+            return null;
+        synchronized (LOCK) {
+            String id = prefs.getString(mappingKey("record",ownerUid,studentId,table,stableSourceKey),null);
+            return DigitalStudyPairingRepository.validId(id) ? id : null;
+        }
+    }
+    private static String mappingKey(String... parts) {
         StringBuilder key = new StringBuilder();
         for (String part : parts) key.append(part.length()).append(':').append(part);
-        String digest = DigitalStudyTextChunks.digest(key.toString());
+        return DigitalStudyTextChunks.digest(key.toString());
+    }
+    private String getOrCreate(String... parts) {
+        String digest = mappingKey(parts);
         synchronized (LOCK) {
             String id = prefs.getString(digest, null);
             if (DigitalStudyPairingRepository.validId(id)) return id;

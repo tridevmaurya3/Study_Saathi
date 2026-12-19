@@ -113,4 +113,38 @@ public class DigitalStudyOutboxTest {
         assertEquals("B",next().row().get("student_name"));
         assertEquals(1,next().expectedRevision);
     }
+    @Test public void tombstonesRequireKnownRevisionOrPendingPredecessor(){
+        assertEquals(-1,queue.captureDeletion(PROJECT,OWNER,LINK,STUDENT,RECORD,"student_profiles"));
+        add(OWNER,RECORD,"A",0);
+        long deletion=queue.captureDeletion(PROJECT,OWNER,LINK,STUDENT,RECORD,"student_profiles");
+        assertTrue(deletion>0);
+        assertEquals(deletion,queue.captureDeletion(PROJECT,OWNER,LINK,STUDENT,RECORD,"student_profiles"));
+        assertFalse(next().deleted);
+        queue.acknowledge(next(),1);
+        assertEquals(deletion,next().seq);
+        assertTrue(next().deleted);
+        assertEquals(1,next().expectedRevision);
+        queue.acknowledge(next(),2);
+        assertEquals(-1,queue.captureDeletion(PROJECT,OWNER,LINK,STUDENT,RECORD,"student_profiles"));
+        assertNull(next());
+    }
+
+    @Test public void acknowledgedDeleteCanBeFollowedByExplicitRestoredSnapshot(){
+        add(OWNER,RECORD,"A",0);
+        queue.acknowledge(next(),1);
+        queue.captureDeletion(PROJECT,OWNER,LINK,STUDENT,RECORD,"student_profiles");
+        queue.acknowledge(next(),2);
+        Map<String,Object> row=new HashMap<>();row.put("student_name","A");
+        queue.capture(PROJECT,OWNER,LINK,STUDENT,RECORD,"","student_profiles",row);
+        assertFalse(next().deleted);
+        assertEquals(2,next().expectedRevision);
+    }
+
+    @Test public void tombstoneCannotReassignAnotherGrantsPendingRecord(){
+        add(OWNER,RECORD,"A",0);
+        String otherLink="55555555555555555555555555555555";
+        assertEquals(-2,queue.captureDeletion(PROJECT,OWNER,otherLink,STUDENT,RECORD,"student_profiles"));
+        assertEquals(0,queue.summary(PROJECT,OWNER,otherLink).pending);
+        assertEquals(-1,queue.captureDeletion(PROJECT,OTHER,LINK,STUDENT,RECORD,"student_profiles"));
+    }
 }

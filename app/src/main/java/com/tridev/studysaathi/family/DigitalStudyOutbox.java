@@ -69,6 +69,33 @@ public final class DigitalStudyOutbox extends SQLiteOpenHelper {
             return enqueue(project,owner,link,student,recordId,parentId,table,projected,false,revision);
         }
     }
+    /** Queue a tombstone only for a locally known canonical record. Immutable queued
+     * predecessors must be acknowledged first; an unknown revision is never adopted. */
+    long captureDeletion(String project,String owner,String link,String student,String recordId,String table) {
+        synchronized(LOCK){
+            SQLiteDatabase db=getReadableDatabase();
+            String[] key={project,owner,student,recordId};
+            long revision=0;
+            String hash="";
+            try(Cursor c=db.query("digital_receipts",new String[]{"revision","hash"},RECORD,key,null,null,null)){
+                if(c.moveToFirst()){revision=c.getLong(0);hash=c.getString(1);}
+            }
+            Entry predecessor=null;
+            try(Cursor c=db.query(TABLE,null,RECORD,key,null,null,"seq DESC","1")){
+                if(c.moveToFirst())predecessor=new Entry(c);
+            }
+            if(predecessor!=null){
+                if(!link.equals(predecessor.link))return -2;
+                if(!table.equals(predecessor.table)||!predecessor.parentId.isEmpty())
+                    throw new IllegalStateException("Deletion mapping mismatch");
+                if(predecessor.deleted)return predecessor.seq;
+                // Its acknowledged revision will be inherited, even if this is an unsent creation.
+                return enqueue(project,owner,link,student,recordId,"",table,java.util.Collections.emptyMap(),true,revision);
+            }
+            if(revision<1||DigitalStudyTextChunks.digest("").equals(hash))return -1;
+            return enqueue(project,owner,link,student,recordId,"",table,java.util.Collections.emptyMap(),true,revision);
+        }
+    }
     public static final class Entry {
         public final long seq, expectedRevision;
         public final String project, owner, link, student, recordId, parentId, table;

@@ -68,9 +68,9 @@ public final class DigitalStudySyncWorker extends Worker {
                 if(isStopped()||!matches(auth,owner)||!matches(FirebaseAuth.getInstance(),defaultUid))return Result.failure();
                 DigitalStudyChangeSync.rememberVerified(context,getInputData(),student,scopes);
                 synchronized(CAPTURE_LOCK){
-                    if(!capture(context,project,owner,student,profile,created,scopes,
+                    if(!capture(context,project,owner,defaultUid,student,profile,created,scopes,
                             () -> isStopped()||!matches(auth,owner)||!matches(FirebaseAuth.getInstance(),defaultUid),
-                            (record,table,row) -> {queue.capture(project,owner,link,student,record,"",table,row);return true;}))return Result.failure();
+                            (record,table,row) -> {if(row==null)queue.captureDeletion(project,owner,link,student,record,table);else queue.capture(project,owner,link,student,record,"",table,row);return true;}))return Result.failure();
                 }
                 DigitalStudyOutboxRunner runner=new DigitalStudyOutboxRunner(app,queue);
                 for(int i=0;i<MAX_DRAIN&&!isStopped();i++){
@@ -96,16 +96,29 @@ public final class DigitalStudySyncWorker extends Worker {
     }
     interface SnapshotSink { boolean put(String record,String table,Map<String,Object> row); }
     /** Query only known digital columns for the still-existing local identity; no scan path or BLOB is selected. */
-    static boolean capture(Context c,String project,String owner,String student,long profile,long created,List<?> scopes,BooleanSupplier stopped,SnapshotSink sink){
+    static boolean capture(Context c,String project,String owner,String host,String student,long profile,long created,List<?> scopes,BooleanSupplier stopped,SnapshotSink sink){
         SupportSQLiteDatabase db=StudySaathiDatabase.getInstance(c).getOpenHelper().getReadableDatabase();
         Object[] args={profile,created};DigitalStudyIdentityStore ids=new DigitalStudyIdentityStore(c);
         String namespace=project+":"+owner;
+        Map<String,Object> profileRow=null;
         try(Cursor row=db.query("SELECT student_name,education_board,student_class,study_medium,explanation_language,is_active FROM student_profiles WHERE profile_id=? AND created_at=?",args)){
-            if(stopped.getAsBoolean()||!row.moveToFirst())return false;
-            if(scopes.contains("profile")){
-                String record=ids.recordId(namespace,student,"student_profiles","profile");
-                if(!sink.put(record,"student_profiles",map(row,null)))return false;
-            }
+            if(stopped.getAsBoolean())return false;
+            if(row.moveToFirst())profileRow=map(row,null);
+        }
+        if(profileRow==null){
+            // Never infer deletion from an empty result after a restore, error, or identity mismatch.
+            return DigitalStudyDeletionJournal.visitAbsent(db,host,profile,created,(table,source)->{
+                if(stopped.getAsBoolean())return false;
+                if(!"student_profiles".equals(table)&&!"lesson_progress".equals(table))return true;
+                if(!scopes.contains(DigitalStudyExportPolicy.scopeFor(table)))return true;
+                String record=ids.knownRecordId(namespace,student,table,source);
+                return record==null||sink.put(record,table,null);
+            });
+        }
+        DigitalStudyDeletionJournal.clearIfRestored(db,host,profile,created);
+        if(scopes.contains("profile")){
+            String record=ids.recordId(namespace,student,"student_profiles","profile");
+            if(!sink.put(record,"student_profiles",profileRow))return false;
         }
         if(scopes.contains("progress")){
             try(Cursor row=db.query("SELECT p.progress_key,p.education_board,p.student_class,p.subject_name,p.chapter_title,p.progress_percent,p.is_completed,p.last_studied_at,p.completed_at FROM lesson_progress p JOIN student_profiles s ON s.profile_id=p.profile_id WHERE s.profile_id=? AND s.created_at=? ORDER BY p.progress_key",args)){

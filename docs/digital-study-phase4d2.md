@@ -55,3 +55,36 @@ edits inside a coalescing window, process termination before capture, and raw SQ
 writes may still only reconcile the latest committed state. Actual device coverage
 is pending; added JVM scope and Android SQLite tests cover the staging policy,
 FIFO persistence, retry-head and grant-isolation edge cases.
+
+## Explicit source deletion reconciliation (debug-only candidate)
+
+Only the existing user-authorized permanently-delete-profile repository path
+records deletion evidence. The auxiliary SQLite journal is created lazily in the
+same source transaction and records the host-account digest, profile ID and
+creation time plus the profile/progress source keys. It is not in the existing
+backup table allowlist; no Room entity version or existing table is altered.
+No journal is written in release or when the isolated integration is disabled.
+
+Missing source rows alone do not authorize a remote deletion (restore, identity
+mismatch, partial reads are not proof). For a matching explicit deletion, the
+capture path only uses existing opaque record IDs and the exact approved
+profile/progress scopes. A tombstone enters the same immutable outbox with a
+known acknowledged revision or a pending predecessor; it does not adopt an
+unknown server revision or transfer another grant's pending operations.
+After acknowledgement the same tombstone is deduplicated by its empty payload
+hash. The online publisher revalidates the current grant and recipient pointer
+inside the atomic transaction, as before. The receiving reader already treats
+tombstones as empty records. No Firebase rules changed.
+
+An existing profile restored with the same creation identity suppresses and retires
+its old journal evidence when observed; a different profile reusing a numeric ID
+does not. Previous queued writes can precede a tombstone; revision conflicts
+remain blocked for explicit later resolution. An old deletion that predates the
+journal, raw SQLite/backup deletion, missing prior record mappings, and independent
+chapter/progress deletions outside the explicit profile repository path are not
+inferred. Existing grants are not automatically revoked. The receiver's 25-record
+limit (including tombstones) still requires separate pagination work.
+
+Added isolated Android SQLite journal and outbox tests, including rollback,
+restored identity, host isolation, unknown records, FIFO and deduplication.
+Actual emulator/device execution and two-device testing remain required.
