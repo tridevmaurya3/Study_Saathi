@@ -409,7 +409,8 @@ public class ParentDashboardActivity
         binding.parentNavigationDrawer.buttonDrawerFamilyWorkspace.setOnClickListener(view ->
                 openParentControlFromDrawer(FamilyWorkspaceActivity.class));
 
-        binding.parentNavigationDrawer.buttonDrawerOpenFamilyHub.setOnClickListener(this::openFamilyHub);
+        binding.parentNavigationDrawer.buttonDrawerOpenFamilyHub.setOnClickListener(view ->
+                openParentControlFromDrawer(ConnectedAppsActivity.class));
 
         binding.parentNavigationDrawer.buttonDrawerHelp.setOnClickListener(view -> {
             binding.parentDashboardRoot.closeDrawer(GravityCompat.START);

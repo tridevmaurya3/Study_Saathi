@@ -8,3 +8,5 @@ Apply these owner-mandated rules to every new or changed app-owned UI, including
 - Android-owned permission, account, biometric and other OS/system surfaces must retain their platform-required UI; theme the surrounding app-owned flow instead.
 - Review all entry points and interaction states of every changed screen against the existing theme before delivery. Build and test using the project's existing validation workflow. Distinguish source/CI checks from actual device or emulator visual verification; never claim unperformed checks.
 - For Study Saathi / Family Hub integration, each app uses its own theme and components, not the other app's visual theme. Do not add UI controls that imply functionality is live when it is not.
+
+- Cross-app entry points, cards, menus and open-app actions must use the other app's actual current launcher artwork at a context-appropriate size, preserving original colors (no tint or generic replacement). Use the host app theme for the surrounding controls. Maintain the bundled brand asset when the source app icon changes.

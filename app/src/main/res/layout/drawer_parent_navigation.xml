@@ -283,12 +283,13 @@
             android:layout_marginTop="4dp"
             android:layout_marginEnd="12dp"
             android:gravity="start|center_vertical"
-            android:text="@string/open_family_hub"
+            android:text="Family Hub · Connected Apps"
             android:textAllCaps="false"
             app:backgroundTint="@color/ss_blue_soft"
             app:strokeColor="@color/ss_blue_border"
             android:tag="study_drawer_row_0"
-            app:icon="@drawable/ic_study_home" />
+            app:icon="@drawable/brand_family_hub"
+            app:iconTint="@null" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/buttonDrawerHelp"

@@ -92,7 +92,12 @@ public final class StudyDrawerStyle {
         int pad = StudyPageChrome.dp(button.getContext(), 10);
         button.setIconSize(StudyPageChrome.dp(button.getContext(), 19));
         button.setIconPadding(pad);
-        button.setIconTint(ColorStateList.valueOf(accent));
+        if (button.getId() == R.id.buttonDrawerOpenFamilyHub) {
+            button.setIconTint(null);
+            button.setIconSize(StudyPageChrome.dp(button.getContext(), 26));
+        } else {
+            button.setIconTint(ColorStateList.valueOf(accent));
+        }
         Drawable chevron = AppCompatResources
                 .getDrawable(button.getContext(), R.drawable.ic_study_chevron).mutate();
         chevron.setTint(button.getContext().getColor(R.color.ss_text_secondary));

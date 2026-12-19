@@ -168,6 +168,10 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".ConnectedAppsActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".FamilyWorkspaceActivity"
             android:exported="false"
             android:screenOrientation="portrait"
