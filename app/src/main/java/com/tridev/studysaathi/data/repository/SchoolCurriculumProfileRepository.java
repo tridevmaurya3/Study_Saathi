@@ -9,6 +9,7 @@ import androidx.annotation.Nullable;
 
 import com.tridev.studysaathi.data.local.dao.SchoolCurriculumProfileDao;
 import com.tridev.studysaathi.data.local.database.StudySaathiDatabase;
+import com.tridev.studysaathi.family.DigitalStudyCurriculumDeletionJournal;
 import com.tridev.studysaathi.data.local.entity.SchoolCurriculumProfileEntity;
 import com.tridev.studysaathi.data.local.entity.StudentProfileEntity;
 
@@ -39,12 +40,15 @@ public final class SchoolCurriculumProfileRepository {
             curriculumProfileDao;
 
     @NonNull
+    private final StudySaathiDatabase database;
+
+    @NonNull
     private final Handler mainThreadHandler;
 
     public SchoolCurriculumProfileRepository(
             @NonNull Context context
     ) {
-        StudySaathiDatabase database =
+        database =
                 StudySaathiDatabase.getInstance(
                         context.getApplicationContext()
                 );
@@ -795,10 +799,14 @@ public final class SchoolCurriculumProfileRepository {
                         );
 
                         int deletedRows =
-                                curriculumProfileDao
-                                        .deleteCurriculumProfileByProfileId(
-                                                profileId
-                                        );
+                                database.runInTransaction(() -> {
+                                    DigitalStudyCurriculumDeletionJournal.recordExplicit(
+                                            database.getOpenHelper().getWritableDatabase(),
+                                            "school_curriculum_profiles", profileId);
+                                    int affected = curriculumProfileDao.deleteCurriculumProfileByProfileId(profileId);
+                                    if (affected <= 0) throw new IllegalStateException("Curriculum profile was not found.");
+                                    return affected;
+                                });
 
                         if (deletedRows <= 0) {
                             throw new IllegalStateException(

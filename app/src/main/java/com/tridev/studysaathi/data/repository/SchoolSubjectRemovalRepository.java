@@ -8,6 +8,7 @@ import androidx.annotation.NonNull;
 
 import com.tridev.studysaathi.data.local.dao.SchoolSubjectDao;
 import com.tridev.studysaathi.data.local.database.StudySaathiDatabase;
+import com.tridev.studysaathi.family.DigitalStudyCurriculumDeletionJournal;
 import com.tridev.studysaathi.data.local.entity.SchoolSubjectEntity;
 
 public final class SchoolSubjectRemovalRepository {
@@ -22,12 +23,15 @@ public final class SchoolSubjectRemovalRepository {
     private final SchoolSubjectDao schoolSubjectDao;
 
     @NonNull
+    private final StudySaathiDatabase database;
+
+    @NonNull
     private final Handler mainThreadHandler;
 
     public SchoolSubjectRemovalRepository(
             @NonNull Context context
     ) {
-        StudySaathiDatabase database =
+        database =
                 StudySaathiDatabase.getInstance(
                         context.getApplicationContext()
                 );
@@ -123,10 +127,14 @@ public final class SchoolSubjectRemovalRepository {
                                 schoolSubject.getSubjectRowId();
 
                         int deletedRows =
-                                schoolSubjectDao
-                                        .deleteSubject(
-                                                schoolSubject
-                                        );
+                                database.runInTransaction(() -> {
+                                    DigitalStudyCurriculumDeletionJournal.recordExplicit(
+                                            database.getOpenHelper().getWritableDatabase(),
+                                            "school_subjects", subjectRowId);
+                                    int affected = schoolSubjectDao.deleteSubject(schoolSubject);
+                                    requireAffectedRow(affected);
+                                    return affected;
+                                });
 
                         requireAffectedRow(
                                 deletedRows

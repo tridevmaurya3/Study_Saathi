@@ -9,6 +9,7 @@ import androidx.annotation.Nullable;
 
 import com.tridev.studysaathi.data.local.dao.SchoolBookDao;
 import com.tridev.studysaathi.data.local.database.StudySaathiDatabase;
+import com.tridev.studysaathi.family.DigitalStudyCurriculumDeletionJournal;
 import com.tridev.studysaathi.data.local.entity.SchoolBookEntity;
 
 import java.util.Collections;
@@ -20,12 +21,15 @@ public final class SchoolBookRepository {
     private final SchoolBookDao schoolBookDao;
 
     @NonNull
+    private final StudySaathiDatabase database;
+
+    @NonNull
     private final Handler mainThreadHandler;
 
     public SchoolBookRepository(
             @NonNull Context context
     ) {
-        StudySaathiDatabase database =
+        database =
                 StudySaathiDatabase.getInstance(
                         context.getApplicationContext()
                 );
@@ -596,9 +600,14 @@ public final class SchoolBookRepository {
                         }
 
                         int deletedRows =
-                                schoolBookDao.deleteBook(
-                                        schoolBook
-                                );
+                                database.runInTransaction(() -> {
+                                    DigitalStudyCurriculumDeletionJournal.recordExplicit(
+                                            database.getOpenHelper().getWritableDatabase(),
+                                            "school_books", schoolBook.getBookRowId());
+                                    int affected = schoolBookDao.deleteBook(schoolBook);
+                                    if (affected <= 0) throw new IllegalStateException("The selected school book was not found.");
+                                    return affected;
+                                });
 
                         if (deletedRows <= 0) {
                             throw new IllegalStateException(

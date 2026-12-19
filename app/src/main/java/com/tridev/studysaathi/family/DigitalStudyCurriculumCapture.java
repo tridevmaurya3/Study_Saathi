@@ -79,7 +79,7 @@ final class DigitalStudyCurriculumCapture {
         }
     }
 
-    private static String rowKey(long id, long created) {
+    static String rowKey(long id, long created) {
         // Zero timestamps exist in legacy imports; do not invent an identity for them.
         if (id <= 0 || created <= 0) throw new IllegalArgumentException("Unverified curriculum record identity");
         return id + ":" + created;

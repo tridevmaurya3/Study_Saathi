@@ -151,6 +151,8 @@ public class StudentProfileRepository {
                     androidx.sqlite.db.SupportSQLiteDatabase sql =
                             database.getOpenHelper().getWritableDatabase();
                     DigitalStudyDeletionJournal.recordExplicitProfileDeletion(sql, profileId);
+                    com.tridev.studysaathi.family.DigitalStudyCurriculumDeletionJournal.recordExplicit(
+                            sql, "school_curriculum_profiles", profileId);
                     Object[] args = new Object[]{profileId};
                     sql.execSQL("DELETE FROM school_book_chapter_pages WHERE chapter_row_id IN (SELECT chapter_row_id FROM school_book_chapters WHERE book_row_id IN (SELECT book_row_id FROM school_books WHERE subject_row_id IN (SELECT subject_row_id FROM school_subjects WHERE profile_id = ?)))", args);
                     sql.execSQL("DELETE FROM school_book_chapter_contents WHERE chapter_row_id IN (SELECT chapter_row_id FROM school_book_chapters WHERE book_row_id IN (SELECT book_row_id FROM school_books WHERE subject_row_id IN (SELECT subject_row_id FROM school_subjects WHERE profile_id = ?)))", args);
