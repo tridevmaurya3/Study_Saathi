@@ -4,6 +4,7 @@ import android.database.Cursor;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 import com.tridev.studysaathi.data.exam.SmartExamResultStore;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.BooleanSupplier;
@@ -12,6 +13,73 @@ import org.json.JSONObject;
 /** Candidate read-only result projection; not scheduled or connected to Firebase. */
 final class DigitalStudyResultCapture {
     private DigitalStudyResultCapture() {}
+
+    /** Internal local cursor, never a remote record ID. Null means no committed page. */
+    static final class QuizPage {
+        final long afterAttempt;
+        final boolean hasMore;
+        QuizPage(long afterAttempt,boolean hasMore){this.afterAttempt=afterAttempt;this.hasMore=hasMore;}
+    }
+
+    static final String QUIZ_SQL = "SELECT q.attempt_id,i.source_key,q.education_board,q.student_class,"+
+            "q.subject_name,q.chapter_title,q.correct_answers,q.total_questions,q.percentage,q.attempted_at"+
+            " FROM quiz_attempts q JOIN "+DigitalStudyQuizIdentity.TABLE+" i ON i.attempt_id=q.attempt_id"+
+            " JOIN student_profiles s ON s.profile_id=q.profile_id AND s.profile_id=i.profile_id"+
+            " AND s.created_at=i.profile_created WHERE i.host_key=? AND s.profile_id=? AND s.created_at=?"+
+            " AND q.attempt_id>? ORDER BY q.attempt_id LIMIT ?";
+
+    static QuizPage captureQuizPage(SupportSQLiteDatabase db,String host,long profile,long created,
+                                    List<?> scopes,long after,int limit,BooleanSupplier stopped,
+                                    DigitalStudyCurriculumCapture.Sink sink){
+        if(host==null||host.isEmpty()||profile<=0||created<=0||after<0||limit<1||limit>100||
+                scopes==null||!scopes.contains("quiz_results")||stopped.getAsBoolean())return null;
+        db.beginTransactionNonExclusive();
+        try {
+            try(Cursor c=db.query(DigitalStudyContentCapture.STUDENT_SQL,new Object[]{profile,created})){
+                if(!c.moveToFirst()||stopped.getAsBoolean())return null;
+            }
+            if(!DigitalStudyQuizIdentity.exists(db)){
+                db.setTransactionSuccessful();
+                return new QuizPage(after,false); // Legacy-only database is not an export source.
+            }
+            long last=after;
+            int count=0;
+            boolean more=false;
+            try(Cursor row=db.query(QUIZ_SQL,new Object[]{DigitalStudyQuizIdentity.hostKey(host),profile,created,after,limit+1})){
+                while(row.moveToNext()){
+                    if(stopped.getAsBoolean())return null;
+                    if(count==limit){more=true;break;}
+                    String key=row.getString(1);
+                    if(key==null||!key.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))
+                        throw new IllegalArgumentException("Invalid quiz provenance identity");
+                    Map<String,Object> fields=new LinkedHashMap<>();
+                    for(int n=2;n<6;n++)fields.put(row.getColumnName(n),row.getString(n));
+                    for(int n=6;n<10;n++)fields.put(row.getColumnName(n),row.getLong(n));
+                    if(!sink.put("quiz_attempts",key,"","",projectQuiz(fields)))return null;
+                    last=row.getLong(0);count++;
+                }
+            }
+            if(stopped.getAsBoolean())return null;
+            db.setTransactionSuccessful();
+            return new QuizPage(last,more);
+        }finally{db.endTransaction();}
+    }
+
+    static Map<String,Object> projectQuiz(Map<String,Object> fields){
+        Map<String,Object> projected=DigitalStudyExportPolicy.project("quiz_attempts",fields);
+        for(String label:new String[]{"education_board","student_class","subject_name","chapter_title"}){
+            Object value=projected.get(label);
+            if(!(value instanceof String))throw new IllegalArgumentException("Missing quiz label");
+            DigitalStudyExerciseProjection.requireDigitalText((String)value);
+        }
+        long correct=number(projected,"correct_answers"),total=number(projected,"total_questions"),
+                percentage=number(projected,"percentage"),attempted=number(projected,"attempted_at");
+        if(total<=0||total>Integer.MAX_VALUE||correct>total||percentage>100||
+                percentage!=Math.round(correct*100f/total)||attempted<=0)
+            throw new IllegalArgumentException("Invalid quiz totals");
+        DigitalStudyTextChunks.encode(new JSONObject(new TreeMap<>(projected)).toString());
+        return projected;
+    }
 
     static boolean captureSmart(SupportSQLiteDatabase db,SmartExamResultStore store,long profile,long created,
                                 List<?> scopes,BooleanSupplier stopped,DigitalStudyCurriculumCapture.Sink sink){

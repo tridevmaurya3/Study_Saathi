@@ -35,4 +35,22 @@ public class DigitalStudyResultCaptureTest {
         Map<String,Object> row=record();row.put("subject_name","file:///storage/private.pdf");
         DigitalStudyResultCapture.projectSmart(row);
     }
+    private Map<String,Object> quiz(){
+        Map<String,Object> q=new HashMap<>();
+        q.put("education_board","CBSE");q.put("student_class","6");
+        q.put("subject_name","संस्कृत");q.put("chapter_title","पाठ");
+        q.put("correct_answers",2);q.put("total_questions",3);
+        q.put("percentage",67);q.put("attempted_at",1000L);
+        return q;
+    }
+    @Test public void quizAllowlistAndRounding(){
+        Map<String,Object> q=quiz();q.put("profile_id",1);q.put("source_key","private");
+        Map<String,Object> projected=DigitalStudyResultCapture.projectQuiz(q);
+        assertEquals(8,projected.size());assertFalse(projected.containsKey("profile_id"));
+        assertFalse(projected.containsKey("source_key"));
+    }
+    @Test(expected=IllegalArgumentException.class) public void incorrectQuizPercentage(){
+        Map<String,Object> q=quiz();q.put("percentage",90);
+        DigitalStudyResultCapture.projectQuiz(q);
+    }
 }

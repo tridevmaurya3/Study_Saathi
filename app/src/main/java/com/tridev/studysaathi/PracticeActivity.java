@@ -20,6 +20,7 @@ import com.tridev.studysaathi.databinding.ActivityPracticeBinding;
 import com.tridev.studysaathi.model.PracticeQuestion;
 import com.tridev.studysaathi.model.QuizReviewItem;
 import com.tridev.studysaathi.data.learning.MistakeNotebookStore;
+import com.tridev.studysaathi.family.DigitalStudyQuizIdentity;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -75,6 +76,7 @@ public class PracticeActivity extends AppCompatActivity {
     private int currentQuestionIndex;
     private int correctAnswerCount;
     private int attemptSequence;
+    private DigitalStudyQuizIdentity.Origin quizOrigin;
 
     private boolean currentQuestionChecked;
     private boolean resultSavedForCurrentAttempt;
@@ -274,6 +276,21 @@ public class PracticeActivity extends AppCompatActivity {
             @NonNull QuizMode requestedQuizMode
     ) {
         attemptSequence++;
+        quizOrigin = null;
+        final int originToken = attemptSequence;
+        final String originHost = DigitalStudyQuizIdentity.currentHostKey();
+        if (originHost != null && !questions.isEmpty()) {
+            studentProfileRepository.getActiveProfile(new StudentProfileRepository.SingleProfileCallback() {
+                @Override public void onSuccess(StudentProfileEntity profile) {
+                    if (attemptSequence == originToken && !isFinishing() && !isDestroyed()
+                            && !resultSavedForCurrentAttempt && profile != null
+                            && originHost.equals(DigitalStudyQuizIdentity.currentHostKey())) {
+                        quizOrigin = DigitalStudyQuizIdentity.start(originHost, profile.getProfileId(), profile.getCreatedAt());
+                    }
+                }
+                @Override public void onError(@NonNull Exception exception) { /* Local quiz remains available. */ }
+            });
+        }
 
         quizMode = requestedQuizMode;
 
@@ -838,6 +855,7 @@ public class PracticeActivity extends AppCompatActivity {
             int percentage,
             int attemptToken
     ) {
+        final DigitalStudyQuizIdentity.Origin completedOrigin = quizOrigin;
         studentProfileRepository.getActiveProfile(
                 new StudentProfileRepository
                         .SingleProfileCallback() {
@@ -865,7 +883,8 @@ public class PracticeActivity extends AppCompatActivity {
                                 totalQuestions,
                                 correctAnswers,
                                 percentage,
-                                attemptToken
+                                attemptToken,
+                                completedOrigin
                         );
                     }
 
@@ -893,7 +912,8 @@ public class PracticeActivity extends AppCompatActivity {
             int totalQuestions,
             int correctAnswers,
             int percentage,
-            int attemptToken
+            int attemptToken,
+            DigitalStudyQuizIdentity.Origin completedOrigin
     ) {
         QuizAttemptEntity quizAttempt =
                 new QuizAttemptEntity();
@@ -913,6 +933,7 @@ public class PracticeActivity extends AppCompatActivity {
 
         quizAttemptRepository.saveAttempt(
                 quizAttempt,
+                completedOrigin,
                 new QuizAttemptRepository
                         .InsertAttemptCallback() {
                     @Override

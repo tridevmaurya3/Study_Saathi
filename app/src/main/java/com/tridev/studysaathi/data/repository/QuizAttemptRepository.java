@@ -10,6 +10,7 @@ import com.tridev.studysaathi.data.local.dao.QuizAttemptDao;
 import com.tridev.studysaathi.data.local.database.StudySaathiDatabase;
 import com.tridev.studysaathi.data.local.entity.QuizAttemptEntity;
 import com.tridev.studysaathi.data.learning.StudentKnowledgeGraphStore;
+import com.tridev.studysaathi.family.DigitalStudyQuizIdentity;
 
 import java.util.List;
 
@@ -17,13 +18,14 @@ public class QuizAttemptRepository {
 
     private final Context applicationContext;
     private final QuizAttemptDao quizAttemptDao;
+    private final StudySaathiDatabase database;
     private final Handler mainThreadHandler;
 
     public QuizAttemptRepository(
             @NonNull Context context
     ) {
         applicationContext = context.getApplicationContext();
-        StudySaathiDatabase database =
+        database =
                 StudySaathiDatabase.getInstance(applicationContext);
 
         quizAttemptDao = database.quizAttemptDao();
@@ -37,12 +39,24 @@ public class QuizAttemptRepository {
             @NonNull QuizAttemptEntity quizAttempt,
             @NonNull InsertAttemptCallback callback
     ) {
+        saveAttempt(quizAttempt, null, callback);
+    }
+
+    public void saveAttempt(@NonNull QuizAttemptEntity quizAttempt,
+                            DigitalStudyQuizIdentity.Origin origin,
+                            @NonNull InsertAttemptCallback callback) {
         StudySaathiDatabase.databaseWriteExecutor.execute(() -> {
             try {
-                long attemptId =
-                        quizAttemptDao.insertAttempt(
-                                quizAttempt
-                        );
+                long attemptId = database.runInTransaction(() -> {
+                    long id = quizAttemptDao.insertAttempt(quizAttempt);
+                    if (origin != null) {
+                        // Optional provenance must not prevent the existing local quiz save.
+                        try {
+                            DigitalStudyQuizIdentity.recordIfCurrent(database.getOpenHelper().getWritableDatabase(), origin, id);
+                        } catch (RuntimeException ignored) { /* No provenance means no digital export. */ }
+                    }
+                    return id;
+                });
 
                 try {
                     new StudentKnowledgeGraphStore(applicationContext)
