@@ -35,7 +35,7 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
     private long profileId=-1,profileCreatedAt=-1;
     private LinearLayout content;
     private MaterialButton select;
-    private TextView feedback,selection;
+    private TextView feedback,selection,selectedCount;
     private boolean loaded;
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -57,20 +57,37 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
         StudyPageChrome.apply(this);
         LinearLayout app=card(R.color.ss_surface);
         LinearLayout appRow=row();ImageView icon=new ImageView(this);icon.setImageResource(R.drawable.brand_family_hub);icon.setScaleType(ImageView.ScaleType.FIT_CENTER);icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        appRow.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));
-        LinearLayout names=column();names.setPadding(dp(10),0,0,0);names.addView(label("Family Hub",18,true,R.color.ss_text_primary));names.addView(label("Pairing setup",13,true,R.color.ss_warning));appRow.addView(names,new LinearLayout.LayoutParams(0,-2,1));add(app,appRow,0);
-        MaterialButton open=button("Open Family Hub",false);open.setIconResource(R.drawable.brand_family_hub);open.setIconTint(null);open.setIconSize(dp(24));open.setOnClickListener(v->openApp());add(app,open,7);
+        appRow.addView(icon,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        LinearLayout names=column();names.setPadding(dp(10),0,0,0);names.addView(label("Family Hub",17,true,R.color.ss_text_primary));names.addView(label("Pairing setup",11,true,R.color.ss_warning));appRow.addView(names,new LinearLayout.LayoutParams(0,-2,1));
+        MaterialButton open=button("Open app ↗",false);open.setContentDescription("Open Family Hub");open.setTextSize(12);open.setMinHeight(dp(42));open.setPadding(dp(9),0,dp(9),0);open.setOnClickListener(v->openApp());
+        if(useSingleColumn()){add(app,appRow,0);add(app,open,5);}else{appRow.addView(open,new LinearLayout.LayoutParams(-2,dp(42)));add(app,appRow,0);}
         feedback=label("",13,false,R.color.ss_text_secondary);feedback.setVisibility(View.GONE);add(app,feedback,4);
         add(content,app,0);
         LinearLayout setup=card(R.color.ss_surface);
-        add(setup,label("Data Sharing Permissions",16,true,R.color.ss_text_primary),0);
+        LinearLayout permissionHeader=row();
+        TextView permissionTitle=label("Data Sharing Permissions",15,true,R.color.ss_text_primary);
+        permissionHeader.addView(permissionTitle,new LinearLayout.LayoutParams(0,-2,1));
+        selectedCount=label("0 selected",11,true,R.color.ss_primary);selectedCount.setPadding(dp(7),dp(4),dp(7),dp(4));selectedCount.setBackground(shape(R.color.ss_blue_soft,R.color.ss_blue_soft,9));permissionHeader.addView(selectedCount,new LinearLayout.LayoutParams(-2,-2));add(setup,permissionHeader,0);
         add(setup,label("Select a student and prepare the categories you want to share. Nothing is transferred yet.",13,false,R.color.ss_text_secondary),4);
         select=button("Loading students…",false);select.setEnabled(false);select.setOnClickListener(v->chooseStudent());add(setup,select,7);
-        for(int n=0;n<labels.length;n++){
-            final int index=n;MaterialCheckBox box=new MaterialCheckBox(this);boxes[n]=box;box.setText(labels[n]);box.setTextSize(14);box.setTextColor(getColor(R.color.ss_text_primary));box.setMinHeight(dp(48));
-            box.setButtonTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{getColor(R.color.ss_primary),getColor(R.color.ss_text_secondary)}));
-            box.setBackground(shape(R.color.ss_surface_soft,R.color.ss_outline,12));box.setPadding(dp(8),0,dp(8),0);box.setChecked(choices[n]);
-            box.setOnCheckedChangeListener((b,checked)->{choices[index]=checked;updateSelection();});add(setup,box,4);
+        int[] icons={R.drawable.ic_study_person,R.drawable.ic_study_book,R.drawable.ic_study_note,R.drawable.ic_study_chart,R.drawable.ic_study_check};
+        int[] fills={0xffe7efff,0xfff3eafd,0xffe4f4f5,0xffe7f4e9,0xfffff1d9};
+        int[] inks={0xff2457c5,0xff7951a4,0xff187c80,0xff24794a,0xffa96d10};
+        boolean single=useSingleColumn();
+        for(int n=0;n<labels.length;){
+            LinearLayout pair=row();pair.setGravity(Gravity.TOP);
+            for(int count=0;count<2&&n<labels.length;count++,n++){
+                if(single&&count==1)break;
+                final int index=n;
+                LinearLayout tile=row();tile.setPadding(dp(7),dp(5),dp(5),dp(5));tile.setMinimumHeight(dp(single||n==4?50:64));tile.setBackground(shape(choices[n]?R.color.ss_blue_soft:R.color.ss_surface_soft,R.color.ss_outline,11));
+                ImageView glyph=new ImageView(this);glyph.setImageResource(icons[n]);glyph.setImageTintList(ColorStateList.valueOf(inks[n]));glyph.setBackground(tintedShape(fills[n],8));glyph.setPadding(dp(5),dp(5),dp(5),dp(5));glyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);tile.addView(glyph,new LinearLayout.LayoutParams(dp(26),dp(26)));
+                MaterialCheckBox box=new MaterialCheckBox(this);boxes[n]=box;box.setText(labels[n]);box.setTextSize(12);box.setTypeface(Typeface.DEFAULT,Typeface.BOLD);box.setTextColor(getColor(R.color.ss_text_primary));box.setMinHeight(dp(44));box.setMinWidth(0);box.setPadding(dp(4),0,0,0);
+                box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);box.setTextDirection(View.TEXT_DIRECTION_LOCALE);box.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);box.setSingleLine(false);box.setButtonTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{getColor(R.color.ss_primary),getColor(R.color.ss_text_secondary)}));box.setChecked(choices[n]);tile.addView(box,new LinearLayout.LayoutParams(0,-2,1));
+                box.setOnCheckedChangeListener((b,checked)->{choices[index]=checked;tile.setBackground(shape(checked?R.color.ss_blue_soft:R.color.ss_surface_soft,R.color.ss_outline,11));updateSelection();});tile.setOnClickListener(v->box.toggle());
+                LinearLayout.LayoutParams tileParams=new LinearLayout.LayoutParams(0,-1,1);if(count>0)tileParams.setMarginStart(dp(6));pair.addView(tile,tileParams);
+                if(n==labels.length-1){n++;break;}
+            }
+            add(setup,pair,6);
         }
         selection=label("",13,true,R.color.ss_primary);add(setup,selection,6);
         add(setup,label("Original scanned PDFs and images are never included in this digital sharing flow.",13,false,R.color.ss_text_secondary),6);
@@ -130,10 +147,13 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
     private void updateSelection(){
         if(selection==null)return;
         int count=0;for(boolean checked:choices)if(checked)count++;
+        if(selectedCount!=null)selectedCount.setText(count+" selected");
         StudentProfileEntity chosen=null;for(StudentProfileEntity p:profiles)if(p.getProfileId()==profileId&&p.getCreatedAt()==profileCreatedAt){chosen=p;break;}
         if(loaded){select.setText(chosen==null?(profiles.isEmpty()?"No students available":"Select student ▾"):chosen.getStudentName()+" ▾");select.setEnabled(!profiles.isEmpty());select.setOnClickListener(v->chooseStudent());}
         selection.setText((chosen==null?"Select a student":chosen.getStudentName())+" • "+count+" categories selected (local only)");
     }
+    private boolean useSingleColumn(){return getResources().getConfiguration().screenWidthDp<340||getResources().getConfiguration().fontScale>1.2f;}
+    private GradientDrawable tintedShape(int fill,int radius){GradientDrawable d=new GradientDrawable();d.setColor(fill);d.setCornerRadius(dp(radius));return d;}
     private void openApp(){
         try{startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage("com.tridev.familyhub"));feedback.setVisibility(View.GONE);}
         catch(ActivityNotFoundException|SecurityException e){feedback.setText("Family Hub is not available on this device.");feedback.setVisibility(View.VISIBLE);}

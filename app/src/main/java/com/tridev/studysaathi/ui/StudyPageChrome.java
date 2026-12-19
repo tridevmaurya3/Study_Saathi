@@ -184,7 +184,7 @@ public final class StudyPageChrome {
         } else if (!parent && row.getChildCount() <= 2) {
             ImageView module = new ImageView(activity);
             module.setImageResource(pageIcon(activity));
-            module.setImageTintList(activity instanceof com.tridev.studysaathi.ConnectedAppsActivity ? null : ColorStateList.valueOf(ink));
+            module.setImageTintList(ColorStateList.valueOf(ink));
             module.setBackground(shape(activity, activity.getColor(R.color.ss_blue_soft), 12, Color.TRANSPARENT));
             module.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
             module.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -197,7 +197,7 @@ public final class StudyPageChrome {
     }
 
     private static int pageIcon(AppCompatActivity activity) {
-        if (activity instanceof com.tridev.studysaathi.ConnectedAppsActivity) return R.drawable.brand_family_hub;
+        if (activity instanceof com.tridev.studysaathi.ConnectedAppsActivity) return R.drawable.ic_digital_study_link;
         if (activity instanceof AskStudySaathiActivity || activity instanceof LearningLabActivity) {
             return R.drawable.ic_study_ai;
         }
