@@ -16,4 +16,10 @@ public class DigitalStudyChangeSyncTest {
         assertFalse(DigitalStudyChangeSync.waiting(WorkInfo.State.FAILED));
         assertFalse(DigitalStudyChangeSync.waiting(WorkInfo.State.CANCELLED));
     }
+    @Test public void cachedScopeIsLimitedToExplicitProfileAndProgressFlags() {
+        assertTrue(DigitalStudyChangeSync.verifiedScopes(false,false).isEmpty());
+        assertEquals(java.util.Collections.singletonList("profile"),DigitalStudyChangeSync.verifiedScopes(true,false));
+        assertEquals(java.util.Collections.singletonList("progress"),DigitalStudyChangeSync.verifiedScopes(false,true));
+        assertEquals(java.util.Arrays.asList("profile","progress"),DigitalStudyChangeSync.verifiedScopes(true,true));
+    }
 }

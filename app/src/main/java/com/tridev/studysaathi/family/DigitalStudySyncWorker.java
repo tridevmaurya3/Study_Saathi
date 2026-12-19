@@ -13,12 +13,14 @@ import com.google.firebase.firestore.*;
 import com.tridev.studysaathi.data.local.database.StudySaathiDatabase;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 /** Explicit opt-in debug sync for verified student profile and learning progress.
  * Every execution revalidates both accounts, current server grant and exact local student.
  */
 public final class DigitalStudySyncWorker extends Worker {
     private static final Object LOCK=new Object();
+    static final Object CAPTURE_LOCK=new Object();
     private static final int MAX_DRAIN=8;
     public DigitalStudySyncWorker(@NonNull Context context,@NonNull WorkerParameters params){super(context,params);}
     static String key(String project,String owner,String link){return "digital-study-"+DigitalStudyTextChunks.digest(project+":"+owner+":"+link);}
@@ -53,28 +55,33 @@ public final class DigitalStudySyncWorker extends Worker {
             if(!project.equals(app.getOptions().getProjectId())||!matches(auth,owner)||!DigitalStudyIntegrationSession.verified(auth))return Result.failure();
             FirebaseFirestore db=FirebaseFirestore.getInstance(app);
             DocumentSnapshot grant=Tasks.await(db.collection("digital_study_links_v1").document(link).get(Source.SERVER),20,TimeUnit.SECONDS);
-            if(!owner.equals(grant.getString("owner_uid")))return Result.failure();
+            if(!owner.equals(grant.getString("owner_uid"))){DigitalStudyChangeSync.forgetVerified(context,getInputData());return Result.failure();}
             try(DigitalStudyOutbox queue=new DigitalStudyOutbox(context)){
-                if("revoked".equals(grant.getString("status"))){queue.discardGrant(project,owner,link);stop(context,project,owner,link);return Result.success();}
+                if("revoked".equals(grant.getString("status"))){stop(context,project,owner,link);queue.discardGrant(project,owner,link);return Result.success();}
                 String student=new DigitalStudyIdentityStore(context).studentId(project+":"+owner,profile,created);
-                if(!"active".equals(grant.getString("status"))||!student.equals(grant.getString("student_id")))return Result.failure();
-                Object raw=grant.get("scopes");if(!(raw instanceof List))return Result.failure();
+                if(!"active".equals(grant.getString("status"))||!student.equals(grant.getString("student_id"))){DigitalStudyChangeSync.forgetVerified(context,getInputData());return Result.failure();}
+                Object raw=grant.get("scopes");if(!(raw instanceof List)){DigitalStudyChangeSync.forgetVerified(context,getInputData());return Result.failure();}
                 List<?> scopes=(List<?>)raw;String recipient=grant.getString("recipient_uid");
-                if(recipient==null||recipient.isEmpty()||recipient.equals(owner)||recipient.contains("/"))return Result.failure();
+                if(recipient==null||recipient.isEmpty()||recipient.equals(owner)||recipient.contains("/")){DigitalStudyChangeSync.forgetVerified(context,getInputData());return Result.failure();}
                 DocumentSnapshot pointer=Tasks.await(db.collection("digital_study_owners_v1").document(owner).collection("students").document(student).collection("access").document(recipient).get(Source.SERVER),20,TimeUnit.SECONDS);
-                if(!link.equals(pointer.getString("link_code")))return Result.failure();
+                if(!link.equals(pointer.getString("link_code"))){DigitalStudyChangeSync.forgetVerified(context,getInputData());return Result.failure();}
                 if(isStopped()||!matches(auth,owner)||!matches(FirebaseAuth.getInstance(),defaultUid))return Result.failure();
-                if(!capture(context,queue,project,owner,link,student,profile,created,scopes))return Result.failure();
+                DigitalStudyChangeSync.rememberVerified(context,getInputData(),student,scopes);
+                synchronized(CAPTURE_LOCK){
+                    if(!capture(context,project,owner,student,profile,created,scopes,
+                            () -> isStopped()||!matches(auth,owner)||!matches(FirebaseAuth.getInstance(),defaultUid),
+                            (record,table,row) -> {queue.capture(project,owner,link,student,record,"",table,row);return true;}))return Result.failure();
+                }
                 DigitalStudyOutboxRunner runner=new DigitalStudyOutboxRunner(app,queue);
                 for(int i=0;i<MAX_DRAIN&&!isStopped();i++){
                     if(!matches(auth,owner)||!matches(FirebaseAuth.getInstance(),defaultUid))return Result.failure();
                     DigitalStudyOutboxRunner.Result result=runner.drainOne(owner,link);
-                    if(result==DigitalStudyOutboxRunner.Result.NOTHING_DUE)return Result.success();
-                    if(result==DigitalStudyOutboxRunner.Result.RETRY_PENDING)return Result.retry();
+                    if(result==DigitalStudyOutboxRunner.Result.NOTHING_DUE)return queue.hasRetryableHead(project,owner,link)?Result.retry():Result.success();
+                    if(result==DigitalStudyOutboxRunner.Result.RETRY_PENDING&&Thread.currentThread().isInterrupted())return Result.retry();
                     if(result==DigitalStudyOutboxRunner.Result.ACCOUNT_UNAVAILABLE)return Result.failure();
                     // A blocked record does not prevent independent permitted records from draining.
                 }
-                return !isStopped() && queue.next(project,owner,link,System.currentTimeMillis()) != null
+                return !isStopped() && queue.hasRetryableHead(project,owner,link)
                         ? Result.retry() : Result.success();
             }
         }catch(InterruptedException e){Thread.currentThread().interrupt();return Result.retry();}
@@ -82,33 +89,34 @@ public final class DigitalStudySyncWorker extends Worker {
             Throwable cause=e instanceof java.util.concurrent.ExecutionException&&e.getCause()!=null?e.getCause():e;
             if(cause instanceof FirebaseFirestoreException){
                 FirebaseFirestoreException.Code c=((FirebaseFirestoreException)cause).getCode();
-                if(c==FirebaseFirestoreException.Code.PERMISSION_DENIED||c==FirebaseFirestoreException.Code.UNAUTHENTICATED)return Result.failure();
+                if(c==FirebaseFirestoreException.Code.PERMISSION_DENIED||c==FirebaseFirestoreException.Code.UNAUTHENTICATED){DigitalStudyChangeSync.forgetVerified(context,getInputData());return Result.failure();}
             }
             return cause instanceof IllegalArgumentException||cause instanceof IllegalStateException?Result.failure():Result.retry();
         }
     }
+    interface SnapshotSink { boolean put(String record,String table,Map<String,Object> row); }
     /** Query only known digital columns for the still-existing local identity; no scan path or BLOB is selected. */
-    private boolean capture(Context c,DigitalStudyOutbox queue,String project,String owner,String link,String student,long profile,long created,List<?> scopes){
+    static boolean capture(Context c,String project,String owner,String student,long profile,long created,List<?> scopes,BooleanSupplier stopped,SnapshotSink sink){
         SupportSQLiteDatabase db=StudySaathiDatabase.getInstance(c).getOpenHelper().getReadableDatabase();
         Object[] args={profile,created};DigitalStudyIdentityStore ids=new DigitalStudyIdentityStore(c);
         String namespace=project+":"+owner;
         try(Cursor row=db.query("SELECT student_name,education_board,student_class,study_medium,explanation_language,is_active FROM student_profiles WHERE profile_id=? AND created_at=?",args)){
-            if(!row.moveToFirst())return false;
+            if(stopped.getAsBoolean()||!row.moveToFirst())return false;
             if(scopes.contains("profile")){
                 String record=ids.recordId(namespace,student,"student_profiles","profile");
-                queue.capture(project,owner,link,student,record,"","student_profiles",map(row,null));
+                if(!sink.put(record,"student_profiles",map(row,null)))return false;
             }
         }
         if(scopes.contains("progress")){
             try(Cursor row=db.query("SELECT p.progress_key,p.education_board,p.student_class,p.subject_name,p.chapter_title,p.progress_percent,p.is_completed,p.last_studied_at,p.completed_at FROM lesson_progress p JOIN student_profiles s ON s.profile_id=p.profile_id WHERE s.profile_id=? AND s.created_at=? ORDER BY p.progress_key",args)){
-                while(row.moveToNext()&&!isStopped()){
+                while(row.moveToNext()&&!stopped.getAsBoolean()){
                     String source=row.getString(0);if(source==null||source.isEmpty())continue;
                     String record=ids.recordId(namespace,student,"lesson_progress",source);
-                    queue.capture(project,owner,link,student,record,"","lesson_progress",map(row,"progress_key"));
+                    if(!sink.put(record,"lesson_progress",map(row,"progress_key")))return false;
                 }
             }
         }
-        return !isStopped();
+        return !stopped.getAsBoolean();
     }
     private static Map<String,Object> map(Cursor cursor,String excluded){
         Map<String,Object> row=new HashMap<>();

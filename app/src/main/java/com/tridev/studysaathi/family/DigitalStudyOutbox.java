@@ -64,7 +64,7 @@ public final class DigitalStudyOutbox extends SQLiteOpenHelper {
             long revision=0;String oldHash="";
             try(Cursor c=db.query("digital_receipts",new String[]{"revision","hash"},RECORD,key,null,null,null)){if(c.moveToFirst()){revision=c.getLong(0);oldHash=c.getString(1);}}
             boolean pending;
-            try(Cursor c=db.query(TABLE,new String[]{"seq"},RECORD,key,null,null,null,"1")){pending=c.moveToFirst();}
+            try(Cursor c=db.query(TABLE,new String[]{"seq","link"},RECORD,key,null,null,"seq DESC","1")){pending=c.moveToFirst();if(pending&&!link.equals(c.getString(1)))return -2;}
             if(!pending&&hash.equals(oldHash))return -1;
             return enqueue(project,owner,link,student,recordId,parentId,table,projected,false,revision);
         }
@@ -145,6 +145,15 @@ public final class DigitalStudyOutbox extends SQLiteOpenHelper {
                     new String[]{project,owner,link,Long.toString(now)})){
                 return c.moveToFirst()?new Entry(c):null;
             }
+        }
+    }
+    /** A future retry is still pending, but blocked records and their successors are not.
+     * Prevent a network worker treating a backoff window as an empty queue. */
+    boolean hasRetryableHead(String project,String owner,String link) {
+        synchronized(LOCK){
+            try(Cursor c=getReadableDatabase().rawQuery(
+                    "SELECT 1 FROM digital_outbox q WHERE q.project=? AND q.owner=? AND q.link=? AND q.blocked=0 AND NOT EXISTS (SELECT 1 FROM digital_outbox p WHERE p.project=q.project AND p.owner=q.owner AND p.student=q.student AND p.record_id=q.record_id AND p.seq<q.seq) LIMIT 1",
+                    new String[]{project,owner,link})){return c.moveToFirst();}
         }
     }
     /** Remove exactly the acknowledged operation; update only its immediate successor. */

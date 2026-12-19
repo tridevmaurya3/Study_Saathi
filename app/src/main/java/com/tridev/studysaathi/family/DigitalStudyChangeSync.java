@@ -14,6 +14,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.function.BooleanSupplier;
 import java.util.Set;
 import java.util.concurrent.*;
 
@@ -44,23 +46,113 @@ public final class DigitalStudyChangeSync {
         synchronized (LOCK) {
             File dir = directory(c);
             if (!dir.isDirectory() && !dir.mkdirs()) throw new IllegalStateException("Cannot store event consent");
-            AtomicFile entry = new AtomicFile(file(c, key));
-            FileOutputStream out = null;
             try {
-                JSONObject json = new JSONObject();
-                for (String field : new String[]{"project", "owner", "default_uid", "link"})
-                    json.put(field, data.getString(field));
-                json.put("profile", data.getLong("profile", -1));
-                json.put("created", data.getLong("created", -1));
-                out = entry.startWrite();
-                out.write(json.toString().getBytes(StandardCharsets.UTF_8));
-                entry.finishWrite(out);
+                write(file(c, key), identity(data));
             } catch (Exception e) {
-                if (out != null) entry.failWrite(out);
                 throw new IllegalStateException("Cannot persist event consent", e);
             }
         }
         start(c, false);
+    }
+
+    private static JSONObject identity(Data data) throws Exception {
+        JSONObject json = new JSONObject();
+        for (String field : new String[]{"project", "owner", "default_uid", "link"})
+            json.put(field, data.getString(field));
+        json.put("profile", data.getLong("profile", -1));
+        json.put("created", data.getLong("created", -1));
+        return json;
+    }
+
+    private static JSONObject readJson(File entry) throws Exception {
+        return new JSONObject(new String(new AtomicFile(entry).readFully(), StandardCharsets.UTF_8));
+    }
+
+    private static void write(File entry, JSONObject json) throws Exception {
+        AtomicFile atomic = new AtomicFile(entry);
+        FileOutputStream out = null;
+        try {
+            out = atomic.startWrite();
+            out.write(json.toString().getBytes(StandardCharsets.UTF_8));
+            atomic.finishWrite(out);
+        } catch (Exception e) {
+            if (out != null) atomic.failWrite(out);
+            throw e;
+        }
+    }
+
+    /** Cached server-verified scope is only a local staging hint; never authorizes publication.
+     * A missing/paused subscription is not recreated by an in-flight network worker. */
+    static void rememberVerified(Context c, Data data, String student, List<?> scopes) {
+        synchronized (LOCK) {
+            try {
+                File entry = file(c, DigitalStudySyncWorker.key(data.getString("project"), data.getString("owner"), data.getString("link")));
+                if (!entry.exists() || !read(entry).equals(data) || !matches(c, data)) return;
+                JSONObject existing = readJson(entry);
+                if (student.equals(existing.optString("verified_student", "")) &&
+                        scopes.contains("profile") == existing.optBoolean("verified_profile") &&
+                        scopes.contains("progress") == existing.optBoolean("verified_progress")) return;
+                JSONObject json = identity(data);
+                json.put("verified_student", student);
+                json.put("verified_profile", scopes.contains("profile"));
+                json.put("verified_progress", scopes.contains("progress"));
+                write(entry, json);
+            } catch (Exception ignored) {
+                // No cached authorization: online worker remains authoritative.
+            }
+        }
+    }
+
+    static void forgetVerified(Context c, Data data) {
+        synchronized (LOCK) {
+            try {
+                File entry = file(c, DigitalStudySyncWorker.key(data.getString("project"), data.getString("owner"), data.getString("link")));
+                if (entry.exists() && read(entry).equals(data)) write(entry, identity(data));
+            } catch (Exception ignored) { }
+        }
+    }
+
+    /** Load only an exact, previously verified subscription. No network call or remote write. */
+    static boolean captureLocal(Context c, Data data, BooleanSupplier stopped) throws Exception {
+        synchronized (DigitalStudySyncWorker.CAPTURE_LOCK) {
+            String project = data.getString("project"), owner = data.getString("owner"), link = data.getString("link");
+            File entry = file(c, DigitalStudySyncWorker.key(project, owner, link));
+            String student;
+            List<String> scopes;
+            synchronized (LOCK) {
+                if (stopped.getAsBoolean() || !entry.exists() || !read(entry).equals(data) || !matches(c, data)) return true;
+                JSONObject proof = readJson(entry);
+                student = proof.optString("verified_student", "");
+                scopes = verifiedScopes(proof.optBoolean("verified_profile"), proof.optBoolean("verified_progress"));
+            }
+            if (!DigitalStudyPairingRepository.validId(student) || scopes.isEmpty()) return true;
+            long profile = data.getLong("profile", -1), created = data.getLong("created", -1);
+            if (!student.equals(new DigitalStudyIdentityStore(c).studentId(project + ":" + owner, profile, created))) return true;
+            try (DigitalStudyOutbox queue = new DigitalStudyOutbox(c)) {
+                return DigitalStudySyncWorker.capture(c, project, owner, student, profile, created, scopes,
+                        () -> stopped.getAsBoolean() || !matches(c, data),
+                        (record, table, row) -> {
+                            // Hold the consent lock only for one snapshot. Pause can interrupt a bulk scan.
+                            synchronized (LOCK) {
+                                try {
+                                    if (stopped.getAsBoolean() || !entry.exists() || !read(entry).equals(data) || !matches(c, data)) return false;
+                                    JSONObject current = readJson(entry);
+                                    if (!student.equals(current.optString("verified_student", "")) ||
+                                            !scopes.equals(verifiedScopes(current.optBoolean("verified_profile"), current.optBoolean("verified_progress")))) return false;
+                                } catch (Exception e) { return false; }
+                                queue.capture(project, owner, link, student, record, "", table, row);
+                                return true;
+                            }
+                        });
+            }
+        }
+    }
+
+    static List<String> verifiedScopes(boolean profile, boolean progress) {
+        List<String> scopes = new ArrayList<>();
+        if (profile) scopes.add("profile");
+        if (progress) scopes.add("progress");
+        return scopes;
     }
 
     static void disable(Context c, String key) {
@@ -105,13 +197,16 @@ public final class DigitalStudyChangeSync {
 
     private static void changed(Context c) {
         synchronized (LOCK) {
-            if (pending != null) pending.cancel(false);
-            pending = EVENTS.schedule(() -> refresh(c), DEBOUNCE_MS, TimeUnit.MILLISECONDS);
+            if (pending != null && !pending.isDone()) return;
+            pending = EVENTS.schedule(() -> {
+                synchronized (LOCK) { pending = null; }
+                refresh(c);
+            }, DEBOUNCE_MS, TimeUnit.MILLISECONDS);
         }
     }
 
     private static Data read(File entry) throws Exception {
-        JSONObject json = new JSONObject(new String(new AtomicFile(entry).readFully(), StandardCharsets.UTF_8));
+        JSONObject json = readJson(entry);
         String project = json.getString("project"), owner = json.getString("owner"), link = json.getString("link");
         String host = json.getString("default_uid");
         long profile = json.getLong("profile"), created = json.getLong("created");
@@ -138,6 +233,18 @@ public final class DigitalStudyChangeSync {
         return state == WorkInfo.State.ENQUEUED || state == WorkInfo.State.BLOCKED;
     }
 
+    private static void enqueueCapture(Context c, File entry, Data data, WorkManager manager, String key) throws Exception {
+        String unique = key + "-capture";
+        for (WorkInfo job : manager.getWorkInfosForUniqueWork(unique).get(5, TimeUnit.SECONDS))
+            if (waiting(job.getState())) return;
+        synchronized (LOCK) {
+            if (!entry.exists() || !read(entry).equals(data) || !matches(c, data)) return;
+            manager.enqueueUniqueWork(unique, ExistingWorkPolicy.APPEND_OR_REPLACE,
+                    new OneTimeWorkRequest.Builder(DigitalStudyCaptureWorker.class).setInputData(data)
+                            .addTag(key).addTag("digital-study-integration").build());
+        }
+    }
+
     private static void refresh(Context c) {
         for (File entry : entries(c)) {
             try {
@@ -146,6 +253,9 @@ public final class DigitalStudyChangeSync {
                 if (!matches(c, data)) continue;
                 String key = entry.getName(), unique = key + "-event";
                 WorkManager manager = WorkManager.getInstance(c);
+                try { enqueueCapture(c, entry, data, manager, key); }
+                catch (InterruptedException e) { throw e; }
+                catch (Exception ignored) { /* Network wakeup must still be scheduled. */ }
                 List<WorkInfo> jobs = manager.getWorkInfosForUniqueWork(unique).get(5, TimeUnit.SECONDS);
                 boolean queued = false;
                 for (WorkInfo job : jobs) {

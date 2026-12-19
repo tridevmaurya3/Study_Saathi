@@ -28,3 +28,30 @@ No claim of device-level instant delivery is made.
 Validation: JVM test checks waiting/running/terminal event policy; actual instrumented
 Room, restart, offline, multiple-grant and two-device tests must be performed with the
 dedicated synthetic test project before this phase is considered complete.
+
+
+## Reliability follow-up: network-independent staging
+
+Once an active server grant, exact local student and recipient access pointer have
+been revalidated by the network worker, its explicit profile/progress scope is
+cached in the existing private no-backup subscription. This is only permission
+to stage local digital snapshots, not to send data. A separate unconstrained
+WorkManager capture job executes on Room events and restart recovery, including
+when offline. Every upload still requires current online grant and pointer checks.
+An old subscription without cached proof must first complete online verification.
+
+Local and online captures serialize, and each local snapshot checks the same consent
+before enqueue; pause/sign-out removes consent, and confirmed revocation cancels
+capture before purging pending copies. Repeated events use a bounded 1.5-second
+coalescing window instead of indefinitely postponing work during continuous edits.
+A future retry remains pending and other due records may drain. Canonical records
+already queued under a different grant are deferred rather than reassigned or
+blocking unrelated records; the periodic reconciliation retries after prior entries
+clear. No automatic revision adoption or conflict override is introduced.
+
+No Room/outbox schema change, release enablement, Firebase rule change, new UI,
+source deletion propagation or full edit-history guarantee. Short intermediate
+edits inside a coalescing window, process termination before capture, and raw SQLite
+writes may still only reconcile the latest committed state. Actual device coverage
+is pending; added JVM scope and Android SQLite tests cover the staging policy,
+FIFO persistence, retry-head and grant-isolation edge cases.

@@ -76,4 +76,41 @@ public class DigitalStudyOutboxTest {
         queue.failed(next(),false,100);
         assertEquals(1,queue.summary(PROJECT,OWNER,LINK).blocked);
     }
+    @Test public void backoffKeepsRetryableHeadButBlockedChainDoesNotRetry(){
+        add(OWNER,RECORD,"A",0);
+        queue.failed(next(),true,100);
+        assertNull(queue.next(PROJECT,OWNER,LINK,101));
+        assertTrue(queue.hasRetryableHead(PROJECT,OWNER,LINK));
+        queue.failed(next(),false,10100);
+        add(OWNER,RECORD,"B",0);
+        assertFalse(queue.hasRetryableHead(PROJECT,OWNER,LINK));
+        add(OWNER,OTHER_RECORD,"C",0);
+        assertTrue(queue.hasRetryableHead(PROJECT,OWNER,LINK));
+        assertFalse(queue.hasRetryableHead("different",OWNER,LINK));
+    }
+
+    @Test public void otherGrantDoesNotReplacePendingCanonicalSnapshot() throws Exception {
+        String otherLink="55555555555555555555555555555555";
+        add(OWNER,RECORD,"A",0);
+        Map<String,Object> changed=new HashMap<>();changed.put("student_name","B");
+        assertEquals(-2,queue.capture(PROJECT,OWNER,otherLink,STUDENT,RECORD,"","student_profiles",changed));
+        assertEquals("A",next().row().get("student_name"));
+        assertEquals(0,queue.summary(PROJECT,OWNER,otherLink).pending);
+        assertTrue(queue.capture(PROJECT,OWNER,otherLink,STUDENT,OTHER_RECORD,"","student_profiles",changed)>0);
+        queue.acknowledge(next(),1);
+        assertTrue(queue.capture(PROJECT,OWNER,otherLink,STUDENT,RECORD,"","student_profiles",changed)>0);
+        assertEquals(2,queue.summary(PROJECT,OWNER,otherLink).pending);
+    }
+
+    @Test public void offlineSnapshotsRetainOrderThroughReopen() throws Exception {
+        Map<String,Object> row=new HashMap<>();row.put("student_name","A");
+        queue.capture(PROJECT,OWNER,LINK,STUDENT,RECORD,"","student_profiles",row);
+        row.put("student_name","B");
+        queue.capture(PROJECT,OWNER,LINK,STUDENT,RECORD,"","student_profiles",row);
+        queue.close();queue=new DigitalStudyOutbox(context,file);
+        assertEquals("A",next().row().get("student_name"));
+        queue.acknowledge(next(),1);
+        assertEquals("B",next().row().get("student_name"));
+        assertEquals(1,next().expectedRevision);
+    }
 }
