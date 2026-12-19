@@ -24,7 +24,7 @@ public final class DigitalStudyOutbox extends SQLiteOpenHelper {
         this(context, new File(context.getNoBackupFilesDir(), "digital_study_outbox_v1.db"));
     }
     DigitalStudyOutbox(Context context, File file) {
-        super(context.getApplicationContext(), file.getAbsolutePath(), null, 2);
+        super(context.getApplicationContext(), file.getAbsolutePath(), null, 3);
     }
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE digital_outbox (seq INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL, owner TEXT NOT NULL, link TEXT NOT NULL, student TEXT NOT NULL, record_id TEXT NOT NULL, parent_id TEXT NOT NULL, table_name TEXT NOT NULL, payload TEXT NOT NULL, deleted INTEGER NOT NULL, expected INTEGER NOT NULL, failures INTEGER NOT NULL DEFAULT 0, retry_at INTEGER NOT NULL DEFAULT 0, blocked INTEGER NOT NULL DEFAULT 0)");
@@ -32,12 +32,43 @@ public final class DigitalStudyOutbox extends SQLiteOpenHelper {
         createReceipts(db);
     }
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        if(oldVersion==1&&newVersion==2){createReceipts(db);return;}
+        if (oldVersion==1 && newVersion==3) {createReceipts(db);return;}
+        if (oldVersion==2 && newVersion==3) {
+            // Legacy receipts retain their revision/hash; hierarchy metadata was not
+            // recorded previously, so never fabricate a parent for an old receipt.
+            db.execSQL("ALTER TABLE digital_receipts ADD COLUMN table_name TEXT");
+            db.execSQL("ALTER TABLE digital_receipts ADD COLUMN parent_id TEXT");
+            return;
+        }
         throw new IllegalStateException("Outbox migration required");
     }
     private static void createReceipts(SQLiteDatabase db){
-        db.execSQL("CREATE TABLE IF NOT EXISTS digital_receipts (project TEXT NOT NULL, owner TEXT NOT NULL, student TEXT NOT NULL, record_id TEXT NOT NULL, link TEXT NOT NULL, revision INTEGER NOT NULL, hash TEXT NOT NULL, sent_at INTEGER NOT NULL, PRIMARY KEY(project,owner,student,record_id))");
+        db.execSQL("CREATE TABLE IF NOT EXISTS digital_receipts (project TEXT NOT NULL, owner TEXT NOT NULL, student TEXT NOT NULL, record_id TEXT NOT NULL, link TEXT NOT NULL, revision INTEGER NOT NULL, hash TEXT NOT NULL, sent_at INTEGER NOT NULL, table_name TEXT, parent_id TEXT, PRIMARY KEY(project,owner,student,record_id))");
     }
+    private static final class Receipt {
+        final long revision;
+        final String hash, table, parent;
+        Receipt(Cursor c) {
+            revision=c.getLong(0);hash=c.getString(1);table=c.getString(2);parent=c.getString(3);
+        }
+        void requireMapping(String expectedTable,String expectedParent) {
+            if (table==null && parent==null) {
+                // Only the original profile/progress pilot was active before v3.
+                // Its IDs are separately mapped by table and both are root records.
+                if (expectedParent.isEmpty() && ("student_profiles".equals(expectedTable)
+                        || "lesson_progress".equals(expectedTable))) return;
+                throw new IllegalStateException("Legacy receipt has no verified hierarchy");
+            }
+            if (!expectedTable.equals(table)||!expectedParent.equals(parent))
+                throw new IllegalStateException("Acknowledged record mapping mismatch");
+        }
+    }
+
+    private static Receipt receipt(SQLiteDatabase db,String[] key) {
+        try(Cursor c=db.query("digital_receipts",new String[]{"revision","hash","table_name","parent_id"},
+                RECORD,key,null,null,null)) {return c.moveToFirst()?new Receipt(c):null;}
+    }
+
     public static final class Summary {
         public final int pending,blocked;public final long lastSent;
         Summary(int pending,int blocked,long lastSent){this.pending=pending;this.blocked=blocked;this.lastSent=lastSent;}
@@ -56,13 +87,16 @@ public final class DigitalStudyOutbox extends SQLiteOpenHelper {
      * Never adopt an unknown remote revision or overwrite a conflicting record.
      */
     long capture(String project,String owner,String link,String student,String recordId,String parentId,String table,Map<String,?> row){
+        requireIdentity(project,owner,link,student,recordId,parentId,table,0);
         Map<String,Object> projected=DigitalStudyExportPolicy.project(table,row);
         if(projected.isEmpty())throw new IllegalArgumentException("No digital fields");
         String hash=DigitalStudyTextChunks.digest(new JSONObject(new TreeMap<>(projected)).toString());
         synchronized(LOCK){
             SQLiteDatabase db=getReadableDatabase();String[] key={project,owner,student,recordId};
-            long revision=0;String oldHash="";
-            try(Cursor c=db.query("digital_receipts",new String[]{"revision","hash"},RECORD,key,null,null,null)){if(c.moveToFirst()){revision=c.getLong(0);oldHash=c.getString(1);}}
+            Receipt acknowledged=receipt(db,key);
+            if(acknowledged!=null)acknowledged.requireMapping(table,parentId);
+            long revision=acknowledged==null?0:acknowledged.revision;
+            String oldHash=acknowledged==null?"":acknowledged.hash;
             boolean pending;
             try(Cursor c=db.query(TABLE,new String[]{"seq","link"},RECORD,key,null,null,"seq DESC","1")){pending=c.moveToFirst();if(pending&&!link.equals(c.getString(1)))return -2;}
             if(!pending&&hash.equals(oldHash))return -1;
@@ -72,28 +106,31 @@ public final class DigitalStudyOutbox extends SQLiteOpenHelper {
     /** Queue a tombstone only for a locally known canonical record. Immutable queued
      * predecessors must be acknowledged first; an unknown revision is never adopted. */
     long captureDeletion(String project,String owner,String link,String student,String recordId,String table) {
+        return captureDeletion(project,owner,link,student,recordId,"",table);
+    }
+    long captureDeletion(String project,String owner,String link,String student,String recordId,String parentId,String table) {
+        requireIdentity(project,owner,link,student,recordId,parentId,table,0);
         synchronized(LOCK){
             SQLiteDatabase db=getReadableDatabase();
             String[] key={project,owner,student,recordId};
-            long revision=0;
-            String hash="";
-            try(Cursor c=db.query("digital_receipts",new String[]{"revision","hash"},RECORD,key,null,null,null)){
-                if(c.moveToFirst()){revision=c.getLong(0);hash=c.getString(1);}
-            }
+            Receipt acknowledged=receipt(db,key);
+            if(acknowledged!=null)acknowledged.requireMapping(table,parentId);
+            long revision=acknowledged==null?0:acknowledged.revision;
+            String hash=acknowledged==null?"":acknowledged.hash;
             Entry predecessor=null;
             try(Cursor c=db.query(TABLE,null,RECORD,key,null,null,"seq DESC","1")){
                 if(c.moveToFirst())predecessor=new Entry(c);
             }
             if(predecessor!=null){
                 if(!link.equals(predecessor.link))return -2;
-                if(!table.equals(predecessor.table)||!predecessor.parentId.isEmpty())
+                if(!table.equals(predecessor.table)||!parentId.equals(predecessor.parentId))
                     throw new IllegalStateException("Deletion mapping mismatch");
                 if(predecessor.deleted)return predecessor.seq;
                 // Its acknowledged revision will be inherited, even if this is an unsent creation.
-                return enqueue(project,owner,link,student,recordId,"",table,java.util.Collections.emptyMap(),true,revision);
+                return enqueue(project,owner,link,student,recordId,parentId,table,java.util.Collections.emptyMap(),true,revision);
             }
             if(revision<1||DigitalStudyTextChunks.digest("").equals(hash))return -1;
-            return enqueue(project,owner,link,student,recordId,"",table,java.util.Collections.emptyMap(),true,revision);
+            return enqueue(project,owner,link,student,recordId,parentId,table,java.util.Collections.emptyMap(),true,revision);
         }
     }
     public static final class Entry {
@@ -122,18 +159,30 @@ public final class DigitalStudyOutbox extends SQLiteOpenHelper {
         }
         String[] recordArgs(){return new String[]{project,owner,student,recordId};}
     }
+    private static void requireIdentity(String project,String owner,String link,String student,String recordId,
+                                        String parentId,String table,long expectedRevision) {
+        if(project==null||project.isEmpty()||owner==null||owner.isEmpty()||owner.contains("/")
+                ||!DigitalStudyPairingRepository.validId(link)||!DigitalStudyPairingRepository.validId(student)
+                ||!DigitalStudyPairingRepository.validId(recordId)||parentId==null||recordId.equals(parentId)
+                ||(!parentId.isEmpty()&&!DigitalStudyPairingRepository.validId(parentId))
+                ||DigitalStudyExportPolicy.scopeFor(table).isEmpty()||expectedRevision<0
+                ||requiresParent(table)==parentId.isEmpty())
+            throw new IllegalArgumentException("Invalid queued identity");
+    }
+    private static boolean requiresParent(String table) {
+        switch(table) {
+            case "school_subjects": case "school_books": case "school_book_chapters":
+            case "school_book_chapter_contents": case "school_book_chapter_pages": return true;
+            default: return false;
+        }
+    }
     /** Queue an immutable snapshot only; an edit during upload becomes a separate FIFO entry.
      * expectedRevision is the last verified remote revision for the first queued operation.
      * A subsequent operation inherits its predecessor's acknowledged server revision.
      */
     public long enqueue(String project,String owner,String link,String student,String recordId,
                         String parentId,String table,Map<String,?> row,boolean deleted,long expectedRevision) {
-        if(project==null||project.isEmpty()||owner==null||owner.isEmpty()||owner.contains("/")
-                ||!DigitalStudyPairingRepository.validId(link)||!DigitalStudyPairingRepository.validId(student)
-                ||!DigitalStudyPairingRepository.validId(recordId)||parentId==null||recordId.equals(parentId)
-                ||(!parentId.isEmpty()&&!DigitalStudyPairingRepository.validId(parentId))
-                ||DigitalStudyExportPolicy.scopeFor(table).isEmpty()||expectedRevision<0)
-            throw new IllegalArgumentException("Invalid queued identity");
+        requireIdentity(project,owner,link,student,recordId,parentId,table,expectedRevision);
         String payload="";
         if(!deleted){
             Map<String,Object> projected=DigitalStudyExportPolicy.project(table,row);
@@ -145,6 +194,8 @@ public final class DigitalStudyOutbox extends SQLiteOpenHelper {
         synchronized(LOCK){
             SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
             try{
+                Receipt acknowledged=receipt(db,key);
+                if(acknowledged!=null)acknowledged.requireMapping(table,parentId);
                 boolean predecessor=false;
                 try(Cursor c=db.query(TABLE,null,RECORD,key,null,null,"seq DESC","1")){
                     if(c.moveToFirst()){
@@ -154,6 +205,8 @@ public final class DigitalStudyOutbox extends SQLiteOpenHelper {
                         if(e.deleted==deleted && e.payload.equals(payload)){db.setTransactionSuccessful();return e.seq;}
                     }
                 }
+                if(!predecessor&&acknowledged!=null&&expectedRevision!=acknowledged.revision)
+                    throw new IllegalStateException("Queued revision differs from acknowledged revision");
                 if(deleted&&!predecessor&&expectedRevision==0)
                     throw new IllegalArgumentException("No published or pending record");
                 ContentValues v=new ContentValues();
@@ -190,7 +243,7 @@ public final class DigitalStudyOutbox extends SQLiteOpenHelper {
             SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
             try{
                 if(db.delete(TABLE,"seq=? AND "+RECORD,new String[]{Long.toString(e.seq),e.project,e.owner,e.student,e.recordId})==1){
-                    ContentValues receipt=new ContentValues();receipt.put("project",e.project);receipt.put("owner",e.owner);receipt.put("student",e.student);receipt.put("record_id",e.recordId);receipt.put("link",e.link);receipt.put("revision",revision);receipt.put("hash",DigitalStudyTextChunks.digest(e.payload));receipt.put("sent_at",System.currentTimeMillis());
+                    ContentValues receipt=new ContentValues();receipt.put("project",e.project);receipt.put("owner",e.owner);receipt.put("student",e.student);receipt.put("record_id",e.recordId);receipt.put("link",e.link);receipt.put("revision",revision);receipt.put("hash",DigitalStudyTextChunks.digest(e.payload));receipt.put("sent_at",System.currentTimeMillis());receipt.put("table_name",e.table);receipt.put("parent_id",e.parentId);
                     if(db.insertWithOnConflict("digital_receipts",null,receipt,SQLiteDatabase.CONFLICT_REPLACE)==-1)throw new IllegalStateException("Receipt not stored");
                     try(Cursor c=db.query(TABLE,new String[]{"seq"},RECORD,e.recordArgs(),null,null,"seq ASC","1")){
                         if(c.moveToFirst()){

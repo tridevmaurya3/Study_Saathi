@@ -147,4 +147,112 @@ public class DigitalStudyOutboxTest {
         assertEquals(0,queue.summary(PROJECT,OWNER,otherLink).pending);
         assertEquals(-1,queue.captureDeletion(PROJECT,OTHER,LINK,STUDENT,RECORD,"student_profiles"));
     }
+
+    private static final String PARENT="66666666666666666666666666666666";
+    private static final String WRONG_PARENT="77777777777777777777777777777777";
+    private Map<String,Object> bookRow(String title) {
+        Map<String,Object> row=new HashMap<>();row.put("book_title",title);return row;
+    }
+
+    @Test public void childTombstonePreservesParentAndRevisionAcrossRestart() throws Exception {
+        queue.capture(PROJECT,OWNER,LINK,STUDENT,RECORD,PARENT,"school_books",bookRow("Math"));
+        long tombstone=queue.captureDeletion(PROJECT,OWNER,LINK,STUDENT,RECORD,PARENT,"school_books");
+        assertEquals(tombstone,queue.captureDeletion(PROJECT,OWNER,LINK,STUDENT,RECORD,PARENT,"school_books"));
+        assertEquals(PARENT,next().parentId);
+        queue.acknowledge(next(),1);
+        queue.close();queue=new DigitalStudyOutbox(context,file);
+        assertEquals(tombstone,next().seq);
+        assertEquals(PARENT,next().parentId);
+        assertEquals(1,next().expectedRevision);
+        assertTrue(next().deleted);
+        queue.acknowledge(next(),2);
+        assertEquals(-1,queue.captureDeletion(PROJECT,OWNER,LINK,STUDENT,RECORD,PARENT,"school_books"));
+        queue.capture(PROJECT,OWNER,LINK,STUDENT,RECORD,PARENT,"school_books",bookRow("Math"));
+        assertEquals(2,next().expectedRevision);assertFalse(next().deleted);
+    }
+
+    @Test public void wrongParentCannotDeduplicateOrTombstoneAcknowledgedChild() {
+        queue.capture(PROJECT,OWNER,LINK,STUDENT,RECORD,PARENT,"school_books",bookRow("Math"));
+        queue.acknowledge(next(),1);
+        assertEquals(-1,queue.capture(PROJECT,OWNER,LINK,STUDENT,RECORD,PARENT,"school_books",bookRow("Math")));
+        try {
+            queue.capture(PROJECT,OWNER,LINK,STUDENT,RECORD,WRONG_PARENT,"school_books",bookRow("Math"));
+            fail("Same payload must not mask a parent conflict");
+        } catch (IllegalStateException expected) {}
+        try {
+            queue.captureDeletion(PROJECT,OWNER,LINK,STUDENT,RECORD,WRONG_PARENT,"school_books");
+            fail("Wrong parent must not be allowed to delete a record");
+        } catch (IllegalStateException expected) {}
+        assertNull(next());
+        assertTrue(queue.captureDeletion(PROJECT,OWNER,LINK,STUDENT,RECORD,PARENT,"school_books")>0);
+        assertEquals(PARENT,next().parentId);
+    }
+
+    @Test public void acknowledgedParentCannotBeReplacedWithAnotherRecordType() {
+        queue.capture(PROJECT,OWNER,LINK,STUDENT,RECORD,PARENT,"school_books",bookRow("Math"));
+        queue.acknowledge(next(),1);
+        try {
+            queue.captureDeletion(PROJECT,OWNER,LINK,STUDENT,RECORD,PARENT,"school_subjects");
+            fail("Table mapping must be immutable");
+        } catch (IllegalStateException expected) {}
+        assertNull(next());
+    }
+
+    @Test public void childRequiresParentAndRootCannotHaveOne() {
+        try {
+            queue.capture(PROJECT,OWNER,LINK,STUDENT,RECORD,"","school_books",bookRow("Math"));
+            fail("Missing book parent");
+        } catch (IllegalArgumentException expected) {}
+        try {
+            queue.capture(PROJECT,OWNER,LINK,STUDENT,RECORD,PARENT,"student_profiles",
+                java.util.Collections.singletonMap("student_name","A"));
+            fail("Unexpected root parent");
+        } catch (IllegalArgumentException expected) {}
+        assertNull(next());
+    }
+
+    private void createLegacy(int version) {
+        queue.close();
+        try(SQLiteDatabase db=SQLiteDatabase.openOrCreateDatabase(file,null)) {
+            db.execSQL("CREATE TABLE digital_outbox (seq INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL, owner TEXT NOT NULL, link TEXT NOT NULL, student TEXT NOT NULL, record_id TEXT NOT NULL, parent_id TEXT NOT NULL, table_name TEXT NOT NULL, payload TEXT NOT NULL, deleted INTEGER NOT NULL, expected INTEGER NOT NULL, failures INTEGER NOT NULL DEFAULT 0, retry_at INTEGER NOT NULL DEFAULT 0, blocked INTEGER NOT NULL DEFAULT 0)");
+            db.execSQL("CREATE INDEX digital_outbox_record ON digital_outbox(project,owner,student,record_id,seq)");
+            db.execSQL("INSERT INTO digital_outbox(project,owner,link,student,record_id,parent_id,table_name,payload,deleted,expected,failures,retry_at,blocked) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                new Object[]{PROJECT,OWNER,LINK,STUDENT,OTHER_RECORD,"","student_profiles","{\"student_name\":\"Queued\"}",0,0,1,123,0});
+            if(version==2) {
+                db.execSQL("CREATE TABLE digital_receipts (project TEXT NOT NULL, owner TEXT NOT NULL, student TEXT NOT NULL, record_id TEXT NOT NULL, link TEXT NOT NULL, revision INTEGER NOT NULL, hash TEXT NOT NULL, sent_at INTEGER NOT NULL, PRIMARY KEY(project,owner,student,record_id))");
+                db.execSQL("INSERT INTO digital_receipts VALUES(?,?,?,?,?,?,?,?)",
+                    new Object[]{PROJECT,OWNER,STUDENT,RECORD,LINK,7,
+                        DigitalStudyTextChunks.digest("{\"student_name\":\"Old\"}"),99});
+            }
+            db.setVersion(version);
+        }
+        queue=new DigitalStudyOutbox(context,file);
+    }
+
+    @Test public void migrationFromV1PreservesQueuedPayloadAndBackoff() throws Exception {
+        createLegacy(1);
+        assertNull(queue.next(PROJECT,OWNER,LINK,122));
+        assertEquals("Queued",next().row().get("student_name"));
+        assertEquals(1,next().failures);
+        queue.acknowledge(next(),1);
+        assertEquals(0,queue.summary(PROJECT,OWNER,LINK).pending);
+    }
+
+    @Test public void migrationFromV2KeepsLegacyRootReceiptButDoesNotInventHierarchy() throws Exception {
+        createLegacy(2);
+        assertEquals(99,queue.summary(PROJECT,OWNER,LINK).lastSent);
+        assertEquals("Queued",next().row().get("student_name"));
+        try {
+            queue.captureDeletion(PROJECT,OWNER,LINK,STUDENT,RECORD,PARENT,"school_books");
+            fail("Legacy receipt cannot prove child hierarchy");
+        } catch (IllegalStateException expected) {}
+        assertEquals(-1,queue.capture(PROJECT,OWNER,LINK,STUDENT,RECORD,"","student_profiles",
+            java.util.Collections.singletonMap("student_name","Old")));
+        assertTrue(queue.captureDeletion(PROJECT,OWNER,LINK,STUDENT,RECORD,"student_profiles")>0);
+        queue.acknowledge(next(),1);
+        assertEquals(7,next().expectedRevision);
+        assertTrue(next().deleted);
+        queue.acknowledge(next(),8);
+        assertEquals(-1,queue.captureDeletion(PROJECT,OWNER,LINK,STUDENT,RECORD,"student_profiles"));
+    }
 }
