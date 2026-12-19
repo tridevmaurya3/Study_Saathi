@@ -18,6 +18,14 @@ public final class DigitalStudyIdentityStore {
             throw new IllegalArgumentException("Unverified local student identity");
         return getOrCreate("student", ownerUid, Long.toString(localProfileId), Long.toString(profileCreatedAt));
     }
+    /** An extended candidate must match an existing student mapping, never create one on a scan. */
+    String knownStudentId(String ownerUid,long localProfileId,long profileCreatedAt) {
+        if(ownerUid==null||ownerUid.isEmpty()||localProfileId<=0||profileCreatedAt<=0)return null;
+        synchronized(LOCK) {
+            String id=prefs.getString(mappingKey("student",ownerUid,Long.toString(localProfileId),Long.toString(profileCreatedAt)),null);
+            return DigitalStudyPairingRepository.validId(id)?id:null;
+        }
+    }
     public String recordId(String ownerUid, String studentId, String table, String stableSourceKey) {
         if (ownerUid == null || ownerUid.isEmpty() || !DigitalStudyPairingRepository.validId(studentId)
                 || DigitalStudyExportPolicy.scopeFor(table).isEmpty() || stableSourceKey == null || stableSourceKey.isEmpty())

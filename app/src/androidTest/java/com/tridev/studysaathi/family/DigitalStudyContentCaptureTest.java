@@ -119,4 +119,53 @@ public class DigitalStudyContentCaptureTest {
         db.execSQL("UPDATE school_book_chapter_pages SET created_at=0 WHERE chapter_page_row_id=14");
         capture(1,100,SCOPES);
     }
+    @Test public void stageHierarchyDeduplicatesAndUsesOnlyKnownDeletion() throws Exception {
+        // Complete the shared synthetic hierarchy schema for the bridge.
+        for(String field:new String[]{"education_board","school_pattern","section","academic_session","study_medium"})
+            db.execSQL("ALTER TABLE school_curriculum_profiles ADD COLUMN "+field+" TEXT NOT NULL DEFAULT 'demo'");
+        for(String field:new String[]{"subject_id","subject_name_english","subject_name_hindi","subject_code","book_name","book_code","publisher_name"})
+            db.execSQL("ALTER TABLE school_subjects ADD COLUMN "+field+" TEXT NOT NULL DEFAULT 'demo'");
+        for(String field:new String[]{"book_id","book_title","book_subtitle","author_name","publisher_name","edition_name","publication_year","academic_session","class_name","education_board","study_medium","isbn_10","isbn_13","book_code","detected_cover_text"})
+            db.execSQL("ALTER TABLE school_books ADD COLUMN "+field+" TEXT NOT NULL DEFAULT 'demo'");
+        android.content.Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        java.io.File file=new java.io.File(context.getNoBackupFilesDir(),"outbox-bridge-"+UUID.randomUUID()+".db");
+        String project="bridge-"+UUID.randomUUID(),owner="owner",link="11111111111111111111111111111111";
+        DigitalStudyIdentityStore ids=new DigitalStudyIdentityStore(context);
+        String student=ids.studentId(project+":"+owner,1,100);
+        try(DigitalStudyOutbox queue=new DigitalStudyOutbox(context,file)){
+            DigitalStudyExtendedStaging denied=new DigitalStudyExtendedStaging(ids,queue,project,owner,link,student,"host",1,100,SCOPES,Collections.emptyList(),()->true);
+            assertTrue(denied.stageHierarchy(db));assertEquals(0,queue.summary(project,owner,link).pending);
+            DigitalStudyExtendedStaging stage=new DigitalStudyExtendedStaging(ids,queue,project,owner,link,student,"host",1,100,SCOPES,SCOPES,()->true);
+            assertTrue(stage.stageHierarchy(db));assertTrue(stage.stageHierarchy(db));
+            assertEquals(6,queue.summary(project,owner,link).pending);
+            String parent="";
+            for(String table:Arrays.asList("school_curriculum_profiles","school_subjects","school_books","school_book_chapters","school_book_chapter_contents","school_book_chapter_pages")){
+                DigitalStudyOutbox.Entry entry=queue.next(project,owner,link,Long.MAX_VALUE);
+                assertNotNull(entry);assertEquals(table,entry.table);
+                if(!table.equals("school_book_chapter_pages"))assertEquals(parent,entry.parentId);
+                if(!table.equals("school_book_chapter_contents"))parent=entry.recordId;
+                assertFalse(entry.row().containsKey("private_path"));
+                queue.acknowledge(entry,1);
+            }
+            assertNull(queue.next(project,owner,link,Long.MAX_VALUE));
+            assertTrue(stage.stageHierarchy(db));assertEquals(0,queue.summary(project,owner,link).pending);
+            db.beginTransaction();
+            try{
+                DigitalStudyContentDeletionJournal.record(db,"host","school_book_chapter_pages",14);
+                db.execSQL("DELETE FROM school_book_chapter_pages WHERE chapter_page_row_id=14");
+                db.setTransactionSuccessful();
+            }finally{db.endTransaction();}
+            assertTrue(stage.stageHierarchy(db));
+            DigitalStudyOutbox.Entry deletion=queue.next(project,owner,link,Long.MAX_VALUE);
+            assertNotNull(deletion);assertTrue(deletion.deleted);assertEquals("school_book_chapter_pages",deletion.table);
+            assertEquals(1,deletion.expectedRevision);
+            assertEquals(1,queue.summary(project,owner,link).pending);
+        }finally{android.database.sqlite.SQLiteDatabase.deleteDatabase(file);}
+    }
+    @Test public void extendedScopesRequireExplicitIntersectionAndParent(){
+        assertEquals(Collections.singletonList("curriculum"),
+                DigitalStudyExtendedStaging.allowedScopes(SCOPES,Collections.singletonList("curriculum")));
+        assertTrue(DigitalStudyExtendedStaging.allowedScopes(SCOPES,Collections.singletonList("digital_content")).isEmpty());
+        assertTrue(DigitalStudyExtendedStaging.allowedScopes(Arrays.asList("profile","progress"),SCOPES).isEmpty());
+    }
 }

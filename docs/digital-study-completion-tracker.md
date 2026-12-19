@@ -1,0 +1,41 @@
+# Integration progress tracker — Phase 5.8
+
+This is a normalized implementation checklist derived from the eight named
+initial user phases and outstanding requirements, not a claim that the original
+roadmap assigned these later numbers. Later numbers are tracking work packages.
+Completion means the whole listed acceptance gate, not merely that a class exists.
+The current isolated candidate cannot be called production-ready.
+
+| ID | Work package | Status | Verified implementation / outstanding gate |
+| --- | --- | --- | --- |
+| 1 | Contract and projection foundation | Complete (foundation only) | Existing typed scope/field allowlist and JSON contract; later transport guarantees tracked separately. |
+| 2 | Private pairing and permission grant | Partial | Expiring invite, request, approval, verified UID, revoke; real multi-account test pending. |
+| 3 | Canonical record transport | Partial | Revision, UTF-8 chunks, SHA-256, manifests, tombstones; rules/emulator/device validation and cross-device identity pending. |
+| 4A | Durable outbox | Partial | Immutable FIFO, retry, receipt, dedup, blocked status; recovery and actual runtime validation pending. |
+| 4B | Receiver foundation (tracking description) | Partial | Profile/progress read path verified by 4D1 documentation; original standalone phase specification not recovered, full receiver pending. |
+| 4C | Isolated pairing UI and auth | Partial | Named debug project, existing auth preserved; actual dedicated Firebase setup and end-to-end pending. |
+| 4D.1 | Debug profile/progress pilot | Partial | WorkManager, live receiver, status, pause/disconnect and integrity; not production or device-verified. |
+| 4D.2 | Automatic event sync | Partial | Room event debounce, offline staging, restart, retry, explicit profile deletion and periodic fallback; Android/device/force-stop recovery testing pending. |
+| 5.1 | Curriculum/subject/book projection | Partial | Exact identity joins, allowlist and stable local keys; activation and runtime pending. |
+| 5.2 | Curriculum deletion journal | Partial | Transaction-bound explicit cascades; restore and multi-device reconciliation pending. |
+| 5.3 | Hierarchical receipts | Partial | Parent-aware mapping and nondestructive v3 outbox upgrade; real migration/runtime verification pending. |
+| 5.4 | Hierarchy scheduler | Partial | Parent-first upserts, child-first tombstones, retry dependencies; server cross-device deletion invariant pending. |
+| 5.5 | Chapter/pages/OCR | Partial | Allowlisted structured fields, exercise projection, chunking; parity, large content, source-dependent figures pending. |
+| 5.6 | Smart Exam and page/chapter deletion | Partial | Summary projection, exact student identity and deletion markers; host provenance and activation pending. |
+| 5.7 | Secure quiz history | Partial | New quiz provenance, bounded keyset, legacy exclusion; restored/cross-device history and legacy reconciliation pending. |
+| 5.8 | Extended outbox bridge | Partial | Bridge for curriculum, content and bound quiz, no active worker hookup; Smart Exam host provenance and consent gate pending. |
+| 5.9 | Category consent and automatic extended capture | Pending | Approved previews, exact consent, source observation, offline/restart and bounded backfill; no expanded live sharing yet. |
+| 6.1 | Family Hub pagination and shared data reader | Pending | Replace pilot 25 record limit, incremental/revision-aware live listener and scope filters. |
+| 6.2 | Structured OCR/Chapter rendering parity | Pending | Inspect source readers, deterministic equivalent renderer, bilingual fixtures, owner-approved realistic previews, device comparison. |
+| 6.3 | Complete multi-student dashboard | Pending | Subjects, books, progress, exams, content, filters and sync status; approved UI. |
+| 6.4 | Reverse integration | Pending | Determine original permitted commands, keep source records read-only; obtain permission before expanded write behavior. |
+| 7.1 | Dedicated debug end-to-end QA | Pending | Emulator, two devices, offline, deletion, conflicts, multi-account, revocation, Android 15/16. |
+| 7.2 | Production auth/rules/App Check and rollout plan | Pending | Inspect production projects and test rules; migration/rollback approval before any change. |
+| 7.3 | Firebase Spark optimization and quota report | Pending | Measure daily reads/writes/storage and rate limits, exponential backoff, quota failure recovery; no paid plan. |
+| 7.4 | Release, backup and version compatibility | Pending | Real release build, restore/migration compatibility, old APK and preservation tests, approved production activation and post-rollout verification. |
+
+Totals: 25 tracking packages; 1 complete (foundation only), 15 partial,
+9 pending. Strict acceptance-gate completion is 1/25 = 4%; started or
+complete = 16/25 = 64%. Neither figure is a measured percentage of effort
+or live integration functionality. No package is counted complete solely
+because a candidate was added. All production and end-to-end gates remain open.
