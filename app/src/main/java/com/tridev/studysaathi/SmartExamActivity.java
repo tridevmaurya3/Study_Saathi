@@ -4,6 +4,7 @@ import android.content.*;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.os.*;
 import android.view.*;
 import android.widget.*;
@@ -38,7 +39,7 @@ public final class SmartExamActivity extends AppCompatActivity {
     private String preferredSubject="",preferredChapter="",reference="";
     private int count=10,marks=20,minutes=15,request=0;
     private String difficulty="Mixed",format="Mixed";
-    private boolean generating=false,onlyMistakes=false;
+    private boolean generating=false,onlyMistakes=false,resultSaveFailed=false;
     private ExamRules.Session session;
     private final Runnable tick=new Runnable(){public void run(){
         if(session==null||session.submitted||isFinishing())return;
@@ -77,6 +78,12 @@ public final class SmartExamActivity extends AppCompatActivity {
     private int c(int res){return getColor(res);}
     private GradientDrawable shape(int fill,int outline,int radius){
         GradientDrawable d=new GradientDrawable();d.setColor(c(fill));d.setCornerRadius(dp(radius));if(outline!=0)d.setStroke(dp(1),c(outline));return d;
+    }
+    private StateListDrawable controlBackground(int state,int activeFill,int activeBorder){
+        StateListDrawable background=new StateListDrawable();
+        background.addState(new int[]{state},shape(activeFill,activeBorder,12));
+        background.addState(new int[]{},shape(R.color.ss_surface_soft,R.color.ss_outline,12));
+        return background;
     }
     private LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
     private LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
@@ -178,12 +185,16 @@ public final class SmartExamActivity extends AppCompatActivity {
         if(session==null||session.submitted)return;if(session.remaining(SystemClock.elapsedRealtime())==0){finishExam();return;}
         main.removeCallbacks(tick);screen(session.subject+" • "+session.chapter);int index=session.index;ExamRules.Question q=session.questions.get(index);
         LinearLayout stats=card(R.color.ss_surface),statsRow=row();timer=label(clock(session.remaining(SystemClock.elapsedRealtime())),22,true,R.color.ss_text_primary);cell(statsRow,timer,4);cell(statsRow,label("Question "+(index+1)+" / "+session.questions.size(),14,true,R.color.ss_text_primary),4);cell(statsRow,label(session.total()+" marks",15,true,R.color.ss_primary),0);add(stats,statsRow,0);
-        ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(session.questions.size());progress.setProgress(index+1);add(stats,progress,6);add(body,stats,0);
+        ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(session.questions.size());progress.setProgress(index+1);progress.setProgressTintList(ColorStateList.valueOf(c(R.color.ss_primary)));add(stats,progress,6);add(body,stats,0);
         LinearLayout question=card(R.color.ss_surface);LinearLayout qHeader=row();cell(qHeader,label("Question "+(index+1),18,true,R.color.ss_primary),0);qHeader.addView(label(q.marks+" marks",15,true,R.color.ss_primary));add(question,qHeader,0);add(question,structured(q.text,18),12);
         if(!q.options.isEmpty()){
-            RadioGroup group=new RadioGroup(this);for(String option:q.options){RadioButton radio=new RadioButton(this);radio.setId(View.generateViewId());radio.setText(option);radio.setTextSize(17);radio.setMinHeight(dp(50));radio.setTextColor(c(R.color.ss_text_primary));group.addView(radio,new RadioGroup.LayoutParams(-1,-2));if(option.equals(session.answers[index]))radio.setChecked(true);}
+            RadioGroup group=new RadioGroup(this);for(String option:q.options){RadioButton radio=new RadioButton(this);radio.setId(View.generateViewId());radio.setText(option);radio.setTextSize(17);radio.setMinHeight(dp(50));radio.setTextColor(c(R.color.ss_text_primary));
+                radio.setButtonTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{c(R.color.ss_primary),c(R.color.ss_text_secondary)}));
+                radio.setBackground(controlBackground(android.R.attr.state_checked,R.color.ss_blue_soft,R.color.ss_blue_border));
+                radio.setPadding(dp(10),dp(6),dp(10),dp(6));
+                RadioGroup.LayoutParams optionParams=new RadioGroup.LayoutParams(-1,-2);optionParams.bottomMargin=dp(5);group.addView(radio,optionParams);if(option.equals(session.answers[index]))radio.setChecked(true);}
             group.setOnCheckedChangeListener((g,id)->{RadioButton radio=g.findViewById(id);if(radio!=null)session.answer(index,radio.getText().toString(),SystemClock.elapsedRealtime());});add(question,group,8);
-        }else{EditText answer=new EditText(this);answer.setHint("Write your answer");answer.setTextSize(17);answer.setMinLines("written".equals(q.type)?3:1);answer.setText(session.answers[index]);answer.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int c){session.answer(index,s.toString(),SystemClock.elapsedRealtime());}public void afterTextChanged(Editable e){}});add(question,answer,8);}
+        }else{EditText answer=new EditText(this);answer.setHint("Write your answer");answer.setTextSize(17);answer.setTextColor(c(R.color.ss_text_primary));answer.setHintTextColor(c(R.color.ss_text_secondary));answer.setBackgroundTintList(null);answer.setBackground(controlBackground(android.R.attr.state_focused,R.color.ss_surface,R.color.ss_primary));answer.setPadding(dp(12),dp(10),dp(12),dp(10));answer.setMinHeight(dp(48));answer.setGravity(Gravity.TOP|Gravity.START);answer.setMinLines("written".equals(q.type)?3:1);answer.setText(session.answers[index]);answer.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int c){session.answer(index,s.toString(),SystemClock.elapsedRealtime());}public void afterTextChanged(Editable e){}});add(question,answer,8);}
         add(body,question,8);
         LinearLayout numbers=card(R.color.ss_surface);for(int i=0;i<session.questions.size();i+=5){LinearLayout line=row();for(int j=i;j<Math.min(i+5,session.questions.size());j++){final int k=j;MaterialButton b=button((session.review[j]?"★ ":"")+(j+1),j==index,()->{session.index=k;showQuestion();});if(j!=index&&session.answered(j))b.setBackgroundTintList(ColorStateList.valueOf(c(R.color.ss_blue_soft)));cell(line,b,4);}add(numbers,line,i==0?0:4);}add(body,numbers,8);
         add(body,button(session.review[index]?"Marked for review ★":"Mark for review",false,()->{session.mark(index,SystemClock.elapsedRealtime());showQuestion();}),6);
@@ -194,8 +205,7 @@ public final class SmartExamActivity extends AppCompatActivity {
     private void saveSubmittedResult(){
         if(session==null||!session.submitted)return;
         if(session.resultSubmittedWallTime<=0)session.resultSubmittedWallTime=System.currentTimeMillis();
-        if(!new SmartExamResultStore(this).save(session))
-            Toast.makeText(this,"Exam result could not be saved to history.",Toast.LENGTH_LONG).show();
+        resultSaveFailed=!new SmartExamResultStore(this).save(session);
     }
     private void showResult(){
         main.removeCallbacks(tick);screen(session.subject+" • "+session.chapter);
@@ -204,6 +214,14 @@ public final class SmartExamActivity extends AppCompatActivity {
         add(score,label(session.correctCount()+" Correct   •   "+wrong+" Incorrect   •   "+session.skipped()+" Skipped",14,true,R.color.ss_text_primary),6);
         if(pending>0)add(score,label(pending+" written answers need manual review. Score is provisional.",14,true,R.color.ss_text_secondary),4);
         add(score,label("Time used "+clock(Math.max(0,session.durationSeconds-session.remaining(session.submittedAt)))+" / "+clock(session.durationSeconds),14,false,R.color.ss_text_secondary),8);add(body,score,0);
+        if(resultSaveFailed){
+            LinearLayout warning=card(R.color.ss_yellow_soft);warning.setBackground(shape(R.color.ss_yellow_soft,R.color.ss_yellow_border,18));
+            add(warning,label("Result not saved to history",15,true,R.color.ss_warning),0);
+            boolean canRetry=!SmartExamResultStore.summary(session).isEmpty();
+            add(warning,label(canRetry?"Your result is still available below. Try saving it again.":"This attempt has no valid saved student or attempt ID. Review the result below.",13,false,R.color.ss_text_primary),4);
+            if(canRetry)add(warning,button("Retry save",false,()->{saveSubmittedResult();showResult();}),6);
+            add(body,warning,8);
+        }
         add(body,label("Answer review",20,true,R.color.ss_text_primary),10);
         for(int i=0;i<session.questions.size();i++){if(onlyMistakes&&session.correct(i))continue;ExamRules.Question q=session.questions.get(i);LinearLayout item=card(R.color.ss_surface);
             add(item,label("Question "+(i+1)+"   •   "+(session.pending(i)?"Review":(session.correct(i)?q.marks:0)+"/"+q.marks+" marks"),16,true,R.color.ss_primary),0);
@@ -213,7 +231,7 @@ public final class SmartExamActivity extends AppCompatActivity {
             TextView correct=label("Correct answer: "+q.correct,15,true,R.color.ss_text_primary);correct.setPadding(dp(8),dp(6),dp(8),dp(6));correct.setBackground(shape(R.color.ss_green_soft,0,10));add(item,correct,5);
             add(item,structured("Explanation: "+q.explanation,14),6);add(item,label(q.page>0?"Chapter evidence • Page "+q.page:"Approved chapter summary",13,true,R.color.ss_primary),4);add(item,structured(q.evidence,13),3);add(body,item,6);
         }
-        LinearLayout actions=row();cell(actions,button(onlyMistakes?"All answers":"Review mistakes",false,()->{onlyMistakes=!onlyMistakes;showResult();}),6);cell(actions,button("Retake test",true,()->{preferredSubject=session.subject;preferredChapter=session.chapter;session=null;onlyMistakes=false;showSetup();if(profile!=null)loadSubjects();else loadProfile();}),0);add(root,actions,5);
+        LinearLayout actions=row();cell(actions,button(onlyMistakes?"All answers":"Review mistakes",false,()->{onlyMistakes=!onlyMistakes;showResult();}),6);cell(actions,button("Retake test",true,()->{preferredSubject=session.subject;preferredChapter=session.chapter;session=null;onlyMistakes=false;resultSaveFailed=false;showSetup();if(profile!=null)loadSubjects();else loadProfile();}),0);add(root,actions,5);
     }
     private void exitExam(){if(session!=null&&!session.submitted)new MaterialAlertDialogBuilder(this).setTitle("Leave test?").setMessage("Submit the current attempt before leaving.").setNegativeButton("Continue",null).setPositiveButton("Submit",(d,w)->finishExam()).show();else finish();}
     @Override protected void onSaveInstanceState(@NonNull Bundle out){super.onSaveInstanceState(out);out.putSerializable("exam",session);out.putInt("count",count);out.putInt("marks",marks);out.putInt("minutes",minutes);out.putString("difficulty",difficulty);out.putString("format",format);out.putString("subject",subjectName());out.putString("chapter",chapterName());}
