@@ -149,7 +149,7 @@ public final class StructuredOcrView extends LinearLayout {
     private int color(int res) { return ContextCompat.getColor(getContext(), res); }
     private TextView text(String value, boolean bold) {
         TextView view = new TextView(getContext());
-        view.setText(value);
+        view.setText(LearningTextSpans.render(value));
         view.setTextColor(color(R.color.ss_text_primary));
         view.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize);
         view.setTextIsSelectable(true);
@@ -174,14 +174,18 @@ public final class StructuredOcrView extends LinearLayout {
         if(split<0)split=value.indexOf('：');
         if(split<0 && value.length()<=60)split=value.length()-1;
         if(split<0||split>60)return;
-        android.text.SpannableString styled=new android.text.SpannableString(value);
+        android.text.SpannableString styled=new android.text.SpannableString(view.getText());
+        value=styled.toString();
+        split=value.indexOf(':'); if(split<0)split=value.indexOf('：');
+        if(split<0 && value.length()<=60)split=value.length()-1;
+        if(split<0||split>60)return;
         styled.setSpan(new android.text.style.StyleSpan(Typeface.BOLD),0,split+1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         styled.setSpan(new android.text.style.ForegroundColorSpan(color(ink)),0,split+1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         view.setText(styled);
     }
     private void render() {
         removeAllViews();
-        if (rawMode) { addView(text(raw, false), new LayoutParams(-1, -2)); return; }
+        if (rawMode) { TextView original=text("", false); original.setText(com.tridev.studysaathi.data.ai.LearningDisplayText.clean(raw)); addView(original, new LayoutParams(-1, -2)); return; }
         // Saved/accepted transcription is always the primary text; never re-OCR a crop to replace it.
         renderText(raw);
         if (visualPending) {
@@ -209,6 +213,7 @@ public final class StructuredOcrView extends LinearLayout {
         LayoutParams lp=new LayoutParams(-1,-2);lp.bottomMargin=dp(4);addView(status,lp);
     }
     private void renderText(String raw, boolean sourceStatus) {
+        raw = com.tridev.studysaathi.data.ai.LearningDisplayText.clean(raw);
         String clean = raw.trim();
         String readable = (clean.startsWith("[") || clean.startsWith("{"))
                 && (clean.contains("\"question\"") || clean.contains("\"question_hindi\"") || clean.contains("\"BOOK_PAGE_OCR\""))

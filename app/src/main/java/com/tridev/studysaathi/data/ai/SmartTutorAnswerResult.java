@@ -512,7 +512,7 @@ public final class SmartTutorAnswerResult {
         );
 
         displayBuilder.append(
-                rawAnswerText
+                LearningDisplayText.clean(rawAnswerText)
         );
 
         return displayBuilder.toString()

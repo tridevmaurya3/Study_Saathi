@@ -93,7 +93,7 @@ public final class OcrReadingView {
     }
     private static TextView label(Context c, String text, float size, boolean bold, int color) {
         TextView t = new TextView(c);
-        t.setText(text); t.setTextSize(size); t.setTextColor(ContextCompat.getColor(c, color));
+        t.setText(com.tridev.studysaathi.ui.widget.LearningTextSpans.render(com.tridev.studysaathi.data.ai.LearningDisplayText.clean(text))); t.setTextSize(size); t.setTextColor(ContextCompat.getColor(c, color));
         t.setTextIsSelectable(true);
         t.setLineSpacing(dp(c, 2), 1f);
         if (bold) t.setTypeface(null, Typeface.BOLD);

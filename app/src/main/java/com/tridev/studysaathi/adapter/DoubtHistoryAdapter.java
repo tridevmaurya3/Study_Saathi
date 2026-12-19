@@ -156,7 +156,7 @@ public class DoubtHistoryAdapter extends RecyclerView.Adapter<
 
         // Saved text remains unchanged; extract existing metadata only for the compact preview.
         private void bindAnswerPreview(String answer) {
-            String clean = answer.replace("**", "").replace("__", "").trim();
+            String clean = com.tridev.studysaathi.data.ai.LearningDisplayText.plain(answer);
             List<String> lines = new ArrayList<>();
             for (String line : clean.split("\\r?\\n")) {
                 if (!line.trim().isEmpty()) lines.add(line.trim());

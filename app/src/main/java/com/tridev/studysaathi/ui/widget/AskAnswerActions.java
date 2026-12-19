@@ -117,7 +117,7 @@ public final class AskAnswerActions {
         new MaterialAlertDialogBuilder(context).setTitle("Important answers")
                 .setItems(labels, (dialog, index) -> new MaterialAlertDialogBuilder(context)
                         .setTitle(items.get(index).optString("question"))
-                        .setMessage(items.get(index).optString("answer"))
+                        .setMessage(LearningTextSpans.render(com.tridev.studysaathi.data.ai.LearningDisplayText.clean(items.get(index).optString("answer"))))
                         .setPositiveButton("Close", null).show())
                 .setNegativeButton("Close", null).show();
     }

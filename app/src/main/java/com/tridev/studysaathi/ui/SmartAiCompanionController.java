@@ -665,7 +665,7 @@ public final class SmartAiCompanionController {
         private void showCompanionMenu() {
             View anchor = companion.findViewById(R.id.buttonSmartAiMenu);
             if (anchor == null) anchor = card;
-            android.widget.PopupMenu menu = new android.widget.PopupMenu(activity, anchor);
+            androidx.appcompat.widget.PopupMenu menu = new androidx.appcompat.widget.PopupMenu(activity, anchor);
             menu.getMenu().add("नई बातचीत शुरू करें").setOnMenuItemClickListener(item -> {
                 clearConversation(); return true;
             });

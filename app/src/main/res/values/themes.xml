@@ -46,6 +46,13 @@
         <item name="android:windowNoTitle">true</item>
         <item name="windowActionModeOverlay">true</item>
 
+        <!-- Shared application-owned modal and anchored menu styling. -->
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.StudySaathi.Dialog</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.StudySaathi.Dialog</item>
+        <item name="android:popupMenuStyle">@style/Widget.StudySaathi.PopupMenu</item>
+        <item name="popupMenuStyle">@style/Widget.StudySaathi.PopupMenu</item>
+        <item name="android:dropDownListViewStyle">@style/Widget.StudySaathi.DropdownList</item>
+        <item name="dropDownListViewStyle">@style/Widget.StudySaathi.DropdownList</item>
         <!-- Default controls -->
         <item name="android:colorAccent">@color/ss_primary</item>
         <item name="colorControlActivated">@color/ss_primary</item>

@@ -1807,6 +1807,7 @@ public final class StudyOverlayBubbleService extends Service {
         int fill = outgoing ? Color.rgb(230, 239, 255) : Color.rgb(237, 248, 243);
         int edge = outgoing ? Color.rgb(189, 210, 247) : Color.rgb(199, 229, 213);
         TextView card = text(message, StudyChatControls.textSize(this), Color.rgb(27, 43, 66));
+        if(!outgoing)card.setText(com.tridev.studysaathi.ui.widget.LearningTextSpans.render(message));
         card.setTextIsSelectable(true);
         card.setLineSpacing(dp(2), 1f);
         card.setPadding(dp(outgoing ? 11 : 18), dp(8), dp(outgoing ? 18 : 11), dp(8));
@@ -1884,7 +1885,7 @@ public final class StudyOverlayBubbleService extends Service {
 
     @NonNull
     private String cleanOverlayAnswer(@NonNull String rawAnswer) {
-        String clean = rawAnswer
+        String clean = com.tridev.studysaathi.data.ai.LearningDisplayText.clean(rawAnswer)
                 .replaceAll("(?m)^\\s*#{1,6}\\s*", "")
                 .replaceAll("(?m)^\\s*(?:-{3,}|_{3,}|\\*{3,})\\s*$", "")
                 .replaceAll("\\\\frac\\s*\\{([^{}]+)\\}\\s*\\{([^{}]+)\\}", "$1/$2")
@@ -1896,8 +1897,6 @@ public final class StudyOverlayBubbleService extends Service {
                 .replace("\\geq", "≥")
                 .replace("\\neq", "≠")
                 .replace("\\pm", "±")
-                .replace("**", "")
-                .replace("__", "")
                 .replace("`", "")
                 .replaceAll("\\n{3,}", "\\n\\n")
                 .trim();

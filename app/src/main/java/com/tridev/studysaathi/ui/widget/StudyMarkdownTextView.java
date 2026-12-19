@@ -615,6 +615,8 @@ public final class StudyMarkdownTextView
                         : text.toString()
                         .trim();
 
+        incomingText = com.tridev.studysaathi.data.ai.LearningDisplayText.clean(incomingText);
+
         if (!incomingText.equals(
                 currentAnswerText
         )) {

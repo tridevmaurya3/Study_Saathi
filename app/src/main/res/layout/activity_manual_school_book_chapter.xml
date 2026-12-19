@@ -155,6 +155,8 @@
                 android:textStyle="bold" />
 
             <Spinner
+                android:popupBackground="@drawable/bg_professional_dropdown_popup"
+                android:spinnerMode="dropdown"
                 android:id="@+id/chapterTypeSpinner"
                 android:layout_width="match_parent"
                 android:layout_height="44dp"
@@ -162,7 +164,7 @@
                 android:background="@android:drawable/editbox_dropdown_light_frame"
                 android:paddingStart="12dp"
                 android:paddingEnd="12dp"
-                android:spinnerMode="dropdown" />
+                />
 
             <LinearLayout
                 android:layout_width="match_parent"

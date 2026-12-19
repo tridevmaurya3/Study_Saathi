@@ -414,17 +414,17 @@ public final class WhiteboardActivity extends AppCompatActivity {
     }
     private void showCurrent(boolean animate){
         if(current==null)return;
-        String q=current.optString("question"),a=current.optString("answer"),source=current.optString("source");
+        String q=current.optString("question"),a=com.tridev.studysaathi.data.ai.LearningDisplayText.clean(current.optString("answer")),source=current.optString("source");
         boolean offline=source.contains("Offline");
         binding.textRecognitionStatus.setText("Current result");binding.resultDivider.setVisibility(View.VISIBLE);
         float conf=(float)current.optDouble("confidence",-1d);
         binding.resultSource.setText(source+" · "+(conf>=0?((int)(conf*100))+"%":"Reviewed"));
         binding.resultSource.setVisibility(View.VISIBLE);
         String display=offline?(a.startsWith("x =")?q+"\n"+a:q.replaceAll("=\\s*$","")+" = "+a):q+"\n\n"+a;
-        binding.textWhiteboardCanvasAnswer.setText(display);binding.textWhiteboardCanvasAnswer.setTextSize(offline?27:16);
+        binding.textWhiteboardCanvasAnswer.setText(com.tridev.studysaathi.ui.widget.LearningTextSpans.render(display));binding.textWhiteboardCanvasAnswer.setTextSize(offline?27:16);
         binding.textWhiteboardCanvasAnswer.setMaxHeight(Math.max(dp(100),binding.studyWhiteboard.getHeight()/2));
         binding.textWhiteboardCanvasAnswer.setOnClickListener(offline?null:v->new MaterialAlertDialogBuilder(this)
-                .setTitle(q).setMessage(a).setPositiveButton("Close",null).show());
+                .setTitle(q).setMessage(com.tridev.studysaathi.ui.widget.LearningTextSpans.render(a)).setPositiveButton("Close",null).show());
         binding.textWhiteboardCanvasAnswer.setClickable(!offline);
         binding.textWhiteboardCanvasAnswer.setVisibility(View.VISIBLE);
         binding.textWhiteboardCanvasAnswer.animate().cancel();
@@ -458,9 +458,9 @@ public final class WhiteboardActivity extends AppCompatActivity {
             LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(11),dp(8),dp(11),dp(8));card.setBackground(bg(SOFT[i%6],10));
             LinearLayout title=row();TextView q=new TextView(this);q.setText(item.optString("question"));q.setTextColor(INK);q.setTextSize(14);q.setTypeface(null,Typeface.BOLD);title.addView(q,new LinearLayout.LayoutParams(0,-2,1));
             TextView clock=new TextView(this);clock.setText(time.format(stamp));clock.setTextSize(11);clock.setTextColor(MUTED);title.addView(clock);card.addView(title);
-            TextView a=text(card,item.optString("answer"),13,INK,false);a.setMaxLines(3);text(card,item.optString("source"),10,MUTED,false);
+            TextView a=text(card,com.tridev.studysaathi.data.ai.LearningDisplayText.plain(item.optString("answer")),13,INK,false);a.setMaxLines(3);text(card,item.optString("source"),10,MUTED,false);
             card.setOnClickListener(v->new MaterialAlertDialogBuilder(this).setTitle(item.optString("question"))
-                    .setMessage(item.optString("answer")+"\n\n"+group+" · "+time.format(stamp)).setPositiveButton("Close",null).show());
+                    .setMessage(com.tridev.studysaathi.ui.widget.LearningTextSpans.render(com.tridev.studysaathi.data.ai.LearningDisplayText.clean(item.optString("answer"))+"\n\n"+group+" · "+time.format(stamp))).setPositiveButton("Close",null).show());
             LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.bottomMargin=dp(6);layout.addView(card,cp);
         }
         if(previousDate.isEmpty())text(layout,"No previous results yet",13,MUTED,false);

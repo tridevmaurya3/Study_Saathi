@@ -215,7 +215,7 @@ public final class StructuredOcr {
     }
     public static String html(String raw) {
         StringBuilder result = new StringBuilder();
-        for (Block block : parse(raw).blocks) {
+        for (Block block : parse(com.tridev.studysaathi.data.ai.LearningDisplayText.clean(raw)).blocks) {
             if (block.kind == Kind.CLOCKS) {
                 result.append("<p>Unverified OCR clock captions — verify against original diagram.</p><div class=\"ocr-table\"><table>");
                 for (int start = 0; start < block.rows.size(); start += 3) {
@@ -233,7 +233,7 @@ public final class StructuredOcr {
                 result.append("<div class=\"ocr-table\"><table>");
                 for (List<String> row : block.rows) {
                     result.append("<tr>");
-                    for (String cell : row) result.append("<td>").append(escape(cell)).append("</td>");
+                    for (String cell : row) result.append("<td>").append(inlineHtml(cell)).append("</td>");
                     result.append("</tr>");
                 }
                 result.append("</table></div>");
@@ -241,17 +241,29 @@ public final class StructuredOcr {
                 result.append("<div class=\"ocr-options\">");
                 for (List<String> row : block.rows) {
                     result.append("<div>");
-                    for (String option : row) result.append("<span>").append(escape(option)).append("</span> ");
+                    for (String option : row) result.append("<span>").append(inlineHtml(option)).append("</span> ");
                     result.append("</div>");
                 }
                 result.append("</div>");
             } else {
                 String tag = block.kind == Kind.HEADING ? "h3" : "p";
                 result.append("<").append(tag).append(" class=\"ocr-").append(block.kind.name().toLowerCase(java.util.Locale.ROOT)).append("\">")
-                        .append(escape(block.readingText())).append("</").append(tag).append(">");
+                        .append(inlineHtml(block.readingText())).append("</").append(tag).append(">");
             }
         }
         return result.toString();
+    }
+    private static String inlineHtml(String source) {
+        StringBuilder html = new StringBuilder();
+        for (com.tridev.studysaathi.data.ai.LearningDisplayText.Run run :
+                com.tridev.studysaathi.data.ai.LearningDisplayText.runs(source)) {
+            if (run.bold) html.append("<strong>");
+            if (run.italic) html.append("<em>");
+            html.append(escape(run.text));
+            if (run.italic) html.append("</em>");
+            if (run.bold) html.append("</strong>");
+        }
+        return html.toString();
     }
     public static String enhancedText(String raw) {
         List<String> parts = new ArrayList<>();

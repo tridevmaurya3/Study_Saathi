@@ -67,8 +67,9 @@ public final class PdfOcrReview {
         title=label("PDF खोल रहे हैं…",16);layout.addView(title);
         LinearLayout filters = row(layout);
         first=number("पहला पेज",filters);last=number("अंतिम पेज",filters);
-        language=new Spinner(activity);
-        ArrayAdapter<String> adapter=new ArrayAdapter<>(activity,android.R.layout.simple_spinner_dropdown_item,
+        language=new Spinner(activity,Spinner.MODE_DROPDOWN);
+        language.setPopupBackgroundResource(R.drawable.bg_professional_dropdown_popup);
+        ArrayAdapter<String> adapter=new ArrayAdapter<>(activity,R.layout.item_professional_dropdown,
                 new String[]{"Auto","संस्कृत / हिंदी","English"});
         language.setAdapter(adapter);
         filters.addView(language,new LinearLayout.LayoutParams(0,dp(48),1.4f));

@@ -84,6 +84,8 @@
                 android:textStyle="bold" />
 
             <Spinner
+                android:popupBackground="@drawable/bg_professional_dropdown_popup"
+                android:spinnerMode="dropdown"
                 android:id="@+id/spinnerReminderStudent"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"

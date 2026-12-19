@@ -3,7 +3,7 @@ package com.tridev.studysaathi.ui.widget;
 import android.content.Context;
 import android.view.Gravity;
 import android.widget.LinearLayout;
-import android.widget.PopupMenu;
+import androidx.appcompat.widget.PopupMenu;
 import android.widget.TextView;
 import android.text.TextUtils;
 import com.tridev.studysaathi.R;

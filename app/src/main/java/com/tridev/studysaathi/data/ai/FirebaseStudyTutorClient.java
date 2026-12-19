@@ -1079,20 +1079,16 @@ public final class FirebaseStudyTutorClient {
         }
 
         if (grounding.needsCitationCaution()) {
-            baseAnswerResult = rebuildAnswerResult(
-                    baseAnswerResult,
-                    baseAnswerResult.getRawAnswerText()
-                            + "\n\n" + GroundingTransparencyFormatter.format(
-                            grounding, request.getExplanationLanguage()));
-        } else if (grounding.isGrounded()) {
-            String withEvidence = baseAnswerResult.getRawAnswerText() + "\n\n"
-                    + GroundingTransparencyFormatter.format(grounding, request.getExplanationLanguage());
-            if (baseAnswerResult.getAnswerSource() == SmartTutorAnswerResult.AnswerSource.FIREBASE_AI) {
-                baseAnswerResult = SmartTutorAnswerResult.fromGroundedFirebaseAi(
-                        withEvidence, baseAnswerResult.getModelName());
-            } else {
-                baseAnswerResult = rebuildAnswerResult(baseAnswerResult, withEvidence);
-            }
+            String lang = request.getExplanationLanguage();
+            boolean english = lang != null && (lang.equalsIgnoreCase("en") || lang.equalsIgnoreCase("English"));
+            String caution = english ? "Check this answer against your textbook."
+                    : "इस उत्तर को अपनी पाठ्यपुस्तक से मिलाकर देखें।";
+            baseAnswerResult = rebuildAnswerResult(baseAnswerResult,
+                    baseAnswerResult.getRawAnswerText() + "\n\n" + caution);
+        } else if (grounding.isGrounded()
+                && baseAnswerResult.getAnswerSource() == SmartTutorAnswerResult.AnswerSource.FIREBASE_AI) {
+            baseAnswerResult = SmartTutorAnswerResult.fromGroundedFirebaseAi(
+                    baseAnswerResult.getRawAnswerText(), baseAnswerResult.getModelName());
         }
 
         SmartTutorAnswerVerifier.VerificationResult
@@ -1957,7 +1953,7 @@ public final class FirebaseStudyTutorClient {
         );
 
         prompt.append(
-                "28B. ANSWER GROUNDING: When verified page markers are present, support textbook-specific "
+                "28B. Never output internal marker syntax, citation coverage or debugging metadata. ANSWER GROUNDING: When verified page markers are present, support textbook-specific "
                         + "claims only with their marked content and include the matching 📖 पुस्तक पृष्ठ N "
                         + "citation. Do not add a different page number or unsupported textbook fact. Clearly "
                         + "separate general explanation from facts grounded in the approved book evidence.\n"

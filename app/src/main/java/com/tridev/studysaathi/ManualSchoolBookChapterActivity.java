@@ -187,8 +187,7 @@ public final class ManualSchoolBookChapterActivity
                 );
 
         adapter.setDropDownViewResource(
-                android.R.layout
-                        .simple_spinner_dropdown_item
+                R.layout.item_professional_dropdown
         );
 
         binding.chapterTypeSpinner.setAdapter(

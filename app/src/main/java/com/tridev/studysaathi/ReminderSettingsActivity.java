@@ -113,7 +113,7 @@ public class ReminderSettingsActivity
                         binding.spinnerReminderStudent.setAdapter(
                                 new ArrayAdapter<>(
                                         ReminderSettingsActivity.this,
-                                        android.R.layout.simple_spinner_dropdown_item,
+                                        R.layout.item_professional_dropdown,
                                         labels));
                         binding.spinnerReminderStudent.setSelection(
                                 activePosition,
