@@ -121,7 +121,8 @@ public final class StudyPageChrome {
         if (header instanceof Toolbar) {
             Toolbar toolbar = (Toolbar) header;
             if (header.getId() == R.id.toolbarSchoolCurriculumSetup
-                    || header.getId() == R.id.toolbarBookCoverScan) {
+                    || header.getId() == R.id.toolbarBookCoverScan
+                    || activity instanceof com.tridev.studysaathi.ConnectedAppsActivity) {
                 toolbar.setTitleTextAppearance(activity, R.style.TextAppearance_StudySaathi_CompactPageTitle);
                 toolbar.setSubtitleTextAppearance(activity, R.style.TextAppearance_StudySaathi_CompactPageSubtitle);
             } else {

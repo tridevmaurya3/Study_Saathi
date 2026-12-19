@@ -14,6 +14,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.checkbox.MaterialCheckBox;
 import com.tridev.studysaathi.data.local.entity.StudentProfileEntity;
@@ -44,16 +45,28 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
             profileId=state.getLong("profile",-1);profileCreatedAt=state.getLong("created",-1);
             boolean[] old=state.getBooleanArray("scopes");if(old!=null&&old.length==choices.length)System.arraycopy(old,0,choices,0,choices.length);
         }
-        LinearLayout root=column();root.setFitsSystemWindows(true);root.setBackgroundResource(R.drawable.bg_app_soft_mix);
-        root.setPadding(dp(12),dp(6),dp(12),dp(8));
-        LinearLayout header=row();header.setTag("study_page_header");header.setBackground(shape(R.color.ss_surface,R.color.ss_outline,18));
-        header.setPadding(dp(8),dp(4),dp(8),dp(4));
-        MaterialButton back=button("←",false);back.setId(R.id.study_header_back);back.setContentDescription("Back");back.setOnClickListener(v->finish());
-        header.addView(back,new LinearLayout.LayoutParams(dp(42),dp(48)));
-        LinearLayout title=column();title.addView(label("Connected Apps",16,true,R.color.ss_text_primary));title.addView(label("Family Hub integration",11,false,R.color.ss_text_secondary));header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-        add(root,header,0);
-        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);
-        content=column();content.setPadding(0,dp(7),0,dp(8));scroll.addView(content,new ScrollView.LayoutParams(-1,-2));root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
+        LinearLayout root=column();
+        // StudySaathiApplication already applies safe system-bar insets to android.R.id.content.
+        // Do not apply them a second time to this screen or lose its page margins.
+        root.setFitsSystemWindows(false);
+        root.setBackgroundResource(R.drawable.bg_app_soft_mix);
+        root.setPaddingRelative(dp(12),0,dp(12),dp(8));
+
+        // Match School Curriculum Setup's compact universal MaterialToolbar.
+        // StudyPageChrome supplies the shared surface, typography, navigation and account avatar.
+        MaterialToolbar header=new MaterialToolbar(this);
+        header.setTag("study_page_header");
+        header.setTitle("Connected Apps");
+        header.setSubtitle("Family Hub integration");
+        header.setTitleCentered(false);
+        header.setNavigationIcon(R.drawable.ic_arrow_back);
+        header.setNavigationContentDescription(R.string.study_header_back);
+        header.setNavigationOnClickListener(v->getOnBackPressedDispatcher().onBackPressed());
+        root.addView(header,new LinearLayout.LayoutParams(-1,dp(52)));
+
+        // The toolbar is already fixed outside the scrollable body.
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);
+        content=column();content.setPadding(0,dp(5),0,dp(8));scroll.addView(content,new ScrollView.LayoutParams(-1,-2));root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
         StudyPageChrome.apply(this);
         LinearLayout app=card(R.color.ss_surface);
         LinearLayout appRow=row();ImageView icon=new ImageView(this);icon.setImageResource(R.drawable.brand_family_hub);icon.setScaleType(ImageView.ScaleType.FIT_CENTER);icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
