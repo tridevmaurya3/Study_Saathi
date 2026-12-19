@@ -28,6 +28,7 @@ public final class DigitalStudySyncWorker extends Worker {
         String project=app.getOptions().getProjectId();String key=key(project,owner,link);
         Data data=new Data.Builder().putString("project",project).putString("owner",owner).putString("default_uid",defaultUid)
                 .putString("link",link).putLong("profile",profile).putLong("created",created).build();
+        DigitalStudyChangeSync.enable(context,key,data);
         Constraints constraints=new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
         WorkManager wm=WorkManager.getInstance(context);
         wm.enqueueUniquePeriodicWork(key,ExistingPeriodicWorkPolicy.UPDATE,new PeriodicWorkRequest.Builder(DigitalStudySyncWorker.class,15,TimeUnit.MINUTES)
@@ -35,8 +36,8 @@ public final class DigitalStudySyncWorker extends Worker {
         wm.enqueueUniqueWork(key+"-now",ExistingWorkPolicy.KEEP,new OneTimeWorkRequest.Builder(DigitalStudySyncWorker.class)
                 .setInputData(data).setConstraints(constraints).addTag(key).addTag("digital-study-integration").build());
     }
-    public static void stop(Context c,String project,String owner,String link){WorkManager.getInstance(c).cancelAllWorkByTag(key(project,owner,link));}
-    public static void stopAll(Context c){WorkManager.getInstance(c).cancelAllWorkByTag("digital-study-integration");}
+    public static void stop(Context c,String project,String owner,String link){String key=key(project,owner,link);DigitalStudyChangeSync.disable(c,key);WorkManager.getInstance(c).cancelAllWorkByTag(key);}
+    public static void stopAll(Context c){DigitalStudyChangeSync.disableAll(c);WorkManager.getInstance(c).cancelAllWorkByTag("digital-study-integration");}
     private boolean matches(FirebaseAuth auth,String uid){FirebaseUser u=auth.getCurrentUser();return uid!=null&&u!=null&&uid.equals(u.getUid());}
     @NonNull @Override public Result doWork(){
         synchronized(LOCK){return execute();}
@@ -73,7 +74,8 @@ public final class DigitalStudySyncWorker extends Worker {
                     if(result==DigitalStudyOutboxRunner.Result.ACCOUNT_UNAVAILABLE)return Result.failure();
                     // A blocked record does not prevent independent permitted records from draining.
                 }
-                return Result.success();
+                return !isStopped() && queue.next(project,owner,link,System.currentTimeMillis()) != null
+                        ? Result.retry() : Result.success();
             }
         }catch(InterruptedException e){Thread.currentThread().interrupt();return Result.retry();}
         catch(Exception e){

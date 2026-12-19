@@ -67,6 +67,7 @@ public final class StudySaathiApplication
 
         // No-op unless a verified parent has an active Family Workspace.
         FamilyRealtimeSyncManager.start(this);
+        com.tridev.studysaathi.family.DigitalStudyChangeSync.start(this);
 
         Log.i(LOG_TAG,
                 "Study Saathi application observers registered successfully.");
