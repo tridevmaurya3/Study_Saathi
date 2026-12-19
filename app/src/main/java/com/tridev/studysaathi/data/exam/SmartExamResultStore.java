@@ -2,6 +2,13 @@ package com.tridev.studysaathi.data.exam;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.util.AtomicFile;
+import com.tridev.studysaathi.family.DigitalStudyQuizIdentity;
+import com.tridev.studysaathi.family.DigitalStudyTextChunks;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.function.Supplier;
 import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -13,9 +20,16 @@ import java.util.Map;
  * Existing quiz records and private written answers are not copied or modified.
  */
 public final class SmartExamResultStore {
+    private static final Object LOCK=new Object();
     private final SharedPreferences prefs;
+    private final File provenance;
+    private final Supplier<String> currentHost;
     public SmartExamResultStore(Context context) {
-        prefs = context.getApplicationContext().getSharedPreferences("study_saathi_smart_exam_results_v1", Context.MODE_PRIVATE);
+        this(context.getApplicationContext().getSharedPreferences("study_saathi_smart_exam_results_v1", Context.MODE_PRIVATE),
+                new File(context.getNoBackupFilesDir(),"digital_study_exam_provenance_v1"),DigitalStudyQuizIdentity::currentHostKey);
+    }
+    SmartExamResultStore(SharedPreferences prefs,File provenance,Supplier<String> currentHost){
+        this.prefs=prefs;this.provenance=provenance;this.currentHost=currentHost;
     }
     private static String prefix(long profile, long created) { return profile + ":" + created + ":"; }
 
@@ -40,8 +54,90 @@ public final class SmartExamResultStore {
         Map<String,Object> result=summary(session);
         if(result.isEmpty())return false;
         String key=prefix(session.resultProfileId,session.resultProfileCreatedAt)+session.resultId;
-        if(prefs.contains(key))return true;
-        return prefs.edit().putString(key,new JSONObject(result).toString()).commit();
+        synchronized(LOCK){
+            // Never attach new ownership to an existing or imported attempt.
+            if(prefs.contains(key))return true;
+            String raw=new JSONObject(result).toString();
+            if(!prefs.edit().putString(key,raw).commit())return false;
+            // Optional provenance is written only after the original summary has
+            // durably succeeded. A crash in between safely leaves a local-only row.
+            try{
+                String host=currentHost.get();
+                if(validHost(host)&&host.equals(session.resultHostKey)&&validAttempt(session.resultId))
+                    recordProvenance(key,host,raw);
+            }catch(Exception ignored){/* Preserve the local saved result regardless. */}
+            return true;
+        }
+    }
+
+    private static boolean validHost(String value){return value!=null&&value.matches("[a-f0-9]{64}");}
+    private static boolean validAttempt(String id){
+        return id!=null&&id.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+    }
+    private File evidence(String key){return new File(provenance,DigitalStudyTextChunks.digest(key)+".json");}
+    private void recordProvenance(String key,String host,String raw) throws Exception{
+        if(!provenance.isDirectory()&&!provenance.mkdirs())return;
+        AtomicFile file=new AtomicFile(evidence(key));FileOutputStream out=null;
+        // An existing sidecar may belong to an earlier row deleted/restored by
+        // import. Never rebind this attempt ID to a new host or payload.
+        if(evidence(key).exists()||new File(evidence(key).getPath()+".bak").exists()||
+                new File(evidence(key).getPath()+".new").exists())return;
+        try{
+            out=file.startWrite();
+            out.write(new JSONObject().put("version",1).put("key",DigitalStudyTextChunks.digest(key))
+                    .put("host",host).put("sha256",DigitalStudyTextChunks.digest(raw)).toString().getBytes(StandardCharsets.UTF_8));
+            file.finishWrite(out);
+        }catch(Exception e){if(out!=null)file.failWrite(out);throw e;}
+    }
+    private boolean owned(String key,String raw,String host){
+        try{
+            File f=evidence(key);if(f.length()>4096)return false;
+            JSONObject j=new JSONObject(new String(new AtomicFile(f).readFully(),StandardCharsets.UTF_8));
+            return j.getInt("version")==1&&host.equals(j.getString("host"))&&
+                    DigitalStudyTextChunks.digest(key).equals(j.getString("key"))&&
+                    DigitalStudyTextChunks.digest(raw).equals(j.getString("sha256"));
+        }catch(Exception missingOrInvalid){return false;}
+    }
+
+    public static final class OwnedPage {
+        public final List<Map<String,Object>> rows;
+        public final String after;
+        public final boolean hasMore;
+        private OwnedPage(List<Map<String,Object>> rows,String after,boolean more){
+            this.rows=Collections.unmodifiableList(new ArrayList<>(rows));this.after=after;this.hasMore=more;
+        }
+    }
+
+    /** Device-local provenance, never a server grant. Bounded, stable UUID
+     * keyset for verified results only; legacy/imported records remain local.
+     */
+    public OwnedPage listOwned(long profile,long created,String host,String after,int limit){
+        if(profile<=0||created<=0||!validHost(host)||after==null||(!after.isEmpty()&&!validAttempt(after))||limit<1||limit>100)
+            throw new IllegalArgumentException("Invalid exam history request");
+        synchronized(LOCK){
+            String prefix=prefix(profile,created);
+            Map<String,?> all=prefs.getAll();
+            List<String> keys=new ArrayList<>();
+            for(String key:all.keySet())if(key.startsWith(prefix)&&key.compareTo(prefix+after)>0&&validAttempt(key.substring(prefix.length())))keys.add(key);
+            Collections.sort(keys);
+            List<Map<String,Object>> rows=new ArrayList<>();
+            String cursor=after;boolean more=false;
+            for(String key:keys){
+                Object raw=all.get(key);
+                if(!(raw instanceof String)||!owned(key,(String)raw,host))continue;
+                try{
+                    JSONObject json=new JSONObject((String)raw);
+                    String id=key.substring(prefix.length());
+                    if(!id.equals(json.getString("attempt_id")))continue;
+                    if(rows.size()==limit){more=true;break;}
+                    Map<String,Object> row=new HashMap<>();
+                    java.util.Iterator<String> fields=json.keys();
+                    while(fields.hasNext()){String field=fields.next();row.put(field,json.get(field));}
+                    rows.add(Collections.unmodifiableMap(row));cursor=id;
+                }catch(org.json.JSONException invalid){/* No export of malformed records. */}
+            }
+            return new OwnedPage(rows,cursor,more);
+        }
     }
 
     public List<Map<String,Object>> list(long profileId,long profileCreatedAt) {

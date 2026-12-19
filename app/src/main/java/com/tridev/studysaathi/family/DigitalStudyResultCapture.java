@@ -81,22 +81,32 @@ final class DigitalStudyResultCapture {
         return projected;
     }
 
-    static boolean captureSmart(SupportSQLiteDatabase db,SmartExamResultStore store,long profile,long created,
-                                List<?> scopes,BooleanSupplier stopped,DigitalStudyCurriculumCapture.Sink sink){
-        if(profile<=0||created<=0||scopes==null||!scopes.contains("quiz_results")||stopped.getAsBoolean())return false;
+    static final class SmartPage {
+        final String after;
+        final boolean hasMore;
+        SmartPage(String after,boolean hasMore){this.after=after;this.hasMore=hasMore;}
+    }
+
+    /** This candidate is NOT called by the quiz-only consent flow. An explicit
+     * Smart Exam confirmation is additionally required before staging.
+     */
+    static SmartPage captureSmartPage(SupportSQLiteDatabase db,SmartExamResultStore store,String host,long profile,long created,
+                                List<?> scopes,String after,int limit,BooleanSupplier stopped,DigitalStudyCurriculumCapture.Sink sink){
+        if(host==null||host.isEmpty()||profile<=0||created<=0||scopes==null||!scopes.contains("quiz_results")||stopped.getAsBoolean())return null;
         db.beginTransactionNonExclusive();
         try {
             try(Cursor c=db.query(DigitalStudyContentCapture.STUDENT_SQL,new Object[]{profile,created})){
-                if(!c.moveToFirst()||stopped.getAsBoolean())return false;
+                if(!c.moveToFirst()||stopped.getAsBoolean())return null;
             }
-            for(Map<String,Object> row:store.list(profile,created)){
-                if(stopped.getAsBoolean())return false;
+            SmartExamResultStore.OwnedPage page=store.listOwned(profile,created,DigitalStudyQuizIdentity.hostKey(host),after,limit);
+            for(Map<String,Object> row:page.rows){
+                if(stopped.getAsBoolean())return null;
                 Map<String,Object> projected=projectSmart(row);
-                if(!sink.put("smart_exam_results",(String)projected.get("attempt_id"),"","",projected))return false;
+                if(!sink.put("smart_exam_results",(String)projected.get("attempt_id"),"","",projected))return null;
             }
-            if(stopped.getAsBoolean())return false;
+            if(stopped.getAsBoolean())return null;
             db.setTransactionSuccessful();
-            return true;
+            return new SmartPage(page.after,page.hasMore);
         }finally{db.endTransaction();}
     }
 

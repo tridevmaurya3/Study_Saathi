@@ -169,10 +169,11 @@ public final class SmartExamActivity extends AppCompatActivity {
     private void startExam(){if(generating||profile==null||chapter==null||reference.isEmpty()||marks<count)return;generating=true;showSetup();int token=++request;
         final String s=subjectName(),ch=chapterName();
         final long examProfileId=profile.getProfileId(),examProfileCreatedAt=profile.getCreatedAt();
+        final String examHost=com.tridev.studysaathi.family.DigitalStudyQuizIdentity.currentHostKey();
         SmartExamGenerator.generate(s,ch,profile.getStudentClass(),profile.getExplanationLanguage(),reference,count,marks,difficulty,format,new SmartExamGenerator.Callback(){
             @Override public boolean isActive(){return alive()&&token==request&&generating;}
             @Override public void progress(int verified,int total){if(!isActive())return;message("Preparing question paper…\n"+verified+" of "+total+" questions verified");if(generationProgress!=null)generationProgress.setProgress(verified);}
-            public void ready(List<ExamRules.Question> paper){if(!alive()||token!=request)return;generating=false;session=new ExamRules.Session(paper,s,ch,minutes*60,SystemClock.elapsedRealtime());session.resultId=UUID.randomUUID().toString();session.resultProfileId=examProfileId;session.resultProfileCreatedAt=examProfileCreatedAt;running=true;onlyMistakes=false;showQuestion();}
+            public void ready(List<ExamRules.Question> paper){if(!alive()||token!=request)return;generating=false;session=new ExamRules.Session(paper,s,ch,minutes*60,SystemClock.elapsedRealtime());session.resultId=UUID.randomUUID().toString();session.resultProfileId=examProfileId;session.resultProfileCreatedAt=examProfileCreatedAt;session.resultHostKey=examHost!=null&&examHost.equals(com.tridev.studysaathi.family.DigitalStudyQuizIdentity.currentHostKey())?examHost:null;running=true;onlyMistakes=false;showQuestion();}
             public void error(String error){if(!alive()||token!=request)return;generating=false;showSetup();message(error);}
         });
     }

@@ -42,6 +42,7 @@ public final class ExamRules {
         public long submittedAt;
         // Bound at exam generation; serialized along with the session across recreation.
         public String resultId;
+        public String resultHostKey; // Optional local provenance; old serialized sessions remain unbound.
         public long resultProfileId, resultProfileCreatedAt, resultSubmittedWallTime;
         public Session(List<Question> questions,String subject,String chapter,int durationSeconds,long now){
             if(questions.isEmpty()||durationSeconds<=0)throw new IllegalArgumentException("Empty exam");

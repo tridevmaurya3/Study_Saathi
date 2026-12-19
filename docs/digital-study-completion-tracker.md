@@ -1,4 +1,4 @@
-# Integration progress tracker — Phase 5.9C
+# Integration progress tracker — Phase 5.9D / 6.1A
 
 This is a normalized implementation checklist derived from the eight named
 initial user phases and outstanding requirements, not a claim that the original
@@ -21,11 +21,11 @@ The current isolated candidate cannot be called production-ready.
 | 5.3 | Hierarchical receipts | Partial | Parent-aware mapping and nondestructive v3 outbox upgrade; real migration/runtime verification pending. |
 | 5.4 | Hierarchy scheduler | Partial | Parent-first upserts, child-first tombstones, retry dependencies; server cross-device deletion invariant pending. |
 | 5.5 | Chapter/pages/OCR | Partial | Allowlisted structured fields, exercise projection, chunking; parity, large content, source-dependent figures pending. |
-| 5.6 | Smart Exam and page/chapter deletion | Partial | Summary projection, exact student identity and deletion markers; host provenance and activation pending. |
+| 5.6 | Smart Exam and page/chapter deletion | Partial | Summary projection, exact student identity, new device-local host/digest provenance and deletion markers; consent, source notification, runtime and activation pending. |
 | 5.7 | Secure quiz history | Partial | New quiz provenance, bounded keyset, legacy exclusion; restored/cross-device history and legacy reconciliation pending. |
 | 5.8 | Extended outbox bridge | Partial | Bridge for curriculum, content and bound quiz, no active worker hookup; Smart Exam host provenance and consent gate pending. |
 | 5.9 | Category consent and automatic extended capture | Partial | Pilot publication boundary, approved extended consent dialog, generation-fenced receipt, local-only Room/WorkManager staging and quiz cursor; remote publication, Smart Exam provenance, bounded content backfill and device recovery remain; no expanded live sharing yet. |
-| 6.1 | Family Hub pagination and shared data reader | Pending | Replace pilot 25 record limit, incremental/revision-aware live listener and scope filters. |
+| 6.1 | Family Hub pagination and shared data reader | Partial | Candidate server-only stable document-ID keyset pager; actual viewer hookup, revalidation, incremental live refresh and scope filters pending. |
 | 6.2 | Structured OCR/Chapter rendering parity | Pending | Inspect source readers, deterministic equivalent renderer, bilingual fixtures, owner-approved realistic previews, device comparison. |
 | 6.3 | Complete multi-student dashboard | Pending | Subjects, books, progress, exams, content, filters and sync status; approved UI. |
 | 6.4 | Reverse integration | Pending | Determine original permitted commands, keep source records read-only; obtain permission before expanded write behavior. |
@@ -34,8 +34,8 @@ The current isolated candidate cannot be called production-ready.
 | 7.3 | Firebase Spark optimization and quota report | Pending | Measure daily reads/writes/storage and rate limits, exponential backoff, quota failure recovery; no paid plan. |
 | 7.4 | Release, backup and version compatibility | Pending | Real release build, restore/migration compatibility, old APK and preservation tests, approved production activation and post-rollout verification. |
 
-Totals: 25 tracking packages; 1 complete (foundation only), 16 partial,
-8 pending. Strict acceptance-gate completion is 1/25 = 4%; started or
-complete = 17/25 = 68%. Neither figure is a measured percentage of effort
+Totals: 25 tracking packages; 1 complete (foundation only), 17 partial,
+7 pending. Strict acceptance-gate completion is 1/25 = 4%; started or
+complete = 18/25 = 72%. Neither figure is a measured percentage of effort
 or live integration functionality. No package is counted complete solely
 because a candidate was added. All production and end-to-end gates remain open.
