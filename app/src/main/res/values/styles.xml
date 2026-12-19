@@ -203,8 +203,7 @@
         <item name="colorOnSurface">@color/ss_text_primary</item>
         <item name="colorOnSurfaceVariant">@color/ss_text_secondary</item>
         <item name="colorPrimary">@color/ss_primary</item>
-        <item name="materialAlertDialogTitleTextStyle">@style/Widget.StudySaathi.DialogTitle</item>
-        <item name="materialAlertDialogBodyTextStyle">@style/Widget.StudySaathi.DialogBody</item>
+        <!-- Keep Material3's complete title/body widget styles for safe dialog inflation. -->
         <item name="shapeAppearanceOverlay">@style/ShapeAppearance.StudySaathi.Dialog</item>
         <item name="android:textColorPrimary">@color/ss_text_primary</item>
         <item name="android:textColorSecondary">@color/ss_text_secondary</item>
@@ -213,17 +212,6 @@
     <style name="ShapeAppearance.StudySaathi.Dialog" parent="">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">20dp</item>
-    </style>
-    <style name="Widget.StudySaathi.DialogTitle" parent="MaterialAlertDialog.Material3.Title.Text">
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:textSize">20sp</item>
-        <item name="android:textStyle">bold</item>
-        <item name="android:textColor">@color/ss_text_primary</item>
-    </style>
-    <style name="Widget.StudySaathi.DialogBody" parent="MaterialAlertDialog.Material3.Body.Text">
-        <item name="android:textSize">15sp</item>
-        <item name="android:textColor">@color/ss_text_secondary</item>
     </style>
     <style name="Widget.StudySaathi.PopupMenu" parent="Widget.AppCompat.PopupMenu">
         <item name="android:popupBackground">@drawable/bg_professional_dropdown_popup</item>

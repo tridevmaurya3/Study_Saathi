@@ -221,9 +221,7 @@
         Cloud account signed out।
     </string>
 
-    <string name="cloud_backup_section_title">
-        Encrypted Cloud Backup
-    </string>
+    <string name="cloud_backup_section_title">Cloud Backup</string>
 
     <string name="cloud_backup_section_description">Protect and restore your Study Saathi data.</string>
 
@@ -243,11 +241,9 @@
         इस account पर अभी कोई Study Saathi cloud backup मौजूद नहीं है।
     </string>
 
-    <string name="cloud_backup_available_status">
-        Legacy Cloud Backup Available
-    </string>
+    <string name="cloud_backup_available_status">Cloud Backup Available</string>
 
-    <string name="cloud_backup_available_description">Older compressed backup • Restore or replace with encrypted backup.</string>
+    <string name="cloud_backup_available_description">Compressed digital backup • Restore or replace with a verified new backup.</string>
 
     <string name="cloud_backup_available_encrypted_status">
         AES-256 Encrypted Backup
@@ -261,17 +257,13 @@
         Cloud Backup Status Invalid
     </string>
 
-    <string name="cloud_backup_incomplete_description">
-        Existing backup complete status में नहीं है। नया encrypted backup upload करके इसे replace करें।
-    </string>
+    <string name="cloud_backup_incomplete_description">The existing backup is incomplete. Create a new backup after checking its status.</string>
 
     <string name="cloud_backup_blocked_status">
         Verification Required
     </string>
 
-    <string name="cloud_backup_blocked_description">
-        Encrypted cloud backup बनाने या restore करने से पहले account email verify करें।
-    </string>
+    <string name="cloud_backup_blocked_description">Verify your account email before creating or restoring a cloud backup.</string>
 
     <string name="cloud_backup_signed_out_status">
         Sign In Required
@@ -325,17 +317,11 @@
         Encrypted size: %1$s • Firestore chunks: %2$d
     </string>
 
-    <string name="cloud_backup_upload_action">
-        Create Encrypted Cloud Backup
-    </string>
+    <string name="cloud_backup_upload_action">Create Cloud Backup</string>
 
-    <string name="cloud_backup_replace_action">
-        Replace with Encrypted Backup
-    </string>
+    <string name="cloud_backup_replace_action">Replace Cloud Backup</string>
 
-    <string name="cloud_backup_uploading_action">
-        Encrypting or Transferring…
-    </string>
+    <string name="cloud_backup_uploading_action">Preparing or transferring…</string>
 
     <string name="cloud_backup_restore_action">
         Download &amp; Restore Cloud Backup
@@ -349,29 +335,19 @@
         Refresh Cloud Backup Status
     </string>
 
-    <string name="cloud_backup_first_confirmation_title">
-        Create encrypted cloud backup?
-    </string>
+    <string name="cloud_backup_first_confirmation_title">Create cloud backup?</string>
 
-    <string name="cloud_backup_first_confirmation_message">
-        अगली screen पर private passphrase माँगी जाएगी। Current Study Saathi data पहले compress और फिर AES-256-GCM से encrypt होकर verified Firebase account में upload होगा।
-    </string>
+    <string name="cloud_backup_first_confirmation_message">Your digital study data will be compressed and uploaded to your verified Firebase account. Original scans are excluded. This backup is not encrypted with a private passphrase.</string>
 
     <string name="cloud_backup_replace_confirmation_title">
         Replace existing cloud backup?
     </string>
 
-    <string name="cloud_backup_replace_confirmation_message">
-        Existing cloud backup, uploaded on %1$s, current device के नए AES-256 encrypted backup से replace हो जाएगा। Local data में कोई बदलाव नहीं होगा।
-    </string>
+    <string name="cloud_backup_replace_confirmation_message">The existing cloud backup uploaded on %1$s will be kept until the new digital backup is verified. Local data stays unchanged. This backup is not encrypted with a private passphrase.</string>
 
-    <string name="cloud_backup_upload_confirm">
-        Continue to Encryption
-    </string>
+    <string name="cloud_backup_upload_confirm">Back up now</string>
 
-    <string name="cloud_backup_replace_confirm">
-        Encrypt &amp; Replace
-    </string>
+    <string name="cloud_backup_replace_confirm">Verify &amp; Replace</string>
 
     <string name="cloud_backup_cancel">
         Cancel
@@ -425,9 +401,7 @@
         Cloud backup data तैयार नहीं हो सका।
     </string>
 
-    <string name="cloud_backup_upload_failed">
-        Encrypted cloud backup upload नहीं हो सका।
-    </string>
+    <string name="cloud_backup_upload_failed">Cloud backup could not be uploaded.</string>
 
     <string name="cloud_backup_status_load_failed">
         Cloud backup status load नहीं हो सका।
@@ -473,9 +447,7 @@
         Enter Passphrase
     </string>
 
-    <string name="cloud_backup_restore_unavailable">
-        Complete cloud backup उपलब्ध नहीं है। Cloud status refresh करें या नया encrypted backup upload करें।
-    </string>
+    <string name="cloud_backup_restore_unavailable">A complete cloud backup is not available. Refresh cloud status or create a new backup.</string>
 
     <string name="cloud_backup_encrypted_restore_pending">
         Encrypted backup सुरक्षित है। Passphrase-based restore अभी उपलब्ध नहीं है।
@@ -519,4 +491,6 @@
         %1$s\n%2$s
     </string>
 
+    <string name="cloud_backup_protected_existing">An encrypted backup already exists. It will not be replaced with an unencrypted backup.</string>
+    <string name="cloud_backup_dialog_failed">Unable to open backup confirmation. Please refresh and try again. Your existing backup is unchanged.</string>
 </resources>

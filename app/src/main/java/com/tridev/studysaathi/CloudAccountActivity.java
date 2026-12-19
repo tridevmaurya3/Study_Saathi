@@ -97,6 +97,7 @@ public class CloudAccountActivity
     private boolean activityInForeground;
     private boolean authenticationGate;
     private boolean openingUserMode;
+    private androidx.appcompat.app.AlertDialog backupConfirmation;
 
     @NonNull
     private String observedFirebaseUserId =
@@ -226,6 +227,7 @@ public class CloudAccountActivity
             }
         }
 
+        if (backupConfirmation != null) backupConfirmation.dismiss();
         super.onDestroy();
     }
 
@@ -1423,58 +1425,52 @@ public class CloudAccountActivity
             return;
         }
 
-        if (currentCloudBackupMetadata == null) {
-            new MaterialAlertDialogBuilder(this)
-                    .setTitle(
-                            R.string.cloud_backup_first_confirmation_title
-                    )
-                    .setMessage(
-                            R.string.cloud_backup_first_confirmation_message
-                    )
-                    .setNegativeButton(
-                            R.string.cloud_backup_cancel,
-                            null
-                    )
-                    .setPositiveButton(
-                            R.string.cloud_backup_upload_confirm,
-                            (dialog, which) ->
-                                    prepareAndUploadCloudBackup(
-                                            firebaseUser.getUid()
-                                    )
-                    )
-                    .show();
-
+        if (currentCloudBackupMetadata != null && currentCloudBackupMetadata.isClientSideEncrypted()) {
+            showMessage(R.string.cloud_backup_protected_existing);
             return;
         }
 
-        String previousUploadTime =
-                formatDateTime(
-                        currentCloudBackupMetadata
-                                .getUploadedAt()
-                );
+        final boolean replacing = currentCloudBackupMetadata != null;
+        final String message = replacing
+                ? getString(R.string.cloud_backup_replace_confirmation_message,
+                    formatDateTime(currentCloudBackupMetadata.getUploadedAt()))
+                : getString(R.string.cloud_backup_first_confirmation_message);
+        showBackupConfirmation(
+                replacing ? R.string.cloud_backup_replace_confirmation_title
+                        : R.string.cloud_backup_first_confirmation_title,
+                message,
+                replacing ? R.string.cloud_backup_replace_confirm
+                        : R.string.cloud_backup_upload_confirm,
+                () -> prepareAndUploadCloudBackup(firebaseUser.getUid()));
+    }
 
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(
-                        R.string.cloud_backup_replace_confirmation_title
-                )
-                .setMessage(
-                        getString(
-                                R.string.cloud_backup_replace_confirmation_message,
-                                previousUploadTime
-                        )
-                )
-                .setNegativeButton(
-                        R.string.cloud_backup_cancel,
-                        null
-                )
-                .setPositiveButton(
-                        R.string.cloud_backup_replace_confirm,
-                        (dialog, which) ->
-                                prepareAndUploadCloudBackup(
-                                        firebaseUser.getUid()
-                                )
-                )
-                .show();
+    // Both the direct button and the Backup & Restore shortcut use the same safe dialog.
+    static androidx.appcompat.app.AlertDialog createBackupConfirmation(
+            android.app.Activity activity, int title, String message, int positive,
+            Runnable confirmed) {
+        return new MaterialAlertDialogBuilder(activity)
+                .setTitle(title)
+                .setMessage(message)
+                .setNegativeButton(R.string.cloud_backup_cancel, null)
+                .setPositiveButton(positive, (dialog, which) -> confirmed.run())
+                .create();
+    }
+
+    private void showBackupConfirmation(int title, String message, int positive, Runnable confirmed) {
+        if (!activityInForeground || isFinishing() || isDestroyed()
+                || (backupConfirmation != null && backupConfirmation.isShowing())) return;
+        try {
+            backupConfirmation = createBackupConfirmation(this, title, message, positive, () -> {
+                if (activityInForeground && !isFinishing() && !isDestroyed()) confirmed.run();
+            });
+            backupConfirmation.setOnDismissListener(dialog -> backupConfirmation = null);
+            backupConfirmation.show();
+        } catch (RuntimeException error) {
+            android.util.Log.e("CloudAccount", "Cloud backup confirmation could not open", error);
+            if (backupConfirmation != null) backupConfirmation.dismiss();
+            backupConfirmation = null;
+            showMessage(R.string.cloud_backup_dialog_failed);
+        }
     }
 
     private void requestCloudBackupRestore() {
@@ -1515,6 +1511,11 @@ public class CloudAccountActivity
             return;
         }
 
+        if (metadata.isClientSideEncrypted()) {
+            showMessage(R.string.cloud_backup_encrypted_restore_pending);
+            return;
+        }
+
         String backupTime =
                 formatDateTime(
                         metadata.getUploadedAt() > 0L
@@ -1533,25 +1534,9 @@ public class CloudAccountActivity
                         metadata.getPreferenceItemCount()
                 );
 
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(
-                        R.string.cloud_backup_restore_confirmation_title
-                )
-                .setMessage(
-                        confirmationMessage
-                )
-                .setNegativeButton(
-                        R.string.cloud_backup_cancel,
-                        null
-                )
-                .setPositiveButton(
-                        R.string.cloud_backup_restore_confirm,
-                        (dialog, which) ->
-                                downloadCloudBackupForRestore(
-                                        firebaseUser.getUid()
-                                )
-                )
-                .show();
+        showBackupConfirmation(R.string.cloud_backup_restore_confirmation_title,
+                confirmationMessage, R.string.cloud_backup_restore_confirm,
+                () -> downloadCloudBackupForRestore(firebaseUser.getUid()));
     }
 
     private void downloadCloudBackupForRestore(
@@ -1863,7 +1848,7 @@ public class CloudAccountActivity
                 )
         );
 
-        cloudBackupUploader.uploadLatestBackup(
+        cloudBackupUploader.uploadLatestRegularBackup(
                 firebaseUser,
                 payload,
                 new CloudBackupUploader.UploadCallback() {
@@ -1982,6 +1967,13 @@ public class CloudAccountActivity
                                 return;
                             }
 
+                            FirebaseUser activeUser = firebaseAuth.getCurrentUser();
+                            if (activeUser == null || !activeUser.isEmailVerified()
+                                    || !firebaseUser.getUid().equals(activeUser.getUid())) {
+                                setCloudBackupOperationState(false);
+                                showCurrentAccountState();
+                                return;
+                            }
                             currentCloudBackupMetadata =
                                     metadata;
 
@@ -1996,18 +1988,22 @@ public class CloudAccountActivity
                                         metadata
                                 );
                             }
-                            String action=getIntent().getStringExtra("backup_action");
-                            if(action!=null){
-                                getIntent().removeExtra("backup_action");
-                                FirebaseUser current=firebaseAuth.getCurrentUser();
-                                if(current!=null&&current.isEmailVerified()&&firebaseUser.getUid().equals(current.getUid())){
-                                    binding.cardCloudBackup.post(()->{
-                                        if(isFinishing()||isDestroyed())return;
-                                        binding.cardCloudBackup.requestRectangleOnScreen(new android.graphics.Rect(0,0,binding.cardCloudBackup.getWidth(),binding.cardCloudBackup.getHeight()),true);
-                                        if("upload".equals(action))requestCloudBackupUpload();
-                                        else if("restore".equals(action))requestCloudBackupRestore();
-                                    });
-                                }
+                            String action = getIntent().getStringExtra("backup_action");
+                            if (action != null) {
+                                binding.cardCloudBackup.post(() -> {
+                                    if (!activityInForeground || isFinishing() || isDestroyed()) return;
+                                    if (!action.equals(getIntent().getStringExtra("backup_action"))) return;
+                                    FirebaseUser current = firebaseAuth.getCurrentUser();
+                                    if (current == null || !current.isEmailVerified()
+                                            || !firebaseUser.getUid().equals(current.getUid())
+                                            || operationInProgress || cloudBackupOperationInProgress) return;
+                                    getIntent().removeExtra("backup_action");
+                                    binding.cardCloudBackup.requestRectangleOnScreen(
+                                            new android.graphics.Rect(0, 0, binding.cardCloudBackup.getWidth(),
+                                                    binding.cardCloudBackup.getHeight()), true);
+                                    if ("upload".equals(action)) requestCloudBackupUpload();
+                                    else if ("restore".equals(action)) requestCloudBackupRestore();
+                                });
                             }
                         });
                     }
@@ -2190,13 +2186,15 @@ public class CloudAccountActivity
     ) {
         binding.textCloudBackupStatus.setText(
                 metadata.isComplete()
-                        ? R.string.cloud_backup_available_status
+                        ? (metadata.isClientSideEncrypted() ? R.string.cloud_backup_available_encrypted_status
+                                : R.string.cloud_backup_available_status)
                         : R.string.cloud_backup_incomplete_status
         );
 
         binding.textCloudBackupDescription.setText(
                 metadata.isComplete()
-                        ? R.string.cloud_backup_available_description
+                        ? (metadata.isClientSideEncrypted() ? R.string.cloud_backup_available_encrypted_description
+                                : R.string.cloud_backup_available_description)
                         : R.string.cloud_backup_incomplete_description
         );
 

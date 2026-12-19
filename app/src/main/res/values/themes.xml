@@ -48,7 +48,6 @@
 
         <!-- Shared application-owned modal and anchored menu styling. -->
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.StudySaathi.Dialog</item>
-        <item name="alertDialogTheme">@style/ThemeOverlay.StudySaathi.Dialog</item>
         <item name="android:popupMenuStyle">@style/Widget.StudySaathi.PopupMenu</item>
         <item name="popupMenuStyle">@style/Widget.StudySaathi.PopupMenu</item>
         <item name="android:dropDownListViewStyle">@style/Widget.StudySaathi.DropdownList</item>
