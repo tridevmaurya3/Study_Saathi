@@ -1,4 +1,4 @@
-# Integration progress tracker — Phase 5.8
+# Integration progress tracker — Phase 5.9A
 
 This is a normalized implementation checklist derived from the eight named
 initial user phases and outstanding requirements, not a claim that the original
@@ -24,7 +24,7 @@ The current isolated candidate cannot be called production-ready.
 | 5.6 | Smart Exam and page/chapter deletion | Partial | Summary projection, exact student identity and deletion markers; host provenance and activation pending. |
 | 5.7 | Secure quiz history | Partial | New quiz provenance, bounded keyset, legacy exclusion; restored/cross-device history and legacy reconciliation pending. |
 | 5.8 | Extended outbox bridge | Partial | Bridge for curriculum, content and bound quiz, no active worker hookup; Smart Exam host provenance and consent gate pending. |
-| 5.9 | Category consent and automatic extended capture | Pending | Approved previews, exact consent, source observation, offline/restart and bounded backfill; no expanded live sharing yet. |
+| 5.9 | Category consent and automatic extended capture | Partial | Pilot publication boundary and candidate scope-to-Room observation planner; approved previews, durable consent, actual observation, offline/restart and bounded backfill remain; no expanded live sharing yet. |
 | 6.1 | Family Hub pagination and shared data reader | Pending | Replace pilot 25 record limit, incremental/revision-aware live listener and scope filters. |
 | 6.2 | Structured OCR/Chapter rendering parity | Pending | Inspect source readers, deterministic equivalent renderer, bilingual fixtures, owner-approved realistic previews, device comparison. |
 | 6.3 | Complete multi-student dashboard | Pending | Subjects, books, progress, exams, content, filters and sync status; approved UI. |
@@ -34,8 +34,8 @@ The current isolated candidate cannot be called production-ready.
 | 7.3 | Firebase Spark optimization and quota report | Pending | Measure daily reads/writes/storage and rate limits, exponential backoff, quota failure recovery; no paid plan. |
 | 7.4 | Release, backup and version compatibility | Pending | Real release build, restore/migration compatibility, old APK and preservation tests, approved production activation and post-rollout verification. |
 
-Totals: 25 tracking packages; 1 complete (foundation only), 15 partial,
-9 pending. Strict acceptance-gate completion is 1/25 = 4%; started or
-complete = 16/25 = 64%. Neither figure is a measured percentage of effort
+Totals: 25 tracking packages; 1 complete (foundation only), 16 partial,
+8 pending. Strict acceptance-gate completion is 1/25 = 4%; started or
+complete = 17/25 = 68%. Neither figure is a measured percentage of effort
 or live integration functionality. No package is counted complete solely
 because a candidate was added. All production and end-to-end gates remain open.

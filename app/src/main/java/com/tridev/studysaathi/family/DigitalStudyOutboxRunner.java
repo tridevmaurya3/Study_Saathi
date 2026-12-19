@@ -25,13 +25,13 @@ public final class DigitalStudyOutboxRunner {
             throw new IllegalArgumentException("Explicit named integration Firebase app required");
         this.app=integrationApp;this.outbox=outbox;
     }
-    public Result drainOne(String expectedOwner,String grantCode) {
+    Result drainPilotOne(String expectedOwner,String grantCode,String student,boolean profile,boolean progress) {
         if(Looper.myLooper()==Looper.getMainLooper())throw new IllegalStateException("Background worker required");
         if(expectedOwner==null||!DigitalStudyPairingRepository.validId(grantCode))throw new IllegalArgumentException("Grant required");
         synchronized(DRAIN_LOCK){
             FirebaseUser user=FirebaseAuth.getInstance(app).getCurrentUser();
             if(user==null||!user.isEmailVerified()||!expectedOwner.equals(user.getUid()))return Result.ACCOUNT_UNAVAILABLE;
-            DigitalStudyOutbox.Entry entry=outbox.next(app.getOptions().getProjectId(),expectedOwner,grantCode,System.currentTimeMillis());
+            DigitalStudyOutbox.Entry entry=outbox.nextPilot(app.getOptions().getProjectId(),expectedOwner,grantCode,student,profile,progress,System.currentTimeMillis());
             if(entry==null)return Result.NOTHING_DUE;
             try{
                 long revision=Tasks.await(new DigitalStudyRecordRepository(app).publishQueued(entry.owner,entry.link,

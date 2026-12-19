@@ -66,22 +66,27 @@ public final class DigitalStudySyncWorker extends Worker {
                 DocumentSnapshot pointer=Tasks.await(db.collection("digital_study_owners_v1").document(owner).collection("students").document(student).collection("access").document(recipient).get(Source.SERVER),20,TimeUnit.SECONDS);
                 if(!link.equals(pointer.getString("link_code"))){DigitalStudyChangeSync.forgetVerified(context,getInputData());return Result.failure();}
                 if(isStopped()||!matches(auth,owner)||!matches(FirebaseAuth.getInstance(),defaultUid))return Result.failure();
-                DigitalStudyChangeSync.rememberVerified(context,getInputData(),student,scopes);
+                // The existing explicit Start dialog permits only profile/progress, even
+                // when the approved pairing grant contains more categories.
+                boolean pilotProfile=scopes.contains("profile"),pilotProgress=scopes.contains("progress");
+                List<String> pilotScopes=DigitalStudyChangeSync.verifiedScopes(pilotProfile,pilotProgress);
+                DigitalStudyChangeSync.rememberVerified(context,getInputData(),student,pilotScopes);
+                if(pilotScopes.isEmpty())return Result.success();
                 synchronized(CAPTURE_LOCK){
-                    if(!capture(context,project,owner,defaultUid,student,profile,created,scopes,
+                    if(!capture(context,project,owner,defaultUid,student,profile,created,pilotScopes,
                             () -> isStopped()||!matches(auth,owner)||!matches(FirebaseAuth.getInstance(),defaultUid),
                             (record,table,row) -> {if(row==null)queue.captureDeletion(project,owner,link,student,record,table);else queue.capture(project,owner,link,student,record,"",table,row);return true;}))return Result.failure();
                 }
                 DigitalStudyOutboxRunner runner=new DigitalStudyOutboxRunner(app,queue);
                 for(int i=0;i<MAX_DRAIN&&!isStopped();i++){
                     if(!matches(auth,owner)||!matches(FirebaseAuth.getInstance(),defaultUid))return Result.failure();
-                    DigitalStudyOutboxRunner.Result result=runner.drainOne(owner,link);
-                    if(result==DigitalStudyOutboxRunner.Result.NOTHING_DUE)return queue.hasRetryableHead(project,owner,link)?Result.retry():Result.success();
+                    DigitalStudyOutboxRunner.Result result=runner.drainPilotOne(owner,link,student,pilotProfile,pilotProgress);
+                    if(result==DigitalStudyOutboxRunner.Result.NOTHING_DUE)return queue.hasPilotRetryableHead(project,owner,link,student,pilotProfile,pilotProgress)?Result.retry():Result.success();
                     if(result==DigitalStudyOutboxRunner.Result.RETRY_PENDING&&Thread.currentThread().isInterrupted())return Result.retry();
                     if(result==DigitalStudyOutboxRunner.Result.ACCOUNT_UNAVAILABLE)return Result.failure();
                     // A blocked record does not prevent independent permitted records from draining.
                 }
-                return !isStopped() && queue.hasRetryableHead(project,owner,link)
+                return !isStopped() && queue.hasPilotRetryableHead(project,owner,link,student,pilotProfile,pilotProgress)
                         ? Result.retry() : Result.success();
             }
         }catch(InterruptedException e){Thread.currentThread().interrupt();return Result.retry();}

@@ -255,6 +255,36 @@ public final class DigitalStudyOutbox extends SQLiteOpenHelper {
                     new String[]{project,owner,link,TOMBSTONE_HASH,TOMBSTONE_HASH})){return c.moveToFirst();}
         }
     }
+    // The existing Start test sync dialog approves ONLY profile/progress. Even
+    // a wider server grant and locally queued extended records cannot enlarge it.
+    private static final String PILOT_SCOPE = " AND q.student=? AND ((q.table_name='student_profiles' AND CAST(? AS INTEGER)=1)"
+            + " OR (q.table_name='lesson_progress' AND CAST(? AS INTEGER)=1))";
+
+    Entry nextPilot(String project,String owner,String link,String student,
+                    boolean profile,boolean progress,long now) {
+        if(!DigitalStudyPairingRepository.validId(student))throw new IllegalArgumentException("Student required");
+        synchronized(LOCK){
+            try(Cursor c=getReadableDatabase().rawQuery(
+                    "SELECT q.* FROM digital_outbox q WHERE "+HEAD+ELIGIBLE+PILOT_SCOPE+
+                            " AND q.retry_at<=? ORDER BY q.seq LIMIT 1",
+                    new String[]{project,owner,link,TOMBSTONE_HASH,TOMBSTONE_HASH,student,
+                            profile?"1":"0",progress?"1":"0",Long.toString(now)})){
+                return c.moveToFirst()?new Entry(c):null;
+            }
+        }
+    }
+
+    boolean hasPilotRetryableHead(String project,String owner,String link,String student,
+                                  boolean profile,boolean progress) {
+        if(!DigitalStudyPairingRepository.validId(student))throw new IllegalArgumentException("Student required");
+        synchronized(LOCK){
+            try(Cursor c=getReadableDatabase().rawQuery(
+                    "SELECT 1 FROM digital_outbox q WHERE "+HEAD+ELIGIBLE+PILOT_SCOPE+" LIMIT 1",
+                    new String[]{project,owner,link,TOMBSTONE_HASH,TOMBSTONE_HASH,student,
+                            profile?"1":"0",progress?"1":"0"})){return c.moveToFirst();}
+        }
+    }
+
     /** Remove exactly the acknowledged operation; update only its immediate successor. */
     void acknowledge(Entry e,long revision) {
         if(revision<1)throw new IllegalArgumentException("Invalid committed revision");

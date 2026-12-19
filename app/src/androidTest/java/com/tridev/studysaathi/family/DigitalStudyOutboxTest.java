@@ -321,4 +321,20 @@ public class DigitalStudyOutboxTest {
         queue.acknowledge(next(),8);
         assertEquals(-1,queue.captureDeletion(PROJECT,OWNER,LINK,STUDENT,RECORD,"student_profiles"));
     }
+    @Test public void pilotDrainCannotPublishExtendedOrDifferentStudentRecords(){
+        Map<String,Object> curriculum=new HashMap<>();curriculum.put("education_board","CBSE");
+        queue.capture(PROJECT,OWNER,LINK,STUDENT,OTHER_RECORD,"","school_curriculum_profiles",curriculum);
+        String otherStudent="55555555555555555555555555555555";
+        Map<String,Object> profile=new HashMap<>();profile.put("student_name","Other");
+        queue.capture(PROJECT,OWNER,LINK,otherStudent,OTHER_RECORD,"","student_profiles",profile);
+        add(OWNER,RECORD,"Own",0);
+        assertNull(queue.nextPilot(PROJECT,OWNER,LINK,STUDENT,false,true,Long.MAX_VALUE));
+        assertFalse(queue.hasPilotRetryableHead(PROJECT,OWNER,LINK,STUDENT,false,true));
+        DigitalStudyOutbox.Entry entry=queue.nextPilot(PROJECT,OWNER,LINK,STUDENT,true,false,Long.MAX_VALUE);
+        assertNotNull(entry);assertEquals(RECORD,entry.recordId);
+        queue.acknowledge(entry,1);
+        assertFalse(queue.hasPilotRetryableHead(PROJECT,OWNER,LINK,STUDENT,true,true));
+        assertEquals(2,queue.summary(PROJECT,OWNER,LINK).pending);
+        assertNotNull(queue.next(PROJECT,OWNER,LINK,Long.MAX_VALUE)); // preserved, never discarded
+    }
 }
