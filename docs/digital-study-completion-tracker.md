@@ -1,4 +1,4 @@
-# Integration progress tracker — Phase 5.9D / 6.1A
+# Integration progress tracker — Phase 6.1B / 6.2A
 
 This is a normalized implementation checklist derived from the eight named
 initial user phases and outstanding requirements, not a claim that the original
@@ -23,10 +23,10 @@ The current isolated candidate cannot be called production-ready.
 | 5.5 | Chapter/pages/OCR | Partial | Allowlisted structured fields, exercise projection, chunking; parity, large content, source-dependent figures pending. |
 | 5.6 | Smart Exam and page/chapter deletion | Partial | Summary projection, exact student identity, new device-local host/digest provenance and deletion markers; consent, source notification, runtime and activation pending. |
 | 5.7 | Secure quiz history | Partial | New quiz provenance, bounded keyset, legacy exclusion; restored/cross-device history and legacy reconciliation pending. |
-| 5.8 | Extended outbox bridge | Partial | Bridge for curriculum, content and bound quiz, no active worker hookup; Smart Exam host provenance and consent gate pending. |
-| 5.9 | Category consent and automatic extended capture | Partial | Pilot publication boundary, approved extended consent dialog, generation-fenced receipt, local-only Room/WorkManager staging and quiz cursor; remote publication, Smart Exam provenance, bounded content backfill and device recovery remain; no expanded live sharing yet. |
-| 6.1 | Family Hub pagination and shared data reader | Partial | Candidate server-only stable document-ID keyset pager; actual viewer hookup, revalidation, incremental live refresh and scope filters pending. |
-| 6.2 | Structured OCR/Chapter rendering parity | Pending | Inspect source readers, deterministic equivalent renderer, bilingual fixtures, owner-approved realistic previews, device comparison. |
+| 5.8 | Extended outbox bridge | Partial | Bridge for curriculum, content and bound quiz, no active worker hookup; Smart Exam host provenance candidate added; consent and active worker hook pending. |
+| 5.9 | Category consent and automatic extended capture | Partial | Pilot publication boundary, approved extended consent dialog, generation-fenced receipt, local-only Room/WorkManager staging and quiz cursor; remote publication, Smart Exam consent/worker hookup, bounded content backfill and device recovery remain; no expanded live sharing yet. |
+| 6.1 | Family Hub pagination and shared data reader | Partial | Candidate server-only keyset pager and before/after account/grant/pointer verification; actual viewer hookup, incremental live refresh and scope filters pending. |
+| 6.2 | Structured OCR/Chapter rendering parity | Partial | Source-mirrored parser and page-content model, 10 JVM parity fixtures, candidate previews; native renderer, approval, page ordering and device comparison pending. |
 | 6.3 | Complete multi-student dashboard | Pending | Subjects, books, progress, exams, content, filters and sync status; approved UI. |
 | 6.4 | Reverse integration | Pending | Determine original permitted commands, keep source records read-only; obtain permission before expanded write behavior. |
 | 7.1 | Dedicated debug end-to-end QA | Pending | Emulator, two devices, offline, deletion, conflicts, multi-account, revocation, Android 15/16. |
@@ -34,8 +34,8 @@ The current isolated candidate cannot be called production-ready.
 | 7.3 | Firebase Spark optimization and quota report | Pending | Measure daily reads/writes/storage and rate limits, exponential backoff, quota failure recovery; no paid plan. |
 | 7.4 | Release, backup and version compatibility | Pending | Real release build, restore/migration compatibility, old APK and preservation tests, approved production activation and post-rollout verification. |
 
-Totals: 25 tracking packages; 1 complete (foundation only), 17 partial,
-7 pending. Strict acceptance-gate completion is 1/25 = 4%; started or
-complete = 18/25 = 72%. Neither figure is a measured percentage of effort
+Totals: 25 tracking packages; 1 complete (foundation only), 18 partial,
+6 pending. Strict acceptance-gate completion is 1/25 = 4%; started or
+complete = 19/25 = 76%. Neither figure is a measured percentage of effort
 or live integration functionality. No package is counted complete solely
 because a candidate was added. All production and end-to-end gates remain open.
