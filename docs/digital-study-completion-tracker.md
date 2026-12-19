@@ -1,4 +1,4 @@
-# Integration progress tracker — Phase 5.9A
+# Integration progress tracker — Phase 5.9B
 
 This is a normalized implementation checklist derived from the eight named
 initial user phases and outstanding requirements, not a claim that the original
@@ -24,7 +24,7 @@ The current isolated candidate cannot be called production-ready.
 | 5.6 | Smart Exam and page/chapter deletion | Partial | Summary projection, exact student identity and deletion markers; host provenance and activation pending. |
 | 5.7 | Secure quiz history | Partial | New quiz provenance, bounded keyset, legacy exclusion; restored/cross-device history and legacy reconciliation pending. |
 | 5.8 | Extended outbox bridge | Partial | Bridge for curriculum, content and bound quiz, no active worker hookup; Smart Exam host provenance and consent gate pending. |
-| 5.9 | Category consent and automatic extended capture | Partial | Pilot publication boundary and candidate scope-to-Room observation planner; approved previews, durable consent, actual observation, offline/restart and bounded backfill remain; no expanded live sharing yet. |
+| 5.9 | Category consent and automatic extended capture | Partial | Pilot publication boundary, scope-to-Room observation planner and generation-fenced durable consent candidate; UI approval, actual observer/worker wiring, offline/restart and bounded backfill remain; no expanded live sharing yet. |
 | 6.1 | Family Hub pagination and shared data reader | Pending | Replace pilot 25 record limit, incremental/revision-aware live listener and scope filters. |
 | 6.2 | Structured OCR/Chapter rendering parity | Pending | Inspect source readers, deterministic equivalent renderer, bilingual fixtures, owner-approved realistic previews, device comparison. |
 | 6.3 | Complete multi-student dashboard | Pending | Subjects, books, progress, exams, content, filters and sync status; approved UI. |

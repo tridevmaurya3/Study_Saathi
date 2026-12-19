@@ -132,10 +132,15 @@ public class DigitalStudyContentCaptureTest {
         String project="bridge-"+UUID.randomUUID(),owner="owner",link="11111111111111111111111111111111";
         DigitalStudyIdentityStore ids=new DigitalStudyIdentityStore(context);
         String student=ids.studentId(project+":"+owner,1,100);
+        java.io.File consentDir=new java.io.File(context.getNoBackupFilesDir(),"bridge-consent-"+UUID.randomUUID());
+        DigitalStudyExtendedConsentStore store=new DigitalStudyExtendedConsentStore(consentDir);
+        DigitalStudyExtendedConsentStore.Binding binding=new DigitalStudyExtendedConsentStore.Binding(
+                project,owner,"host",link,student,"recipient",1,100);
         try(DigitalStudyOutbox queue=new DigitalStudyOutbox(context,file)){
             DigitalStudyExtendedStaging denied=new DigitalStudyExtendedStaging(ids,queue,project,owner,link,student,"host",1,100,SCOPES,Collections.emptyList(),()->true);
             assertTrue(denied.stageHierarchy(db));assertEquals(0,queue.summary(project,owner,link).pending);
-            DigitalStudyExtendedStaging stage=new DigitalStudyExtendedStaging(ids,queue,project,owner,link,student,"host",1,100,SCOPES,SCOPES,()->true);
+            DigitalStudyExtendedConsentStore.Receipt receipt=store.confirm(binding,SCOPES,SCOPES,1000);
+            DigitalStudyExtendedStaging stage=DigitalStudyExtendedStaging.forReceipt(ids,queue,store,receipt,binding,SCOPES,()->true);
             assertTrue(stage.stageHierarchy(db));assertTrue(stage.stageHierarchy(db));
             assertEquals(6,queue.summary(project,owner,link).pending);
             String parent="";
@@ -160,7 +165,10 @@ public class DigitalStudyContentCaptureTest {
             assertNotNull(deletion);assertTrue(deletion.deleted);assertEquals("school_book_chapter_pages",deletion.table);
             assertEquals(1,deletion.expectedRevision);
             assertEquals(1,queue.summary(project,owner,link).pending);
-        }finally{android.database.sqlite.SQLiteDatabase.deleteDatabase(file);}
+            assertTrue(store.revoke(binding));
+            assertFalse(stage.stageHierarchy(db));
+            assertEquals(1,queue.summary(project,owner,link).pending);
+        }finally{store.revoke(binding);consentDir.delete();android.database.sqlite.SQLiteDatabase.deleteDatabase(file);}
     }
     @Test public void extendedScopesRequireExplicitIntersectionAndParent(){
         assertEquals(Collections.singletonList("curriculum"),

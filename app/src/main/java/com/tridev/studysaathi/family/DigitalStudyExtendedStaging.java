@@ -21,6 +21,8 @@ final class DigitalStudyExtendedStaging {
     private final long profile,created;
     private final List<String> scopes;
     private final BooleanSupplier authorized;
+    private interface Guard { boolean run(BooleanSupplier action); }
+    private Guard guard = BooleanSupplier::getAsBoolean;
     private boolean interrupted;
     private boolean deferred;
 
@@ -34,6 +36,24 @@ final class DigitalStudyExtendedStaging {
         this.student=student;this.host=host;this.profile=profile;this.created=created;
         this.namespace=project+":"+owner;this.authorized=authorized;
         this.scopes=allowedScopes(serverScopes,consentScopes);
+    }
+
+    /** Candidate receipt-bound bridge. The caller independently verifies the
+     * exact current server grant/pointer before supplying verifiedScopes.
+     * Every individual enqueue is fenced by the persisted receipt generation.
+     */
+    static DigitalStudyExtendedStaging forReceipt(DigitalStudyIdentityStore ids,DigitalStudyOutbox queue,
+            DigitalStudyExtendedConsentStore store,DigitalStudyExtendedConsentStore.Receipt receipt,
+            DigitalStudyExtendedConsentStore.Binding verifiedBinding,List<?> verifiedScopes,
+            BooleanSupplier accountsStillMatch){
+        if(receipt==null||!receipt.matchesServer(verifiedBinding,verifiedScopes))
+            throw new IllegalArgumentException("Current verified grant and explicit consent required");
+        DigitalStudyExtendedConsentStore.Binding b=receipt.binding;
+        DigitalStudyExtendedStaging bridge=new DigitalStudyExtendedStaging(ids,queue,b.project,b.owner,b.link,
+                b.student,b.host,b.profile,b.created,verifiedScopes,receipt.scopes,
+                ()->store.withCurrent(receipt,accountsStillMatch,()->true));
+        bridge.guard=action->store.withCurrent(receipt,accountsStillMatch,action);
+        return bridge;
     }
 
     static List<String> allowedScopes(List<?> server,List<?> consent){
@@ -110,9 +130,13 @@ final class DigitalStudyExtendedStaging {
         if(parent==null){interrupted=true;return false;}
         String id=ids.recordId(namespace,student,table,key);
         if(stopped())return false;
-        long result=queue.capture(project,owner,link,student,id,parent,table,row);
-        if(result==-2)deferred=true;
-        return true;
+        boolean current=guard.run(()->{
+            long result=queue.capture(project,owner,link,student,id,parent,table,row);
+            if(result==-2)deferred=true;
+            return true;
+        });
+        if(!current)interrupted=true;
+        return current;
     }
 
     private boolean delete(String table,String key,String parentTable,String parentKey){
@@ -122,8 +146,12 @@ final class DigitalStudyExtendedStaging {
         String parent=parentTable.isEmpty()?"":ids.knownRecordId(namespace,student,parentTable,parentKey);
         if(parent==null){interrupted=true;return false;}
         if(stopped())return false;
-        long result=queue.captureDeletion(project,owner,link,student,id,parent,table);
-        if(result==-2)deferred=true;
-        return true;
+        boolean current=guard.run(()->{
+            long result=queue.captureDeletion(project,owner,link,student,id,parent,table);
+            if(result==-2)deferred=true;
+            return true;
+        });
+        if(!current)interrupted=true;
+        return current;
     }
 }
