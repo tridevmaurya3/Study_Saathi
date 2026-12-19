@@ -1,4 +1,4 @@
-# Integration progress tracker — Phase 6.1B / 6.2B
+# Integration progress tracker — Phase 6.3A
 
 This is a normalized implementation checklist derived from the eight named
 initial user phases and outstanding requirements, not a claim that the original
@@ -27,15 +27,15 @@ The current isolated candidate cannot be called production-ready.
 | 5.9 | Category consent and automatic extended capture | Partial | Pilot publication boundary, approved extended consent dialog, generation-fenced receipt, local-only Room/WorkManager staging and quiz cursor; remote publication, Smart Exam consent/worker hookup, bounded content backfill and device recovery remain; no expanded live sharing yet. |
 | 6.1 | Family Hub pagination and shared data reader | Partial | Bounded server-only keyset pager wired into current read-only profile/progress pilot; live selected-page refresh and scope dropdown, before/after account/grant/pointer verification. Device/Firestore verification, multi-student and full scope filters pending. |
 | 6.2 | Structured OCR/Chapter rendering parity | Partial | Owner approved previews with centered chevron; source-mirrored parser, 10 JVM parity fixtures and native read-only chapter renderer with page order and font controls added. Extended category/dashboard wiring, large chapter lazy reads, actual device parity and production activation pending. |
-| 6.3 | Complete multi-student dashboard | Pending | Subjects, books, progress, exams, content, filters and sync status; approved UI. |
+| 6.3 | Complete multi-student dashboard | Partial | Isolated account-bound encrypted link handle directory, exact active-link verification, scoped hierarchical category keyset and typed dashboard models; 6 JVM tests passed. UI approval and wiring, chapter reader lazy loading/live refresh, actual Firebase/device checks and expanded category activation pending. |
 | 6.4 | Reverse integration | Pending | Determine original permitted commands, keep source records read-only; obtain permission before expanded write behavior. |
 | 7.1 | Dedicated debug end-to-end QA | Pending | Emulator, two devices, offline, deletion, conflicts, multi-account, revocation, Android 15/16. |
 | 7.2 | Production auth/rules/App Check and rollout plan | Pending | Inspect production projects and test rules; migration/rollback approval before any change. |
 | 7.3 | Firebase Spark optimization and quota report | Pending | Measure daily reads/writes/storage and rate limits, exponential backoff, quota failure recovery; no paid plan. |
 | 7.4 | Release, backup and version compatibility | Pending | Real release build, restore/migration compatibility, old APK and preservation tests, approved production activation and post-rollout verification. |
 
-Totals: 25 tracking packages; 1 complete (foundation only), 18 partial,
-6 pending. Strict acceptance-gate completion is 1/25 = 4%; started or
-complete = 19/25 = 76%. Neither figure is a measured percentage of effort
+Totals: 25 tracking packages; 1 complete (foundation only), 19 partial,
+5 pending. Strict acceptance-gate completion is 1/25 = 4%; started or
+complete = 20/25 = 80%. Neither figure is a measured percentage of effort
 or live integration functionality. No package is counted complete solely
 because a candidate was added. All production and end-to-end gates remain open.
