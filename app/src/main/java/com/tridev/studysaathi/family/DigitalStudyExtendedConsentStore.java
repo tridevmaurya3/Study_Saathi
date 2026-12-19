@@ -62,8 +62,9 @@ final class DigitalStudyExtendedConsentStore {
         }
     }
 
-    private File file(Binding b){
-        return new File(directory,DigitalStudyTextChunks.digest(b.project+"\n"+b.owner+"\n"+b.link)+".json");
+    private File file(Binding b){return file(b.project,b.owner,b.link);}
+    private File file(String project,String owner,String link){
+        return new File(directory,DigitalStudyTextChunks.digest(project+"\n"+owner+"\n"+link)+".json");
     }
 
     /** Only called after a future approved consent UI confirms exactly these scopes.
@@ -139,14 +140,67 @@ final class DigitalStudyExtendedConsentStore {
         }
     }
 
+    private File cursorFile(Binding b){return new File(file(b).getPath()+".cursor");}
+    long quizCursor(Receipt r){
+        synchronized(LOCK){
+            if(!sameReceipt(r,readLocked(r.binding)))return 0;
+            try{
+                JSONObject j=new JSONObject(new String(new AtomicFile(cursorFile(r.binding)).readFully(),StandardCharsets.UTF_8));
+                return r.generation.equals(j.getString("generation"))?Math.max(0,j.getLong("after")):0;
+            }catch(Exception invalid){return 0;}
+        }
+    }
+    boolean saveQuizCursor(Receipt r,long after,BooleanSupplier accounts){
+        if(after<0)return false;
+        return withCurrent(r,accounts,()->{
+            AtomicFile atomic=new AtomicFile(cursorFile(r.binding));FileOutputStream out=null;
+            try{
+                out=atomic.startWrite();
+                out.write(new JSONObject().put("generation",r.generation).put("after",after).toString().getBytes(StandardCharsets.UTF_8));
+                atomic.finishWrite(out);return true;
+            }catch(Exception e){if(out!=null)atomic.failWrite(out);return false;}
+        });
+    }
+
+    List<Receipt> list(){
+        synchronized(LOCK){
+            List<Receipt> result=new ArrayList<>();
+            File[] files=directory.listFiles((dir,name)->name.matches("[a-f0-9]{64}\\.json"));
+            if(files==null)return result;
+            for(File entry:files){
+                try{
+                    if(entry.length()>16384)continue;
+                    JSONObject j=new JSONObject(new String(new AtomicFile(entry).readFully(),StandardCharsets.UTF_8));
+                    Binding b=new Binding(j.getString("project"),j.getString("owner"),j.getString("host"),
+                            j.getString("link"),j.getString("student"),j.getString("recipient"),j.getLong("profile"),j.getLong("created"));
+                    if(!entry.equals(file(b)))continue;
+                    Receipt r=readLocked(b);if(r!=null)result.add(r);
+                }catch(Exception ignored){/* Invalid receipt is never scheduled. */}
+            }
+            return result;
+        }
+    }
+
     /** Invalidate any generation for the given isolated project/owner/link.
      * Original educational data and the existing queue are not touched.
      */
-    boolean revoke(Binding binding){
+    boolean revoke(Binding binding){return revoke(binding.project,binding.owner,binding.link);}
+    boolean revoke(String project,String owner,String link){
         synchronized(LOCK){
-            File entry=file(binding);
+            File entry=file(project,owner,link);
             new AtomicFile(entry).delete();
+            new AtomicFile(new File(entry.getPath()+".cursor")).delete();
             return !entry.exists()&&!new File(entry.getPath()+".bak").exists()&&!new File(entry.getPath()+".new").exists();
+        }
+    }
+    void revokeAll(){
+        synchronized(LOCK){
+            File[] files=directory.listFiles((dir,name)->name.matches("[a-f0-9]{64}\\.json(\\.cursor)?(\\.(bak|new))?"));
+            if(files!=null)for(File entry:files){
+                String name=entry.getName().substring(0,69);
+                new AtomicFile(new File(directory,name)).delete();
+                new AtomicFile(new File(directory,name+".cursor")).delete();
+            }
         }
     }
 }

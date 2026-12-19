@@ -113,6 +113,11 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
                         new com.tridev.studysaathi.family.DigitalStudyPairingPanel.Consent(){
                             public long profileId(){return loaded&&selectedProfileExists()?profileId:-1;}
                             public long createdAt(){return profileCreatedAt;}
+                            public String studentLabel(){
+                                for(StudentProfileEntity p:profiles)if(p.getProfileId()==profileId&&p.getCreatedAt()==profileCreatedAt)
+                                    return p.getStudentName()+" · "+p.getStudentClass();
+                                return "Selected student";
+                            }
                             public java.util.List<String> scopes(){
                                 String[] keys={"profile","curriculum","digital_content","progress","quiz_results"};
                                 java.util.List<String> result=new java.util.ArrayList<>();

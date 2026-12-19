@@ -32,7 +32,9 @@ public final class DigitalStudyPairingPanel {
     private final TextView status,account;
     private final java.util.List<MaterialButton> buttons=new java.util.ArrayList<>();
     private boolean busy;
-    public interface Consent { long profileId(); long createdAt(); List<String> scopes(); }
+    private final Object extendedConfirmLock=new Object();
+    private long extendedAttempt;
+    public interface Consent { long profileId(); long createdAt(); List<String> scopes(); String studentLabel(); }
     private final Consent consent;
     private final DigitalStudyPairingRepository repository;
 
@@ -57,12 +59,13 @@ public final class DigitalStudyPairingPanel {
             FirebaseUser user=auth.getCurrentUser();if(user==null){message("Sign in first.");return;}
             run(user.reload(),ignored->{renderAccount();message(verified()?"Account verified.":"Email is not verified yet.");});
         });
-        action("Sign out of integration",()->{DigitalStudySyncWorker.stopAll(activity);auth.signOut();code.setText("");password.setText("");renderAccount();message("Integration account signed out. Existing app account is unchanged.");});
+        action("Sign out of integration",()->{synchronized(extendedConfirmLock){extendedAttempt++;DigitalStudySyncWorker.stopAll(activity);auth.signOut();}code.setText("");password.setText("");renderAccount();message("Integration account signed out. Existing app account is unchanged.");});
         add(code);
         action("Create private invite",this::createInvite);
         action("Review connection requests",this::showRequests);
         action("Check pairing status",this::checkStatus);
         action("Start test sync now & background",this::startSync);
+        action("Extended digital study test",this::startExtended);
         action("Sync status",this::syncStatus);
         action("Pause test sync",this::pauseSync);
         action("Disconnect pairing",this::disconnect);
@@ -100,7 +103,7 @@ public final class DigitalStudyPairingPanel {
                 .setNegativeButton("Cancel",null).setPositiveButton("Disconnect",(d,w)->{
                     if(!alive()||!expected.equals(uid())||busy||!verified())return;
                     java.util.Map<String,Object> update=new java.util.HashMap<>();update.put("status","revoked");update.put("updated_at",FieldValue.serverTimestamp());
-                    run(link(value).update(update),ignored->{DigitalStudySyncWorker.stop(activity,app.getOptions().getProjectId(),expected,value);code.setText("");message("Disconnected. Cleaning pending local records…");
+                    run(link(value).update(update),ignored->{synchronized(extendedConfirmLock){extendedAttempt++;DigitalStudySyncWorker.stop(activity,app.getOptions().getProjectId(),expected,value);}code.setText("");message("Disconnected. Cleaning pending local records…");
                         new Thread(()->{
                             boolean cleaned=false;
                             try(DigitalStudyOutbox outbox=new DigitalStudyOutbox(activity.getApplicationContext())){
@@ -134,9 +137,100 @@ public final class DigitalStudyPairingPanel {
                 }).show();
         });
     }
+    private void startExtended(){
+        String value=validCode();if(value==null)return;
+        FirebaseUser primary=FirebaseAuth.getInstance().getCurrentUser();
+        String owner=uid(),project=app.getOptions().getProjectId();
+        long local=consent.profileId(),created=consent.createdAt();
+        if(primary==null||local<=0||created<=0){message("Select the original student first.");return;}
+        String host=primary.getUid(),student=new DigitalStudyIdentityStore(activity).knownStudentId(projectOwner(owner),local,created);
+        if(student==null){message("Approve a pairing for the selected student first.");return;}
+        run(repository.inspect(value),grant->{
+            Object raw=grant.get("scopes");String recipient=grant.getString("recipient_uid");
+            if(!owner.equals(grant.getString("owner_uid"))||!student.equals(grant.getString("student_id"))||
+                    !"active".equals(grant.getString("status"))||!(raw instanceof List)||recipient==null||
+                    recipient.isEmpty()||recipient.equals(owner)||recipient.contains("/")){
+                message("An active verified pairing for this student is required.");return;
+            }
+            List<?> scopes=(List<?>)raw;
+            List<String> allowed=DigitalStudyExtendedStaging.allowedScopes(scopes,scopes);
+            if(allowed.isEmpty()){message("No approved extended categories. Check pairing permissions.");return;}
+            DigitalStudyExtendedConsentStore.Binding binding=new DigitalStudyExtendedConsentStore.Binding(
+                    project,owner,host,value,student,recipient,local,created);
+            verifyExtended(binding,allowed,(email,verifiedScopes)->{
+                if(!extendedCurrent(binding))return;
+                DigitalStudyExtendedConsentDialog.show(activity,consent.studentLabel(),email,verifiedScopes,
+                        DigitalStudyExtendedStaging.allowedScopes(verifiedScopes,consent.scopes()),selected->{
+                            if(!extendedCurrent(binding)){message("Account or student changed. Review again.");return;}
+                            // Re-read the exact active recipient and access pointer after confirmation.
+                            verifyExtended(binding,selected,(confirmedEmail,currentScopes)->{
+                                if(!extendedCurrent(binding)||!email.equals(confirmedEmail)){
+                                    message("Recipient, account or student changed. Review again.");return;
+                                }
+                                final long attempt;
+                                synchronized(extendedConfirmLock){attempt=++extendedAttempt;}
+                                new Thread(()->{
+                                    String result;
+                                    DigitalStudyExtendedConsentStore store=new DigitalStudyExtendedConsentStore(activity.getApplicationContext());
+                                    DigitalStudyExtendedConsentStore.Receipt receipt=null;
+                                    synchronized(extendedConfirmLock){
+                                        try{
+                                            if(attempt!=extendedAttempt||!DigitalStudyExtendedLocalSync.accountsMatch(activity,binding))return;
+                                            receipt=store.confirm(binding,currentScopes,selected,System.currentTimeMillis());
+                                            DigitalStudyExtendedLocalSync.schedule(activity.getApplicationContext(),receipt);
+                                            result="Local extended test scheduled. Nothing from these categories is uploaded. Existing profile/progress sync is unchanged.";
+                                        }catch(Exception error){
+                                            if(receipt!=null)store.revoke(binding);
+                                            result="Unable to start local extended test. Confirm again.";
+                                        }
+                                    }
+                                    String finalResult=result;activity.runOnUiThread(()->{
+                                        if(alive()&&extendedCurrent(binding))message(finalResult);
+                                    });
+                                },"digital-study-extended-confirm").start();
+                            });
+                        });
+            });
+        });
+    }
+
+    private boolean extendedCurrent(DigitalStudyExtendedConsentStore.Binding b){
+        FirebaseUser host=FirebaseAuth.getInstance().getCurrentUser();
+        return alive()&&verified()&&host!=null&&b.host.equals(host.getUid())&&b.owner.equals(uid())&&
+                b.link.equals(code.getText().toString().trim())&&consent.profileId()==b.profile&&consent.createdAt()==b.created;
+    }
+
+    private interface ExtendedVerified{void accept(String email,List<String> scopes);}
+    private void verifyExtended(DigitalStudyExtendedConsentStore.Binding b,List<String> required,ExtendedVerified confirmed){
+        run(repository.inspect(b.link),grant->{
+            Object raw=grant.get("scopes");
+            if(!extendedCurrent(b)||!"active".equals(grant.getString("status"))||
+                    !b.owner.equals(grant.getString("owner_uid"))||!b.student.equals(grant.getString("student_id"))||
+                    !b.recipient.equals(grant.getString("recipient_uid"))||!(raw instanceof List)){
+                message("Pairing changed. Review again.");return;
+            }
+            List<?> list=(List<?>)raw;
+            List<String> scopes=DigitalStudyExtendedStaging.allowedScopes(list,list);
+            if(!scopes.containsAll(required)){message("Approved permissions changed. Review again.");return;}
+            run(db.collection("digital_study_owners_v1").document(b.owner).collection("students").document(b.student)
+                    .collection("access").document(b.recipient).get(Source.SERVER),pointer->{
+                if(!extendedCurrent(b)||!b.link.equals(pointer.getString("link_code"))){
+                    message("Recipient access unavailable.");return;
+                }
+                run(link(b.link).collection("requests").document(b.recipient).get(Source.SERVER),request->{
+                    String email=request.getString("email");
+                    if(!extendedCurrent(b)||!b.recipient.equals(request.getString("uid"))||email==null||email.isEmpty()){
+                        message("Verified requester identity unavailable.");return;
+                    }
+                    confirmed.accept(email,scopes);
+                });
+            });
+        });
+    }
+
     private void pauseSync(){
         String link=validCode();if(link==null)return;
-        DigitalStudySyncWorker.stop(activity,app.getOptions().getProjectId(),uid(),link);
+        synchronized(extendedConfirmLock){extendedAttempt++;DigitalStudySyncWorker.stop(activity,app.getOptions().getProjectId(),uid(),link);}
         message("Pause requested. Pending digital changes are retained. In-flight writes may still complete.");
     }
     private void syncStatus(){

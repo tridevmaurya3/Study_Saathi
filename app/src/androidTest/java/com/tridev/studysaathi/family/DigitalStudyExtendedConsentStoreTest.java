@@ -60,4 +60,13 @@ public class DigitalStudyExtendedConsentStoreTest {
         try(java.io.FileOutputStream out=new java.io.FileOutputStream(files[0])){out.write("invalid".getBytes(java.nio.charset.StandardCharsets.UTF_8));}
         assertNull(store.read(binding));
     }
+    @Test public void cursorRecoversAndCannotAdvanceAfterReplacement() throws Exception{
+        DigitalStudyExtendedConsentStore.Receipt first=store.confirm(binding,all,all,1000);
+        assertTrue(store.saveQuizCursor(first,123,()->true));
+        assertEquals(123,new DigitalStudyExtendedConsentStore(dir).quizCursor(first));
+        DigitalStudyExtendedConsentStore.Receipt next=store.confirm(binding,all,all,1001);
+        assertEquals(0,store.quizCursor(next));assertFalse(store.saveQuizCursor(first,999,()->true));
+        assertEquals(1,store.list().size());
+        store.revokeAll();assertTrue(store.list().isEmpty());assertFalse(store.saveQuizCursor(next,123,()->true));
+    }
 }

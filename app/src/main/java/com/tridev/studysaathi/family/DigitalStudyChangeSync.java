@@ -169,7 +169,7 @@ public final class DigitalStudyChangeSync {
     }
 
     /** Restore only previously opted-in debug subscriptions; never creates a grant. */
-    public static void start(Context context) { start(context, true); }
+    public static void start(Context context) { start(context, true); DigitalStudyExtendedLocalSync.start(context); }
 
     private static void start(Context context, boolean recover) {
         if (!DigitalStudyIntegrationSession.configured()) return;

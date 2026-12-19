@@ -1,0 +1,106 @@
+package com.tridev.studysaathi.family;
+
+import android.content.Context;
+import androidx.annotation.NonNull;
+import androidx.room.InvalidationTracker;
+import androidx.work.*;
+import com.google.firebase.FirebaseApp;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.tridev.studysaathi.data.local.database.StudySaathiDatabase;
+import java.util.*;
+import java.util.concurrent.*;
+
+/** Separate debug local-only work; no path to the online publication worker. */
+final class DigitalStudyExtendedLocalSync {
+    private static final ScheduledExecutorService EVENTS=Executors.newSingleThreadScheduledExecutor();
+    private static final Object LOCK=new Object();
+    private static final Set<String> CHANGED=new HashSet<>();
+    private static ScheduledFuture<?> pending;
+    private static boolean observing;
+    private DigitalStudyExtendedLocalSync(){}
+
+    static Data data(DigitalStudyExtendedConsentStore.Receipt r){
+        DigitalStudyExtendedConsentStore.Binding b=r.binding;
+        return new Data.Builder().putString("project",b.project).putString("owner",b.owner)
+                .putString("host",b.host).putString("link",b.link).putString("student",b.student)
+                .putString("recipient",b.recipient).putLong("profile",b.profile).putLong("created",b.created)
+                .putString("generation",r.generation).build();
+    }
+    static DigitalStudyExtendedConsentStore.Binding binding(Data d){
+        return new DigitalStudyExtendedConsentStore.Binding(d.getString("project"),d.getString("owner"),
+                d.getString("host"),d.getString("link"),d.getString("student"),d.getString("recipient"),
+                d.getLong("profile",-1),d.getLong("created",-1));
+    }
+    static boolean accountsMatch(Context c,DigitalStudyExtendedConsentStore.Binding b){
+        try{
+            if(!DigitalStudyIntegrationSession.configured())return false;
+            FirebaseUser host=FirebaseAuth.getInstance().getCurrentUser();
+            FirebaseApp app=DigitalStudyIntegrationSession.open(c);FirebaseAuth auth=FirebaseAuth.getInstance(app);
+            FirebaseUser owner=auth.getCurrentUser();
+            return host!=null&&owner!=null&&b.host.equals(host.getUid())&&b.owner.equals(owner.getUid())
+                    &&b.project.equals(app.getOptions().getProjectId())&&DigitalStudyIntegrationSession.verified(auth);
+        }catch(RuntimeException unavailable){return false;}
+    }
+    static void schedule(Context c,DigitalStudyExtendedConsentStore.Receipt r){
+        if(!accountsMatch(c,r.binding))throw new IllegalStateException("Verified accounts required");
+        String key=DigitalStudySyncWorker.key(r.binding.project,r.binding.owner,r.binding.link);
+        WorkManager manager=WorkManager.getInstance(c);
+        manager.enqueueUniquePeriodicWork(key+"-extended-local",ExistingPeriodicWorkPolicy.UPDATE,
+                new PeriodicWorkRequest.Builder(DigitalStudyExtendedLocalWorker.class,15,TimeUnit.MINUTES)
+                        .setInputData(data(r)).addTag(key).addTag("digital-study-integration").build());
+        manager.enqueueUniqueWork(key+"-extended-event",ExistingWorkPolicy.APPEND_OR_REPLACE,
+                request(r,key));
+        start(c);
+    }
+    private static OneTimeWorkRequest request(DigitalStudyExtendedConsentStore.Receipt r,String key){
+        return new OneTimeWorkRequest.Builder(DigitalStudyExtendedLocalWorker.class).setInputData(data(r))
+                .addTag(key).addTag("digital-study-integration").build();
+    }
+    static void start(Context context){
+        if(!DigitalStudyIntegrationSession.configured())return;
+        Context c=context.getApplicationContext();
+        EVENTS.execute(()->{
+            try{
+                if(new DigitalStudyExtendedConsentStore(c).list().isEmpty())return;
+                if(!observing){
+                    StudySaathiDatabase.getInstance(c).getInvalidationTracker().addObserver(new InvalidationTracker.Observer(
+                            "student_profiles","school_curriculum_profiles","school_subjects","school_books",
+                            "school_book_chapters","school_book_chapter_contents","school_book_chapter_pages","quiz_attempts"){
+                        @Override public void onInvalidated(@NonNull Set<String> tables){changed(c,tables);}
+                    });
+                    observing=true;
+                }
+                changed(c,Collections.singleton("student_profiles"));
+            }catch(RuntimeException ignored){/* persisted periodic work remains */}
+        });
+    }
+    private static void changed(Context c,Set<String> tables){
+        synchronized(LOCK){
+            CHANGED.addAll(tables);
+            if(pending!=null&&!pending.isDone())return;
+            pending=EVENTS.schedule(()->{
+                Set<String> changes;
+                synchronized(LOCK){changes=new HashSet<>(CHANGED);CHANGED.clear();pending=null;}
+                refresh(c,changes);
+            },1500,TimeUnit.MILLISECONDS);
+        }
+    }
+    private static void refresh(Context c,Set<String> changes){
+        DigitalStudyExtendedConsentStore store=new DigitalStudyExtendedConsentStore(c);
+        for(DigitalStudyExtendedConsentStore.Receipt r:store.list()){
+            try{
+                if(!accountsMatch(c,r.binding)||!DigitalStudyExtendedObservation.relevant(r.scopes,r.scopes,changes))continue;
+                String key=DigitalStudySyncWorker.key(r.binding.project,r.binding.owner,r.binding.link),unique=key+"-extended-event";
+                WorkManager manager=WorkManager.getInstance(c);
+                boolean waiting=false;
+                for(WorkInfo work:manager.getWorkInfosForUniqueWork(unique).get(5,TimeUnit.SECONDS))
+                    if(DigitalStudyChangeSync.waiting(work.getState())){waiting=true;break;}
+                if(!waiting)store.withCurrent(r,()->accountsMatch(c,r.binding),()->{
+                    manager.enqueueUniqueWork(unique,ExistingWorkPolicy.APPEND_OR_REPLACE,request(r,key));return true;
+                });
+            }catch(InterruptedException interrupted){Thread.currentThread().interrupt();return;}
+            catch(Exception ignored){/* fallback */}
+        }
+    }
+}
