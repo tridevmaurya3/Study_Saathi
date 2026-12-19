@@ -18,6 +18,7 @@ public final class SchoolBookChapterRepository {
 
     @NonNull
     private final SchoolBookChapterDao chapterDao;
+    private final StudySaathiDatabase database;
 
     @NonNull
     private final Handler mainThreadHandler;
@@ -25,7 +26,7 @@ public final class SchoolBookChapterRepository {
     public SchoolBookChapterRepository(
             @NonNull Context context
     ) {
-        StudySaathiDatabase database =
+        database =
                 StudySaathiDatabase.getInstance(
                         context.getApplicationContext()
                 );
@@ -537,15 +538,12 @@ public final class SchoolBookChapterRepository {
                                 chapterRowId
                         );
 
-                        int deletedRows =
-                                chapterDao.deleteChapterByRowId(
-                                        chapterRowId
-                                );
-
-                        requireAffectedRow(
-                                deletedRows,
-                                "The selected chapter was not found."
-                        );
+                        database.runInTransaction(() -> {
+                            com.tridev.studysaathi.family.DigitalStudyContentDeletionJournal.recordExplicit(
+                                    database.getOpenHelper().getWritableDatabase(), "school_book_chapters", chapterRowId);
+                            int deletedRows = chapterDao.deleteChapterByRowId(chapterRowId);
+                            requireAffectedRow(deletedRows, "The selected chapter was not found.");
+                        });
 
                         postToMainThread(
                                 callback::onSuccess

@@ -55,6 +55,9 @@ public final class SmartExamResultStore {
                 Map<String,Object> row=new HashMap<>();
                 java.util.Iterator<String> keys=json.keys();
                 while(keys.hasNext()){String k=keys.next();row.put(k,json.get(k));}
+                // The stored key must bind the payload to its original attempt.
+                Object id=row.get("attempt_id");
+                if(!(id instanceof String)||!entry.getKey().equals(prefix+id))continue;
                 results.add(Collections.unmodifiableMap(row));
             } catch(org.json.JSONException ignored) { /* Preserve malformed local record; do not export it. */ }
         }

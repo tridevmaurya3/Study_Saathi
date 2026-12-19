@@ -23,7 +23,10 @@ public final class DigitalStudyCurriculumDeletionJournal {
         FirebaseUser host;
         try { host = FirebaseAuth.getInstance().getCurrentUser(); }
         catch (IllegalStateException unavailable) { return; }
-        if (host != null) record(db, host.getUid(), table, rowId);
+        if (host != null) {
+            record(db, host.getUid(), table, rowId);
+            DigitalStudyContentDeletionJournal.record(db, host.getUid(), table, rowId);
+        }
     }
 
     static void record(SupportSQLiteDatabase db, String host, String target, long rowId) {

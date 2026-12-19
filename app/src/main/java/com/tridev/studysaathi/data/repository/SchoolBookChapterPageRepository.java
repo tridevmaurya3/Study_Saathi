@@ -211,6 +211,8 @@ public final class SchoolBookChapterPageRepository {
                 SchoolBookChapterPageEntity target = pageDao.getPageByRowId(pageId);
                 if (target == null || target.getChapterRowId() != chapterId)
                     throw new IllegalStateException("Selected page is no longer available.");
+                com.tridev.studysaathi.family.DigitalStudyContentDeletionJournal.recordExplicit(
+                        database.getOpenHelper().getWritableDatabase(), "school_book_chapter_pages", pageId);
                 ensureUpdated(pageDao.deletePage(target));
                 List<SchoolBookChapterPageEntity> remaining = pageDao.getPagesForChapter(chapterId);
                 int order = 1;
