@@ -1,4 +1,4 @@
-# Integration progress tracker — Phase 6.1B / 6.2A
+# Integration progress tracker — Phase 6.1B / 6.2B
 
 This is a normalized implementation checklist derived from the eight named
 initial user phases and outstanding requirements, not a claim that the original
@@ -25,8 +25,8 @@ The current isolated candidate cannot be called production-ready.
 | 5.7 | Secure quiz history | Partial | New quiz provenance, bounded keyset, legacy exclusion; restored/cross-device history and legacy reconciliation pending. |
 | 5.8 | Extended outbox bridge | Partial | Bridge for curriculum, content and bound quiz, no active worker hookup; Smart Exam host provenance candidate added; consent and active worker hook pending. |
 | 5.9 | Category consent and automatic extended capture | Partial | Pilot publication boundary, approved extended consent dialog, generation-fenced receipt, local-only Room/WorkManager staging and quiz cursor; remote publication, Smart Exam consent/worker hookup, bounded content backfill and device recovery remain; no expanded live sharing yet. |
-| 6.1 | Family Hub pagination and shared data reader | Partial | Candidate server-only keyset pager and before/after account/grant/pointer verification; actual viewer hookup, incremental live refresh and scope filters pending. |
-| 6.2 | Structured OCR/Chapter rendering parity | Partial | Source-mirrored parser and page-content model, 10 JVM parity fixtures, candidate previews; native renderer, approval, page ordering and device comparison pending. |
+| 6.1 | Family Hub pagination and shared data reader | Partial | Bounded server-only keyset pager wired into current read-only profile/progress pilot; live selected-page refresh and scope dropdown, before/after account/grant/pointer verification. Device/Firestore verification, multi-student and full scope filters pending. |
+| 6.2 | Structured OCR/Chapter rendering parity | Partial | Owner approved previews with centered chevron; source-mirrored parser, 10 JVM parity fixtures and native read-only chapter renderer with page order and font controls added. Extended category/dashboard wiring, large chapter lazy reads, actual device parity and production activation pending. |
 | 6.3 | Complete multi-student dashboard | Pending | Subjects, books, progress, exams, content, filters and sync status; approved UI. |
 | 6.4 | Reverse integration | Pending | Determine original permitted commands, keep source records read-only; obtain permission before expanded write behavior. |
 | 7.1 | Dedicated debug end-to-end QA | Pending | Emulator, two devices, offline, deletion, conflicts, multi-account, revocation, Android 15/16. |
