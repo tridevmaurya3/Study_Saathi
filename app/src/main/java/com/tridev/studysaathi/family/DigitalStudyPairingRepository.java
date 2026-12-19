@@ -10,6 +10,8 @@ import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.QuerySnapshot;
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.Source;
 
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -53,7 +55,7 @@ public final class DigitalStudyPairingRepository {
         return new String(result);
     }
 
-    static boolean validId(String id) { return id != null && id.matches("[a-f0-9]{32}"); }
+    public static boolean validId(String id) { return id != null && id.matches("[a-f0-9]{32}"); }
 
     static List<String> validateScopes(List<String> scopes) {
         if (scopes == null || scopes.isEmpty() || scopes.size() > SCOPES.size()
@@ -105,18 +107,40 @@ public final class DigitalStudyPairingRepository {
 
     public Task<QuerySnapshot> listRequests(String code) {
         verified();
-        return link(code).collection("requests").orderBy("requested_at", Query.Direction.ASCENDING).get();
+        return link(code).collection("requests").orderBy("requested_at", Query.Direction.ASCENDING).get(Source.SERVER);
     }
 
-    public Task<Void> approve(String code, String explicitlySelectedRecipientUid) {
+    public Task<DocumentSnapshot> inspect(String code) {
         verified();
-        if (explicitlySelectedRecipientUid == null || explicitlySelectedRecipientUid.isEmpty())
-            throw new IllegalArgumentException("Select a verified requester");
-        Map<String, Object> update = new HashMap<>();
-        update.put("status", "active");
-        update.put("recipient_uid", explicitlySelectedRecipientUid);
-        update.put("updated_at", FieldValue.serverTimestamp());
-        return link(code).update(update);
+        return link(code).get(Source.SERVER);
+    }
+
+    /** Approve exactly the chosen requester and create the reader pointer atomically. */
+    public Task<Void> approve(String code, String recipient, String expectedStudent, List<String> expectedScopes) {
+        String owner = verified().getUid();
+        List<String> scopes = validateScopes(expectedScopes);
+        if (recipient == null || recipient.isEmpty() || recipient.contains("/") || owner.equals(recipient)
+                || !validId(expectedStudent)) throw new IllegalArgumentException("Select a different verified requester");
+        DocumentReference ref = link(code);
+        return db.runTransaction(tx -> {
+            if (!owner.equals(verified().getUid())) throw new IllegalStateException("Account changed");
+            DocumentSnapshot grant = tx.get(ref);
+            Object rawScopes = grant.get("scopes");
+            if (!owner.equals(grant.getString("owner_uid")) || !expectedStudent.equals(grant.getString("student_id"))
+                    || !"pending".equals(grant.getString("status")) || !(rawScopes instanceof List)
+                    || !new HashSet<>((List<?>)rawScopes).equals(new HashSet<>(scopes)))
+                throw new IllegalStateException("Student, permissions or invite changed");
+            DocumentSnapshot request = tx.get(ref.collection("requests").document(recipient));
+            if (!recipient.equals(request.getString("uid"))) throw new IllegalStateException("Requester unavailable");
+            DocumentReference pointer = db.collection("digital_study_owners_v1").document(owner)
+                    .collection("students").document(expectedStudent).collection("access").document(recipient);
+            Map<String,Object> update = new HashMap<>();
+            update.put("status", "active");update.put("recipient_uid", recipient);update.put("updated_at", FieldValue.serverTimestamp());
+            Map<String,Object> access = new HashMap<>();
+            access.put("link_code", code);access.put("updated_at", FieldValue.serverTimestamp());
+            tx.update(ref, update);tx.set(pointer, access);
+            return null;
+        });
     }
 
     public Task<Void> revoke(String code) {

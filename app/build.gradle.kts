@@ -62,6 +62,9 @@ val escapedGoogleBooksApiKey =
             "\\\""
         )
 
+// Optional isolated pairing test service. No credentials or project configuration committed.
+fun integrationValue(key: String): String = localProperties.getProperty(key, "").trim()
+    .replace("\\", "\\\\").replace("\"", "\\\"")
 android {
     namespace =
         "com.tridev.studysaathi"
@@ -87,6 +90,11 @@ android {
 
         testInstrumentationRunner =
             "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("boolean", "DIGITAL_STUDY_CONFIGURED", (localProperties.getProperty("DIGITAL_STUDY_ENABLE", "false") == "true").toString())
+        listOf("PROJECT_ID", "APP_ID", "API_KEY").forEach { name ->
+            buildConfigField("String", "DIGITAL_STUDY_$name", "\"${integrationValue("DIGITAL_STUDY_$name")}\"")
+        }
 
         /*
          * Java code में यह value आगे ऐसे उपलब्ध होगी:

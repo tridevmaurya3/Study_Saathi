@@ -21,7 +21,7 @@ service cloud.firestore {
           && resource.data.recipient_uid == request.auth.uid;
       }
       function selectedRequestExists(uid) {
-        return uid is string && uid.size() > 0 && uid.size() <= 128
+        return uid is string && uid.size() > 0 && uid.size() <= 128 && uid != request.auth.uid
           && exists(/databases/$(database)/documents/digital_study_links_v1/$(code)/requests/$(uid));
       }
       allow create: if verified() && codeValid(code)
@@ -44,6 +44,7 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','recipient_uid','updated_at'])
           && request.resource.data.status == 'active'
           && selectedRequestExists(request.resource.data.recipient_uid)
+          && getAfter(/databases/$(database)/documents/digital_study_owners_v1/$(request.auth.uid)/students/$(resource.data.student_id)/access/$(request.resource.data.recipient_uid)).data.link_code == code
           && request.resource.data.updated_at == request.time)
         || ((owner() || recipient()) && resource.data.status in ['pending','active']
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updated_at'])
@@ -56,7 +57,7 @@ service cloud.firestore {
         }
         function parentOwner() { return verified() && parent().owner_uid == request.auth.uid; }
         allow create: if verified() && uid == request.auth.uid && codeValid(code)
-          && parent().status == 'pending' && parent().expires_at > request.time
+          && parent().owner_uid != request.auth.uid && parent().status == 'pending' && parent().expires_at > request.time
           && request.resource.data.keys().hasAll(['uid','email','requested_at'])
           && request.resource.data.keys().hasOnly(['uid','email','requested_at'])
           && request.resource.data.uid == request.auth.uid
@@ -81,6 +82,11 @@ service cloud.firestore {
         return codeValid(code) && link.status == 'active' && link.owner_uid == ownerUid
           && link.student_id == studentId && link.recipient_uid == uid;
       }
+      function validGrantAfter(uid, code) {
+        let link = getAfter(/databases/$(database)/documents/digital_study_links_v1/$(code)).data;
+        return codeValid(code) && uid != ownerUid && link.status == 'active' && link.owner_uid == ownerUid
+          && link.student_id == studentId && link.recipient_uid == uid;
+      }
       function canReadScope(scope) {
         let grant = get(/databases/$(database)/documents/digital_study_owners_v1/$(ownerUid)/students/$(studentId)/access/$(request.auth.uid)).data;
         let link = linkData(grant.link_code);
@@ -100,7 +106,7 @@ service cloud.firestore {
           && request.resource.data.keys().hasAll(['link_code','updated_at'])
           && request.resource.data.keys().hasOnly(['link_code','updated_at'])
           && codeValid(request.resource.data.link_code)
-          && validGrant(recipientUid, request.resource.data.link_code)
+          && validGrantAfter(recipientUid, request.resource.data.link_code)
           && request.resource.data.updated_at == request.time;
         allow get: if sourceOwner() || (verified() && recipientUid == request.auth.uid
           && validGrant(recipientUid, resource.data.link_code));

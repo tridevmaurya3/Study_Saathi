@@ -32,12 +32,19 @@ try {
   await assertFails(setDoc(request(unverified, 'unverified'), payload('unverified')));
   await assertFails(setDoc(request(stranger, 'recipient'), payload('recipient')));
   await assertFails(setDoc(request(recipient, 'recipient'), { ...payload('recipient'), email: 'owner@example.test' }));
+  await assertFails(setDoc(request(owner, 'owner'), payload('owner')));
   await assertSucceeds(setDoc(request(recipient, 'recipient'), payload('recipient')));
   await assertFails(updateDoc(ref(recipient), activate('recipient')));
   await assertFails(updateDoc(ref(owner), activate('stranger')));
   await assertSucceeds(getDoc(request(owner, 'recipient')));
   await assertFails(getDoc(request(stranger, 'recipient')));
-  await assertSucceeds(updateDoc(ref(owner), activate('recipient')));
+  await assertFails(updateDoc(ref(owner), activate('owner')));
+  await assertFails(updateDoc(ref(owner), activate('recipient')));
+  const approveBatch = writeBatch(owner);
+  approveBatch.update(ref(owner), activate('recipient'));
+  approveBatch.set(doc(owner,'digital_study_owners_v1','owner','students',student,'access','recipient'),
+      {link_code:code,updated_at:serverTimestamp()});
+  await assertSucceeds(approveBatch.commit());
   await assertSucceeds(getDoc(ref(recipient)));
   await assertFails(getDoc(ref(stranger)));
   await assertFails(updateDoc(ref(owner), { scopes: ['quiz_results'] }));

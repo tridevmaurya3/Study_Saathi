@@ -1,0 +1,171 @@
+package com.tridev.studysaathi.family;
+
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.GradientDrawable;
+import android.text.InputType;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.EditText;
+import androidx.appcompat.app.AppCompatActivity;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.gms.tasks.Task;
+import com.google.firebase.FirebaseApp;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.*;
+import com.tridev.studysaathi.R;
+import com.tridev.studysaathi.ui.ProfileIdentity;
+import com.tridev.studysaathi.ui.widget.StudyChoiceDialog;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Debug-configured pairing controls; no educational record transfer. */
+public final class DigitalStudyPairingPanel {
+    private final AppCompatActivity activity;
+    private final FirebaseApp app;
+    private final FirebaseAuth auth;
+    private final FirebaseFirestore db;
+    private final LinearLayout body;
+    private final EditText email,password,code;
+    private final TextView status,account;
+    private final java.util.List<MaterialButton> buttons=new java.util.ArrayList<>();
+    private boolean busy;
+    public interface Consent { long profileId(); long createdAt(); List<String> scopes(); }
+    private final Consent consent;
+    private final DigitalStudyPairingRepository repository;
+
+    public DigitalStudyPairingPanel(AppCompatActivity activity,LinearLayout body,FirebaseApp app, Consent consent){
+        this.activity=activity;this.body=body;this.app=app;auth=FirebaseAuth.getInstance(app);db=FirebaseFirestore.getInstance(app);
+        this.consent=consent;repository=new DigitalStudyPairingRepository(app);
+        add(text("Integration account (test service)",15));
+        account=text("",13);add(account);
+        email=input("Integration email",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        password=input("Integration password",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        password.setSaveEnabled(false);email.setSaveEnabled(false);add(email);add(password);
+        code=input("32-character private pairing code",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        code.setSaveEnabled(false);
+        status=text("No pairing checked. No study data is transferred.",13);
+        action("Sign in to integration",()->{
+            if(auth.getCurrentUser()!=null){message("Sign out of the integration account first.");return;}
+            String address=email.getText().toString().trim(),secret=password.getText().toString();password.setText("");
+            if(address.isEmpty()||secret.isEmpty()){message("Enter the separate integration account credentials.");return;}
+            run(auth.signInWithEmailAndPassword(address,secret),ignored->{renderAccount();message(verified()?"Verified integration account ready.":"Email verification required. Verify the account, then refresh.");});
+        });
+        action("Refresh account verification",()->{
+            FirebaseUser user=auth.getCurrentUser();if(user==null){message("Sign in first.");return;}
+            run(user.reload(),ignored->{renderAccount();message(verified()?"Account verified.":"Email is not verified yet.");});
+        });
+        action("Sign out of integration",()->{auth.signOut();code.setText("");password.setText("");renderAccount();message("Integration account signed out. Existing app account is unchanged.");});
+        add(code);
+        action("Create private invite",this::createInvite);
+        action("Review connection requests",this::showRequests);
+        action("Check pairing status",this::checkStatus);
+        action("Disconnect pairing",this::disconnect);
+        add(status);renderAccount();
+    }
+    private boolean alive(){return !activity.isFinishing()&&!activity.isDestroyed() && ProfileIdentity.isParentMode();}
+    private boolean verified(){return DigitalStudyIntegrationSession.verified(auth);}
+    private String uid(){FirebaseUser u=auth.getCurrentUser();return u==null?"":u.getUid();}
+    private void renderAccount(){
+        FirebaseUser user=auth.getCurrentUser();
+        account.setText(user==null?"Not signed in":(verified()?"Verified: ":"Verification required: ")+user.getEmail());
+    }
+    private String validCode(){
+        if(!alive()||!verified()){message("Sign in using a verified integration account first.");return null;}
+        String value=code.getText().toString().trim();
+        if(!value.matches("[a-f0-9]{32}")){message("Enter the full private pairing code.");return null;}return value;
+    }
+    private DocumentReference link(String value){return db.collection("digital_study_links_v1").document(value);}
+    private void checkStatus(){
+        String value=validCode();if(value==null)return;
+        String expected=uid();
+        run(link(value).get(Source.SERVER),document->{
+            if(!document.exists()){message("Pairing unavailable.");return;}
+            if(!"active".equals(document.getString("status"))){message("Pairing: "+document.getString("status"));return;}
+            String owner=document.getString("owner_uid"),student=document.getString("student_id"),recipient=document.getString("recipient_uid");
+            if(owner==null||student==null||recipient==null||owner.equals(recipient)||(!expected.equals(owner)&&!expected.equals(recipient))){message("Pairing identity is invalid.");return;}
+            run(db.collection("digital_study_owners_v1").document(owner).collection("students").document(student).collection("access").document(recipient).get(Source.SERVER),
+                pointer->message(value.equals(pointer.getString("link_code"))?"Pairing approved. Live study data sync is not activated yet.":"Access pointer unavailable. Pairing cannot be used."));
+        });
+    }
+    private void disconnect(){
+        String value=validCode();if(value==null)return;String expected=uid();
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity).setTitle("Disconnect pairing?")
+                .setMessage("Future server access through this link will stop. Original study data will remain.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Disconnect",(d,w)->{
+                    if(!alive()||!expected.equals(uid())||busy||!verified())return;
+                    java.util.Map<String,Object> update=new java.util.HashMap<>();update.put("status","revoked");update.put("updated_at",FieldValue.serverTimestamp());
+                    run(link(value).update(update),ignored->{code.setText("");message("Disconnected. Cleaning pending local records…");
+                        new Thread(()->{
+                            boolean cleaned=false;
+                            try(DigitalStudyOutbox outbox=new DigitalStudyOutbox(activity.getApplicationContext())){
+                                outbox.discardGrant(app.getOptions().getProjectId(),expected,value);cleaned=true;
+                            }catch(RuntimeException ignoredError){}
+                            final boolean complete=cleaned;
+                            activity.runOnUiThread(()->{if(alive()&&expected.equals(uid()))message(complete?"Disconnected. Pending local copies cleared.":"Disconnected on server. Pending local cleanup needs retry.");});
+                        },"digital-study-revoke-cleanup").start();});
+                }).show();
+    }
+
+    private void createInvite(){
+        try{
+            String owner=uid();List<String> scopes=consent.scopes();
+            if(scopes.isEmpty()||consent.profileId()<=0||consent.createdAt()<=0){message("Select a student and at least one permission first.");return;}
+            String student=new DigitalStudyIdentityStore(activity).studentId(projectOwner(owner),consent.profileId(),consent.createdAt());
+            run(repository.createInvite(student,scopes),value->{code.setText(value);message("Invite created. Share this private code with the selected Family Hub account; expires in 10 minutes.");});
+        }catch(RuntimeException e){message("Unable to create invite. Check student, permissions and login.");}
+    }
+    private void showRequests(){
+        String value=validCode();if(value==null)return;
+        try{
+            run(repository.listRequests(value),result->{
+                List<DocumentSnapshot> rows=new ArrayList<>(result.getDocuments());
+                rows.removeIf(row->row.getId().equals(uid())||row.getString("email")==null);
+                if(rows.isEmpty()){message("No verified requesters yet.");return;}
+                String[] names=new String[rows.size()];
+                for(int i=0;i<rows.size();i++)names[i]=rows.get(i).getString("email");
+                StudyChoiceDialog.show(activity,"Select verified Family Hub account",names,-1,(d,index)->confirmApproval(value,rows.get(index)));
+            });
+        }catch(RuntimeException e){message("Cannot load requests. Check invite and account.");}
+    }
+    private void confirmApproval(String value,DocumentSnapshot request){
+        if(!alive()||busy||!verified())return;
+        String selectedOwner=uid();long localId=consent.profileId(),createdAt=consent.createdAt();
+        List<String> scopes=new ArrayList<>(consent.scopes());
+        if(localId<=0||createdAt<=0||scopes.isEmpty()){message("Select the original student and permissions.");return;}
+        String student=new DigitalStudyIdentityStore(activity).studentId(projectOwner(selectedOwner),localId,createdAt);
+        String email=request.getString("email");
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
+                .setTitle("Approve Family Hub connection?")
+                .setMessage("Verified account: "+email+"\nPermissions: "+String.join(", ",scopes)+"\nOnly the selected student is approved. No original scan files are shared.")
+                .setNegativeButton("Cancel",null)
+                .setPositiveButton("Approve",(d,w)->{
+                    if(!alive()||busy||!selectedOwner.equals(uid())||localId!=consent.profileId()||createdAt!=consent.createdAt()
+                            ||!scopes.equals(consent.scopes())){message("Account or selection changed. Review again.");return;}
+                    try{run(repository.approve(value,request.getId(),student,scopes),ignored->message("Pairing approved. Digital data sync is not activated yet."));}
+                    catch(RuntimeException e){message("Approval unavailable. Check the original student and permissions.");}
+                }).show();
+    }
+    private String projectOwner(String owner){return app.getOptions().getProjectId()+":"+owner;}
+
+    private <T> void run(Task<T> task,java.util.function.Consumer<T> success){
+        if(!alive()||busy)return;busy=true;setEnabled(false);message("Checking integration service…");
+        String expected=uid();
+        task.addOnCompleteListener(done->{
+            busy=false;if(!alive())return;setEnabled(true);
+            if(!expected.isEmpty()&&!expected.equals(uid())){message("Integration account changed. Try again.");return;}
+            if(!done.isSuccessful()){message("Request not confirmed. Check network, pairing status and verified account.");return;}
+            success.accept(done.getResult());
+        });
+    }
+    private void setEnabled(boolean value){for(MaterialButton b:buttons)b.setEnabled(value);email.setEnabled(value);password.setEnabled(value);code.setEnabled(value);}
+    private void message(String value){if(alive())status.setText(value);}
+    private int dp(int n){return Math.round(n*activity.getResources().getDisplayMetrics().density);}
+    private GradientDrawable background(){GradientDrawable d=new GradientDrawable();d.setColor(activity.getColor(R.color.ss_surface_soft));d.setCornerRadius(dp(12));d.setStroke(dp(1),activity.getColor(R.color.ss_outline));return d;}
+    private EditText input(String hint,int inputType){EditText t=new EditText(activity);t.setInputType(inputType);t.setSingleLine(true);t.setTextSize(14);t.setTextColor(activity.getColor(R.color.ss_text_primary));t.setHintTextColor(activity.getColor(R.color.ss_text_secondary));t.setHint(hint);t.setBackground(background());t.setPadding(dp(12),dp(8),dp(12),dp(8));t.setMinHeight(dp(48));return t;}
+    private TextView text(String value,int size){TextView t=new TextView(activity);t.setText(value);t.setTextSize(size);t.setTextColor(activity.getColor(R.color.ss_text_primary));return t;}
+    private void action(String name,Runnable click){MaterialButton b=new MaterialButton(activity);b.setText(name);b.setAllCaps(false);b.setMinHeight(dp(48));b.setCornerRadius(dp(14));b.setTextColor(activity.getColor(R.color.ss_primary));b.setBackgroundTintList(ColorStateList.valueOf(activity.getColor(R.color.ss_blue_soft)));b.setStrokeWidth(dp(1));b.setStrokeColor(ColorStateList.valueOf(activity.getColor(R.color.ss_outline)));b.setOnClickListener(v->{if(alive()&&!busy)click.run();});buttons.add(b);add(b);}
+    private void add(View view){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(5);body.addView(view,lp);}
+}

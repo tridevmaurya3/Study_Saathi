@@ -25,7 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Parent-only connected apps setup. Local consent selection is not a server grant.
- * No integration configuration or network activation is introduced here.
+ * Explicit test pairing only; no data transport activation.
  */
 public final class ConnectedAppsActivity extends AppCompatActivity {
     private final String[] labels={"Student profile","Curriculum & books","Digital chapter text & OCR","Learning progress","Quiz & Smart Exam results"};
@@ -58,7 +58,7 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
         LinearLayout app=card(R.color.ss_surface);
         LinearLayout appRow=row();ImageView icon=new ImageView(this);icon.setImageResource(R.drawable.brand_family_hub);icon.setScaleType(ImageView.ScaleType.FIT_CENTER);icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         appRow.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));
-        LinearLayout names=column();names.setPadding(dp(10),0,0,0);names.addView(label("Family Hub",18,true,R.color.ss_text_primary));names.addView(label("Not connected",13,true,R.color.ss_warning));appRow.addView(names,new LinearLayout.LayoutParams(0,-2,1));add(app,appRow,0);
+        LinearLayout names=column();names.setPadding(dp(10),0,0,0);names.addView(label("Family Hub",18,true,R.color.ss_text_primary));names.addView(label("Pairing setup",13,true,R.color.ss_warning));appRow.addView(names,new LinearLayout.LayoutParams(0,-2,1));add(app,appRow,0);
         MaterialButton open=button("Open Family Hub",false);open.setIconResource(R.drawable.brand_family_hub);open.setIconTint(null);open.setIconSize(dp(24));open.setOnClickListener(v->openApp());add(app,open,7);
         feedback=label("",13,false,R.color.ss_text_secondary);feedback.setVisibility(View.GONE);add(app,feedback,4);
         add(content,app,0);
@@ -76,11 +76,31 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
         add(setup,label("Original scanned PDFs and images are never included in this digital sharing flow.",13,false,R.color.ss_text_secondary),6);
         add(content,setup,7);
         LinearLayout stateCard=card(R.color.ss_yellow_soft);stateCard.setBackground(shape(R.color.ss_yellow_soft,R.color.ss_yellow_border,18));
-        add(stateCard,label("Pairing unavailable",15,true,R.color.ss_warning),0);
-        add(stateCard,label("Shared integration service has not been configured. Pairing, background sync and live records remain disabled.",13,false,R.color.ss_text_primary),4);
+        if(com.tridev.studysaathi.family.DigitalStudyIntegrationSession.configured()){
+            try{
+                new com.tridev.studysaathi.family.DigitalStudyPairingPanel(this,stateCard,
+                        com.tridev.studysaathi.family.DigitalStudyIntegrationSession.open(this),
+                        new com.tridev.studysaathi.family.DigitalStudyPairingPanel.Consent(){
+                            public long profileId(){return loaded&&selectedProfileExists()?profileId:-1;}
+                            public long createdAt(){return profileCreatedAt;}
+                            public java.util.List<String> scopes(){
+                                String[] keys={"profile","curriculum","digital_content","progress","quiz_results"};
+                                java.util.List<String> result=new java.util.ArrayList<>();
+                                for(int i=0;i<choices.length;i++)if(choices[i])result.add(keys[i]);return result;
+                            }
+                        });
+            }catch(RuntimeException error){stateCard.removeAllViews();add(stateCard,label("Integration setup invalid. Pairing remains disabled.",15,true,R.color.ss_warning),0);}
+        }else{
+            add(stateCard,label("Pairing unavailable",15,true,R.color.ss_warning),0);
+            add(stateCard,label("Shared integration test service has not been configured. Pairing, background sync and live records remain disabled.",13,false,R.color.ss_text_primary),4);
+        }
         add(content,stateCard,7);updateSelection();loadProfiles();
     }
     @Override protected void onResume(){super.onResume();if(!ProfileIdentity.isParentMode())finish();}
+    private boolean selectedProfileExists(){
+        for(StudentProfileEntity p:profiles)if(p.getProfileId()==profileId&&p.getCreatedAt()==profileCreatedAt)return true;
+        return false;
+    }
     private void loadProfiles(){
         new StudentProfileRepository(this).getAllProfiles(new StudentProfileRepository.ProfilesCallback(){
             @Override public void onSuccess(@NonNull List<StudentProfileEntity> rows){
