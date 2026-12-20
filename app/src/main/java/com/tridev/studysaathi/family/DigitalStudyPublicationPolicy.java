@@ -3,7 +3,7 @@ package com.tridev.studysaathi.family;
 import java.util.*;
 
 /** Extended local selection and online candidate scope boundary.
- * Smart Exam remains excluded from network publication. */
+ * Smart Exam requires its own local opt-in and a server quiz grant. */
 final class DigitalStudyPublicationPolicy {
     static final String SMART_EXAM="smart_exam_results"; // local-only consent category, not a Firestore scope
     private DigitalStudyPublicationPolicy(){}
@@ -33,6 +33,7 @@ final class DigitalStudyPublicationPolicy {
             case "school_curriculum_profiles":case "school_subjects":case "school_books":return allowed.contains("curriculum");
             case "school_book_chapters":case "school_book_chapter_contents":case "school_book_chapter_pages":return allowed.contains("digital_content");
             case "quiz_attempts":return allowed.contains("quiz_results");
+            case SMART_EXAM:return allowed.contains(SMART_EXAM);
             default:return false;
         }
     }

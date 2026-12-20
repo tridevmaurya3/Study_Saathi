@@ -109,7 +109,7 @@ public final class DigitalStudyRecordRepository {
         if(!DigitalStudyPublicationPolicy.enabled()||current==null||!current.getAsBoolean()
                 ||!verified().getUid().equals(owner)||!DigitalStudyPairingRepository.validId(code)
                 ||recipient==null||recipient.isEmpty()||recipient.equals(owner)||recipient.contains("/")
-                ||!DigitalStudyPublicationPolicy.permits(table,consent,consent))
+                ||!DigitalStudyPublicationPolicy.permits(table,consent,DigitalStudyPublicationPolicy.remoteScopes(consent)))
             throw new SecurityException("Extended publication not authorized");
         if(deleted&&expectedRevision<1)throw new IllegalArgumentException("No published record");
         DigitalStudyTextChunks.Encoded encoded=null;

@@ -13,7 +13,7 @@ final class DigitalStudyExtendedObservation {
     private DigitalStudyExtendedObservation(){}
 
     static Set<String> tables(List<?> verified,List<?> confirmed){
-        List<String> scopes=DigitalStudyExtendedStaging.allowedScopes(verified,confirmed);
+        List<String> scopes=DigitalStudyPublicationPolicy.allowedScopes(verified,confirmed);
         Set<String> tables=new LinkedHashSet<>();
         if(!scopes.isEmpty())tables.add("student_profiles"); // exact identity/restore changes
         if(scopes.contains("curriculum")){

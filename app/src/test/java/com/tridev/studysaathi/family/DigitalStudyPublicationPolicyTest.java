@@ -38,14 +38,15 @@ public class DigitalStudyPublicationPolicyTest {
         assertTrue(DigitalStudyPublicationPolicy.allowedScopes(smart,smart).isEmpty());
         assertEquals(List.of("quiz_results"),DigitalStudyPublicationPolicy.remoteScopes(smart));
         assertFalse(DigitalStudyPublicationPolicy.permits("quiz_attempts",smart,ALL));
-        assertFalse(DigitalStudyPublicationPolicy.permits("smart_exam_results",smart,ALL));
+        assertFalse(DigitalStudyPublicationPolicy.permits("smart_exam_results", smart, List.of("profile")));
+        assertTrue(DigitalStudyPublicationPolicy.permits("smart_exam_results",smart,ALL));
     }
     @Test public void separateLocalSelectionsRetainCanonicalOrder(){
         List<String> both=List.of("quiz_results",DigitalStudyPublicationPolicy.SMART_EXAM);
         assertEquals(both,DigitalStudyPublicationPolicy.allowedScopes(ALL,both));
         assertEquals(List.of("quiz_results"),DigitalStudyPublicationPolicy.remoteScopes(both));
         assertTrue(DigitalStudyPublicationPolicy.permits("quiz_attempts",both,ALL));
-        assertFalse(DigitalStudyPublicationPolicy.permits("smart_exam_results",both,ALL));
+        assertTrue(DigitalStudyPublicationPolicy.permits("smart_exam_results",both,ALL));
     }
     @Test public void smartOnlyRoomObservationDoesNotObserveQuizTable(){
         assertEquals(Set.of("student_profiles"),DigitalStudyExtendedObservation.tables(ALL,List.of(DigitalStudyPublicationPolicy.SMART_EXAM)));

@@ -307,16 +307,16 @@ public final class DigitalStudyOutbox extends SQLiteOpenHelper {
     }
 
     // Separate extended selector: exact student and explicitly consented tables.
-    // Smart Exam is intentionally excluded until receipt-bound staging exists.
+    // Smart Exam has a separate selector even though the server scope is shared.
     static final String EXTENDED_SCOPE =
             " AND q.student=? AND ((q.table_name IN ('school_curriculum_profiles','school_subjects','school_books') AND CAST(? AS INTEGER)=1)"
             + " OR (q.table_name IN ('school_book_chapters','school_book_chapter_contents','school_book_chapter_pages') AND CAST(? AS INTEGER)=1 AND CAST(? AS INTEGER)=1)"
-            + " OR (q.table_name='quiz_attempts' AND CAST(? AS INTEGER)=1))";
+            + " OR (q.table_name='quiz_attempts' AND CAST(? AS INTEGER)=1) OR (q.table_name='smart_exam_results' AND CAST(? AS INTEGER)=1))";
     private static String[] extendedArgs(String project,String owner,String link,String student,java.util.List<?> consent,java.util.List<?> server){
         if(!DigitalStudyPairingRepository.validId(student))throw new IllegalArgumentException("Student required");
         java.util.List<String> allowed=DigitalStudyPublicationPolicy.allowedScopes(server,consent);
         String curriculum=allowed.contains("curriculum")?"1":"0",digital=allowed.contains("digital_content")?"1":"0",quiz=allowed.contains("quiz_results")?"1":"0";
-        return new String[]{project,owner,link,TOMBSTONE_HASH,TOMBSTONE_HASH,student,curriculum,curriculum,digital,quiz};
+        return new String[]{project,owner,link,TOMBSTONE_HASH,TOMBSTONE_HASH,student,curriculum,curriculum,digital,quiz,allowed.contains(DigitalStudyPublicationPolicy.SMART_EXAM)?"1":"0"};
     }
     Entry nextExtended(String project,String owner,String link,String student,java.util.List<?> consent,java.util.List<?> server,long now){
         synchronized(LOCK){
