@@ -58,7 +58,7 @@ final class DigitalStudyExtendedConsentStore {
         }
         /** No silent expansion or narrowed substitute of what the owner confirmed. */
         boolean matchesServer(Binding current,List<?> verified){
-            return binding.same(current)&&scopes.equals(DigitalStudyExtendedStaging.allowedScopes(verified,scopes));
+            return binding.same(current)&&scopes.equals(DigitalStudyPublicationPolicy.allowedScopes(verified,scopes));
         }
     }
 
@@ -72,7 +72,7 @@ final class DigitalStudyExtendedConsentStore {
      */
     Receipt confirm(Binding binding,List<?> verified,List<?> explicitlyConfirmed,long now) throws Exception {
         if(explicitlyConfirmed==null||now<=0)throw new IllegalArgumentException("Fresh consent required");
-        List<String> scopes=DigitalStudyExtendedStaging.allowedScopes(verified,explicitlyConfirmed);
+        List<String> scopes=DigitalStudyPublicationPolicy.allowedScopes(verified,explicitlyConfirmed);
         if(scopes.isEmpty()||scopes.size()!=explicitlyConfirmed.size()||!explicitlyConfirmed.containsAll(scopes))
             throw new IllegalArgumentException("Consent must exactly match verified supported scopes");
         Receipt receipt=new Receipt(binding,UUID.randomUUID().toString(),scopes,now);
@@ -110,7 +110,7 @@ final class DigitalStudyExtendedConsentStore {
             long at=json.getLong("confirmed_at");if(at<=0)return null;
             JSONArray arr=json.getJSONArray("scopes");List<String> scopes=new ArrayList<>();
             for(int i=0;i<arr.length();i++)scopes.add(arr.getString(i));
-            if(scopes.isEmpty()||!scopes.equals(DigitalStudyExtendedStaging.allowedScopes(scopes,scopes)))return null;
+            if(scopes.isEmpty()||!scopes.equals(DigitalStudyPublicationPolicy.allowedScopes(scopes,scopes)))return null;
             return new Receipt(stored,generation,scopes,at);
         }catch(Exception absentOrInvalid){return null;}
     }
@@ -204,3 +204,4 @@ final class DigitalStudyExtendedConsentStore {
         }
     }
 }
+
