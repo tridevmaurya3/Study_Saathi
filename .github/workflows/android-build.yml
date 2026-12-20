@@ -28,6 +28,8 @@ jobs:
         with:
           packages: "platform-tools platforms;android-36"
           log-accepted-android-sdk-licenses: false
+      - name: Verify extended outbox isolation
+        run: python3 tests/local/test_extended_selector.py
       - name: Build debug and instrumentation APKs and run unit tests
         run: bash gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest --no-daemon
       - name: Upload test reports
