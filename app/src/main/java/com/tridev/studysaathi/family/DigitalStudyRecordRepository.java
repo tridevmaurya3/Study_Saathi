@@ -97,6 +97,33 @@ public final class DigitalStudyRecordRepository {
 
     private Task<Long> write(String studentId, String recordId, String parentId, String table,
                              long expectedRevision, DigitalStudyTextChunks.Encoded encoded, boolean deleted, String expectedOwner, String grantCode) {
+        return write(studentId,recordId,parentId,table,expectedRevision,encoded,deleted,expectedOwner,grantCode,null,null,null);
+    }
+
+    /** Extended publication checks the same recipient and consent on every
+     * transaction retry. Local pause cannot atomically cancel an in-flight
+     * server commit; the caller must not claim it can. */
+    Task<Long> publishExtendedQueued(String owner,String code,String studentId,String recipient,String recordId,
+            String parentId,String table,Map<String,?> row,long expectedRevision,boolean deleted,
+            List<?> consent,java.util.function.BooleanSupplier current){
+        if(!DigitalStudyPublicationPolicy.enabled()||current==null||!current.getAsBoolean()
+                ||!verified().getUid().equals(owner)||!DigitalStudyPairingRepository.validId(code)
+                ||recipient==null||recipient.isEmpty()||recipient.equals(owner)||recipient.contains("/")
+                ||!DigitalStudyPublicationPolicy.permits(table,consent,consent))
+            throw new SecurityException("Extended publication not authorized");
+        if(deleted&&expectedRevision<1)throw new IllegalArgumentException("No published record");
+        DigitalStudyTextChunks.Encoded encoded=null;
+        if(!deleted){
+            Map<String,Object> projected=DigitalStudyExportPolicy.project(table,row);
+            if(projected.isEmpty()||!projected.equals(row))throw new IllegalArgumentException("Invalid queued payload");
+            encoded=DigitalStudyTextChunks.encode(new JSONObject(new TreeMap<>(projected)).toString());
+        }
+        return write(studentId,recordId,parentId,table,expectedRevision,encoded,deleted,owner,code,recipient,
+                Collections.unmodifiableList(new ArrayList<>(consent)),current);
+    }
+    private Task<Long> write(String studentId,String recordId,String parentId,String table,long expectedRevision,
+            DigitalStudyTextChunks.Encoded encoded,boolean deleted,String expectedOwner,String grantCode,
+            String expectedRecipient,List<?> consent,java.util.function.BooleanSupplier currentGuard){
         String owner = verified().getUid();
         String scope = DigitalStudyExportPolicy.scopeFor(table);
         String parentTable = DigitalStudyHierarchy.parentTable(table);
@@ -108,6 +135,7 @@ public final class DigitalStudyRecordRepository {
         String version = DigitalStudyPairingRepository.newOpaqueId();
         String hash = deleted ? DigitalStudyTextChunks.digest("") : encoded.sha256;
         return db.runTransaction(tx -> {
+            if(currentGuard!=null&&!currentGuard.getAsBoolean())throw new SecurityException("Local publication consent changed");
             if (expectedOwner != null) {
                 if (!expectedOwner.equals(owner) || !expectedOwner.equals(verified().getUid()))
                     throw new IllegalStateException("Integration account changed");
@@ -118,6 +146,9 @@ public final class DigitalStudyRecordRepository {
                         || !"active".equals(grant.getString("status")) || !(scopes instanceof List)
                         || !((List<?>)scopes).contains(scope) || recipient == null || recipient.isEmpty() || recipient.contains("/"))
                     throw new FirebaseFirestoreException("Digital sharing grant unavailable", FirebaseFirestoreException.Code.PERMISSION_DENIED);
+                if(expectedRecipient!=null&&(!expectedRecipient.equals(recipient)||!DigitalStudyPublicationPolicy.permits(table,consent,(List<?>)scopes)
+                        ||!((List<?>)scopes).containsAll(consent)))
+                    throw new FirebaseFirestoreException("Extended sharing grant changed",FirebaseFirestoreException.Code.PERMISSION_DENIED);
                 DocumentSnapshot pointer = tx.get(student(owner, studentId).collection("access").document(recipient));
                 if (!grantCode.equals(pointer.getString("link_code")))
                     throw new FirebaseFirestoreException("Digital sharing grant replaced", FirebaseFirestoreException.Code.PERMISSION_DENIED);
@@ -150,6 +181,7 @@ public final class DigitalStudyRecordRepository {
             if (current.exists() && (!table.equals(current.getString("table"))
                     || !scope.equals(current.getString("scope")) || !parentId.equals(current.getString("parent_id"))))
                 throw new IllegalStateException("Record identity mismatch");
+            if(currentGuard!=null&&!currentGuard.getAsBoolean())throw new SecurityException("Local publication consent changed");
             if (current.exists() && deleted == Boolean.TRUE.equals(current.getBoolean("deleted"))
                     && hash.equals(current.getString("sha256"))) return revision;
             if (revision != expectedRevision || (deleted && revision == 0))
@@ -259,3 +291,4 @@ public final class DigitalStudyRecordRepository {
         });
     }
 }
+
