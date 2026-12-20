@@ -27,4 +27,27 @@ public class DigitalStudyPublicationPolicyTest {
         assertFalse(DigitalStudyPublicationPolicy.sameIdentity("p","o","l","s","p","o","other","s"));
         assertFalse(DigitalStudyPublicationPolicy.sameIdentity("p","o","l","s","other","o","l","s"));
     }
+    @Test public void existingQuizConsentNeverOptsIntoSmartExam(){
+        assertEquals(List.of("quiz_results"),DigitalStudyPublicationPolicy.allowedScopes(ALL,List.of("quiz_results")));
+        assertFalse(DigitalStudyPublicationPolicy.allowedScopes(ALL,ALL).contains(DigitalStudyPublicationPolicy.SMART_EXAM));
+    }
+    @Test public void smartConsentNeedsQuizGrantButDoesNotGrantQuizCapture(){
+        List<String> smart=List.of(DigitalStudyPublicationPolicy.SMART_EXAM);
+        assertEquals(smart,DigitalStudyPublicationPolicy.allowedScopes(ALL,smart));
+        assertTrue(DigitalStudyPublicationPolicy.allowedScopes(List.of("curriculum"),smart).isEmpty());
+        assertTrue(DigitalStudyPublicationPolicy.allowedScopes(smart,smart).isEmpty());
+        assertEquals(List.of("quiz_results"),DigitalStudyPublicationPolicy.remoteScopes(smart));
+        assertFalse(DigitalStudyPublicationPolicy.permits("quiz_attempts",smart,ALL));
+        assertFalse(DigitalStudyPublicationPolicy.permits("smart_exam_results",smart,ALL));
+    }
+    @Test public void separateLocalSelectionsRetainCanonicalOrder(){
+        List<String> both=List.of("quiz_results",DigitalStudyPublicationPolicy.SMART_EXAM);
+        assertEquals(both,DigitalStudyPublicationPolicy.allowedScopes(ALL,both));
+        assertEquals(List.of("quiz_results"),DigitalStudyPublicationPolicy.remoteScopes(both));
+        assertTrue(DigitalStudyPublicationPolicy.permits("quiz_attempts",both,ALL));
+        assertFalse(DigitalStudyPublicationPolicy.permits("smart_exam_results",both,ALL));
+    }
+    @Test public void smartOnlyRoomObservationDoesNotObserveQuizTable(){
+        assertEquals(Set.of("student_profiles"),DigitalStudyExtendedObservation.tables(ALL,List.of(DigitalStudyPublicationPolicy.SMART_EXAM)));
+    }
 }

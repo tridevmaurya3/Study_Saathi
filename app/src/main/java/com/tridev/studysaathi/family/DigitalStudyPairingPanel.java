@@ -211,7 +211,7 @@ public final class DigitalStudyPairingPanel {
             }
             List<?> list=(List<?>)raw;
             List<String> scopes=DigitalStudyExtendedStaging.allowedScopes(list,list);
-            if(!scopes.containsAll(required)){message("Approved permissions changed. Review again.");return;}
+            if(!scopes.containsAll(DigitalStudyPublicationPolicy.remoteScopes(required))){message("Approved permissions changed. Review again.");return;}
             run(db.collection("digital_study_owners_v1").document(b.owner).collection("students").document(b.student)
                     .collection("access").document(b.recipient).get(Source.SERVER),pointer->{
                 if(!extendedCurrent(b)||!b.link.equals(pointer.getString("link_code"))){

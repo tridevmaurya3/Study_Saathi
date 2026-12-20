@@ -105,11 +105,19 @@ final class DigitalStudyExtendedStaging {
         return deferred||interrupted?null:page;
     }
 
+    DigitalStudyResultCapture.SmartPage stageSmartPage(SupportSQLiteDatabase db,
+            com.tridev.studysaathi.data.exam.SmartExamResultStore store,String after,int limit){
+        if(!validBinding()||!scopes.contains(DigitalStudyPublicationPolicy.SMART_EXAM))return null;
+        DigitalStudyResultCapture.SmartPage page=DigitalStudyResultCapture.captureSmartPage(
+                db,store,host,profile,created,scopes,after,limit,this::stopped,this::upsert);
+        return deferred||interrupted?null:page;
+    }
+
     boolean hasDeferred(){return deferred;}
 
     private boolean validRow(String table,String key,String parentTable,String parentKey){
         if(stopped())return false;
-        String scope=DigitalStudyExportPolicy.scopeFor(table);
+        String scope=DigitalStudyPublicationPolicy.SMART_EXAM.equals(table)?DigitalStudyPublicationPolicy.SMART_EXAM:DigitalStudyExportPolicy.scopeFor(table);
         if(!scopes.contains(scope)||key==null||key.isEmpty()||parentKey==null||
                 !DigitalStudyHierarchy.parentTable(table).equals(parentTable)||
                 parentTable.isEmpty()!=parentKey.isEmpty()||

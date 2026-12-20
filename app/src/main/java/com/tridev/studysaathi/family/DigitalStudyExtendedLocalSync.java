@@ -12,10 +12,11 @@ import java.util.*;
 import java.util.concurrent.*;
 
 /** Separate debug local-only work; no path to the online publication worker. */
-final class DigitalStudyExtendedLocalSync {
+public final class DigitalStudyExtendedLocalSync {
     private static final ScheduledExecutorService EVENTS=Executors.newSingleThreadScheduledExecutor();
     private static final Object LOCK=new Object();
     private static final Set<String> CHANGED=new HashSet<>();
+    private static final Set<String> SMART_CHANGED=new HashSet<>();
     private static ScheduledFuture<?> pending;
     private static boolean observing;
     private DigitalStudyExtendedLocalSync(){}
@@ -76,22 +77,43 @@ final class DigitalStudyExtendedLocalSync {
             }catch(RuntimeException ignored){/* persisted periodic work remains */}
         });
     }
+    private static String examKey(String hostKey,long profile,long created){return hostKey+":"+profile+":"+created;}
+    /** Called only after new durable result and matching device-local proof.
+     * An event is not consent; selection and accounts are rechecked later. */
+    public static void smartExamSaved(Context context,String hostKey,long profile,long created){
+        if(!DigitalStudyIntegrationSession.configured()||hostKey==null||!hostKey.matches("[0-9a-f]{64}")||profile<=0||created<=0)return;
+        Context c=context.getApplicationContext();
+        synchronized(LOCK){
+            SMART_CHANGED.add(examKey(hostKey,profile,created));
+            debounce(c);
+        }
+    }
     private static void changed(Context c,Set<String> tables){
         synchronized(LOCK){
             CHANGED.addAll(tables);
-            if(pending!=null&&!pending.isDone())return;
-            pending=EVENTS.schedule(()->{
-                Set<String> changes;
-                synchronized(LOCK){changes=new HashSet<>(CHANGED);CHANGED.clear();pending=null;}
-                refresh(c,changes);
-            },1500,TimeUnit.MILLISECONDS);
+            debounce(c);
         }
     }
-    private static void refresh(Context c,Set<String> changes){
+    private static void debounce(Context c){
+        if(pending!=null&&!pending.isDone())return;
+        pending=EVENTS.schedule(()->{
+            Set<String> changes,smartChanges;
+            synchronized(LOCK){
+                changes=new HashSet<>(CHANGED);CHANGED.clear();
+                smartChanges=new HashSet<>(SMART_CHANGED);SMART_CHANGED.clear();pending=null;
+            }
+            refresh(c,changes,smartChanges);
+        },1500,TimeUnit.MILLISECONDS);
+    }
+    private static void refresh(Context c,Set<String> changes,Set<String> smartChanges){
         DigitalStudyExtendedConsentStore store=new DigitalStudyExtendedConsentStore(c);
         for(DigitalStudyExtendedConsentStore.Receipt r:store.list()){
             try{
-                if(!accountsMatch(c,r.binding)||!DigitalStudyExtendedObservation.relevant(r.scopes,r.scopes,changes))continue;
+                if(!accountsMatch(c,r.binding))continue;
+                boolean exam=r.scopes.contains(DigitalStudyPublicationPolicy.SMART_EXAM)&&smartChanges.contains(
+                        examKey(DigitalStudyQuizIdentity.hostKey(r.binding.host),r.binding.profile,r.binding.created));
+                boolean room=DigitalStudyExtendedObservation.relevant(DigitalStudyPublicationPolicy.remoteScopes(r.scopes),r.scopes,changes);
+                if(!exam&&!room)continue;
                 String key=DigitalStudySyncWorker.key(r.binding.project,r.binding.owner,r.binding.link),unique=key+"-extended-event";
                 WorkManager manager=WorkManager.getInstance(c);
                 boolean waiting=false;

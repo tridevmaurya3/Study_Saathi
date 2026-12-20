@@ -2,9 +2,10 @@ package com.tridev.studysaathi.family;
 
 import java.util.*;
 
-/** Online candidate scope boundary. Smart Exam summaries are not staged by
- * the receipt-bound local worker yet; never drain legacy smart-exam entries. */
+/** Extended local selection and online candidate scope boundary.
+ * Smart Exam remains excluded from network publication. */
 final class DigitalStudyPublicationPolicy {
+    static final String SMART_EXAM="smart_exam_results"; // local-only consent category, not a Firestore scope
     private DigitalStudyPublicationPolicy(){}
     static boolean enabled(){return false;} // requires isolated service/device acceptance
     static List<String> allowedScopes(List<?> server,List<?> consent){
@@ -13,7 +14,17 @@ final class DigitalStudyPublicationPolicy {
         for(String scope:new String[]{"curriculum","digital_content","quiz_results"})
             if(server.contains(scope)&&consent.contains(scope))allowed.add(scope);
         if(!allowed.contains("curriculum"))allowed.remove("digital_content");
+        if(server.contains("quiz_results")&&consent.contains(SMART_EXAM))allowed.add(SMART_EXAM);
         return Collections.unmodifiableList(allowed);
+    }
+    /** Translate ONLY a local selection to the existing server grant vocabulary.
+     * Never synthesize local Smart Exam consent from a broad quiz grant. */
+    static List<String> remoteScopes(List<?> local){
+        if(local==null)return Collections.emptyList();
+        List<String> result=new ArrayList<>();
+        for(String scope:new String[]{"curriculum","digital_content","quiz_results"})
+            if(local.contains(scope)||("quiz_results".equals(scope)&&local.contains(SMART_EXAM)))result.add(scope);
+        return Collections.unmodifiableList(result);
     }
     static boolean permits(String table,List<?> consent,List<?> server){
         if(table==null||consent==null||server==null)return false;

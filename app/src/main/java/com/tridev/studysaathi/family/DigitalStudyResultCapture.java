@@ -92,7 +92,7 @@ final class DigitalStudyResultCapture {
      */
     static SmartPage captureSmartPage(SupportSQLiteDatabase db,SmartExamResultStore store,String host,long profile,long created,
                                 List<?> scopes,String after,int limit,BooleanSupplier stopped,DigitalStudyCurriculumCapture.Sink sink){
-        if(host==null||host.isEmpty()||profile<=0||created<=0||scopes==null||!scopes.contains("quiz_results")||stopped.getAsBoolean())return null;
+        if(host==null||host.isEmpty()||profile<=0||created<=0||scopes==null||!scopes.contains(DigitalStudyPublicationPolicy.SMART_EXAM)||stopped.getAsBoolean())return null;
         db.beginTransactionNonExclusive();
         try {
             try(Cursor c=db.query(DigitalStudyContentCapture.STUDENT_SQL,new Object[]{profile,created})){

@@ -28,7 +28,7 @@ final class DigitalStudyExtendedObservation {
         }
         if(scopes.contains("quiz_results"))tables.add("quiz_attempts");
         // Smart Exam summaries are SharedPreferences, not a Room table.
-        // A consent-aware source hook will be required after host provenance.
+        // The separate exact-identity save hook drives those local events.
         return Collections.unmodifiableSet(tables);
     }
 

@@ -69,4 +69,29 @@ public class DigitalStudyExtendedConsentStoreTest {
         assertEquals(1,store.list().size());
         store.revokeAll();assertTrue(store.list().isEmpty());assertFalse(store.saveQuizCursor(next,123,()->true));
     }
+    @Test public void smartOnlyReceiptAndGenerationBoundCursor() throws Exception{
+        List<String> smart=Collections.singletonList(DigitalStudyPublicationPolicy.SMART_EXAM);
+        DigitalStudyExtendedConsentStore.Receipt first=store.confirm(binding,all,smart,1000);
+        assertEquals(smart,store.read(binding).scopes);
+        assertTrue(first.matchesServer(binding,Collections.singletonList("quiz_results")));
+        assertFalse(first.matchesServer(binding,Collections.singletonList("curriculum")));
+        String after="11111111-1111-1111-1111-111111111111";
+        assertTrue(store.saveSmartCursor(first,after,()->true));
+        assertEquals(after,new DigitalStudyExtendedConsentStore(dir).smartCursor(first));
+        assertFalse(store.saveSmartCursor(first,"invalid",()->true));
+        DigitalStudyExtendedConsentStore.Receipt next=store.confirm(binding,all,smart,1001);
+        assertEquals("",store.smartCursor(next));
+        assertFalse(store.saveSmartCursor(first,after,()->true));
+        store.revokeAll();
+        assertFalse(store.saveSmartCursor(next,after,()->true));
+        assertEquals("",store.smartCursor(next));
+    }
+    @Test public void oldQuizReceiptCannotSaveSmartCursor() throws Exception{
+        DigitalStudyExtendedConsentStore.Receipt quiz=store.confirm(binding,all,Collections.singletonList("quiz_results"),1000);
+        assertFalse(quiz.scopes.contains(DigitalStudyPublicationPolicy.SMART_EXAM));
+        assertFalse(store.saveSmartCursor(quiz,"",()->true));
+    }
+    @Test(expected=IllegalArgumentException.class) public void smartConsentRequiresVerifiedQuizGrant() throws Exception{
+        store.confirm(binding,Collections.singletonList("curriculum"),Collections.singletonList(DigitalStudyPublicationPolicy.SMART_EXAM),1000);
+    }
 }

@@ -110,7 +110,7 @@ final class DigitalStudyExtendedConsentStore {
             long at=json.getLong("confirmed_at");if(at<=0)return null;
             JSONArray arr=json.getJSONArray("scopes");List<String> scopes=new ArrayList<>();
             for(int i=0;i<arr.length();i++)scopes.add(arr.getString(i));
-            if(scopes.isEmpty()||!scopes.equals(DigitalStudyPublicationPolicy.allowedScopes(scopes,scopes)))return null;
+            if(scopes.isEmpty()||!scopes.equals(DigitalStudyPublicationPolicy.allowedScopes(DigitalStudyPublicationPolicy.remoteScopes(scopes),scopes)))return null;
             return new Receipt(stored,generation,scopes,at);
         }catch(Exception absentOrInvalid){return null;}
     }
@@ -162,6 +162,32 @@ final class DigitalStudyExtendedConsentStore {
         });
     }
 
+    private File smartCursorFile(Binding b){return new File(file(b).getPath()+".smart-cursor");}
+    private static boolean validSmartCursor(String after){
+        return after!=null&&(after.isEmpty()||after.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"));
+    }
+    String smartCursor(Receipt r){
+        synchronized(LOCK){
+            if(r==null||!r.scopes.contains(DigitalStudyPublicationPolicy.SMART_EXAM)||!sameReceipt(r,readLocked(r.binding)))return "";
+            try{
+                JSONObject j=new JSONObject(new String(new AtomicFile(smartCursorFile(r.binding)).readFully(),StandardCharsets.UTF_8));
+                String after=j.getString("after");
+                return r.generation.equals(j.getString("generation"))&&validSmartCursor(after)?after:"";
+            }catch(Exception invalid){return "";}
+        }
+    }
+    boolean saveSmartCursor(Receipt r,String after,BooleanSupplier accounts){
+        if(r==null||!r.scopes.contains(DigitalStudyPublicationPolicy.SMART_EXAM)||!validSmartCursor(after))return false;
+        return withCurrent(r,accounts,()->{
+            AtomicFile atomic=new AtomicFile(smartCursorFile(r.binding));FileOutputStream out=null;
+            try{
+                out=atomic.startWrite();
+                out.write(new JSONObject().put("generation",r.generation).put("after",after).toString().getBytes(StandardCharsets.UTF_8));
+                atomic.finishWrite(out);return true;
+            }catch(Exception e){if(out!=null)atomic.failWrite(out);return false;}
+        });
+    }
+
     List<Receipt> list(){
         synchronized(LOCK){
             List<Receipt> result=new ArrayList<>();
@@ -190,16 +216,18 @@ final class DigitalStudyExtendedConsentStore {
             File entry=file(project,owner,link);
             new AtomicFile(entry).delete();
             new AtomicFile(new File(entry.getPath()+".cursor")).delete();
+            new AtomicFile(new File(entry.getPath()+".smart-cursor")).delete();
             return !entry.exists()&&!new File(entry.getPath()+".bak").exists()&&!new File(entry.getPath()+".new").exists();
         }
     }
     void revokeAll(){
         synchronized(LOCK){
-            File[] files=directory.listFiles((dir,name)->name.matches("[a-f0-9]{64}\\.json(\\.cursor)?(\\.(bak|new))?"));
+            File[] files=directory.listFiles((dir,name)->name.matches("[a-f0-9]{64}\\.json(\\.(cursor|smart-cursor))?(\\.(bak|new))?"));
             if(files!=null)for(File entry:files){
                 String name=entry.getName().substring(0,69);
                 new AtomicFile(new File(directory,name)).delete();
                 new AtomicFile(new File(directory,name+".cursor")).delete();
+                new AtomicFile(new File(directory,name+".smart-cursor")).delete();
             }
         }
     }

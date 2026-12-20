@@ -24,9 +24,11 @@ public final class SmartExamResultStore {
     private final SharedPreferences prefs;
     private final File provenance;
     private final Supplier<String> currentHost;
+    private Context eventContext;
     public SmartExamResultStore(Context context) {
         this(context.getApplicationContext().getSharedPreferences("study_saathi_smart_exam_results_v1", Context.MODE_PRIVATE),
                 new File(context.getNoBackupFilesDir(),"digital_study_exam_provenance_v1"),DigitalStudyQuizIdentity::currentHostKey);
+        eventContext=context.getApplicationContext();
     }
     SmartExamResultStore(SharedPreferences prefs,File provenance,Supplier<String> currentHost){
         this.prefs=prefs;this.provenance=provenance;this.currentHost=currentHost;
@@ -53,7 +55,9 @@ public final class SmartExamResultStore {
     public boolean save(ExamRules.Session session) {
         Map<String,Object> result=summary(session);
         if(result.isEmpty())return false;
-        String key=prefix(session.resultProfileId,session.resultProfileCreatedAt)+session.resultId;
+        long profile=session.resultProfileId,created=session.resultProfileCreatedAt;
+        String key=prefix(profile,created)+session.resultId;
+        String notifyHost=null;
         synchronized(LOCK){
             // Never attach new ownership to an existing or imported attempt.
             if(prefs.contains(key))return true;
@@ -63,11 +67,19 @@ public final class SmartExamResultStore {
             // durably succeeded. A crash in between safely leaves a local-only row.
             try{
                 String host=currentHost.get();
-                if(validHost(host)&&host.equals(session.resultHostKey)&&validAttempt(session.resultId))
+                if(validHost(host)&&host.equals(session.resultHostKey)&&validAttempt(session.resultId)){
                     recordProvenance(key,host,raw);
+                    if(owned(key,raw,host))notifyHost=host;
+                }
             }catch(Exception ignored){/* Preserve the local saved result regardless. */}
-            return true;
         }
+        // Do not hold the result-store lock while triggering WorkManager.
+        if(eventContext!=null&&notifyHost!=null){
+            try{com.tridev.studysaathi.family.DigitalStudyExtendedLocalSync.smartExamSaved(
+                    eventContext,notifyHost,profile,created);}
+            catch(RuntimeException ignored){/* persisted periodic scan is the fallback */}
+        }
+        return true;
     }
 
     private static boolean validHost(String value){return value!=null&&value.matches("[a-f0-9]{64}");}

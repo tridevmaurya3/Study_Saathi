@@ -147,7 +147,7 @@ public final class DigitalStudyRecordRepository {
                         || !((List<?>)scopes).contains(scope) || recipient == null || recipient.isEmpty() || recipient.contains("/"))
                     throw new FirebaseFirestoreException("Digital sharing grant unavailable", FirebaseFirestoreException.Code.PERMISSION_DENIED);
                 if(expectedRecipient!=null&&(!expectedRecipient.equals(recipient)||!DigitalStudyPublicationPolicy.permits(table,consent,(List<?>)scopes)
-                        ||!((List<?>)scopes).containsAll(consent)))
+                        ||!((List<?>)scopes).containsAll(DigitalStudyPublicationPolicy.remoteScopes(consent))))
                     throw new FirebaseFirestoreException("Extended sharing grant changed",FirebaseFirestoreException.Code.PERMISSION_DENIED);
                 DocumentSnapshot pointer = tx.get(student(owner, studentId).collection("access").document(recipient));
                 if (!grantCode.equals(pointer.getString("link_code")))

@@ -49,8 +49,8 @@ final class DigitalStudyExtendedConsentDialog {
                 0xffe4f4f5,0xff187c80,verified.contains("curriculum")&&verified.contains("digital_content"),initial.contains("digital_content"));
         MaterialCheckBox quiz=tile(root,"Verified quiz history","Only identity-bound practice results",R.drawable.ic_study_check,
                 0xfffff1d9,0xffa96d10,verified.contains("quiz_results"),initial.contains("quiz_results"));
-        tile(root,"Smart Exam results","Not yet available for automatic sync",R.drawable.ic_study_chart,
-                0xffe8eef6,0xff566273,false,false);
+        MaterialCheckBox smart=tile(root,"Smart Exam results","Separate opt-in · verified exam summaries",R.drawable.ic_study_chart,
+                0xffe8eef6,0xff566273,verified.contains("quiz_results"),false);
         LinearLayout warning=column();warning.setPadding(dp(9),dp(8),dp(9),dp(8));warning.setBackground(shape(R.color.ss_yellow_soft,R.color.ss_yellow_border,10));
         warning.addView(text("Local digital test only",12,true,R.color.ss_warning));
         warning.addView(text("Use synthetic data only. No records, scanned PDFs, images or file paths will be uploaded. Pause or disconnect anytime. Automatic capture stages digital records privately on this phone.",11,false,R.color.ss_warning));
@@ -69,17 +69,19 @@ final class DigitalStudyExtendedConsentDialog {
         Runnable update=()->{
             if(!curriculum.isChecked()&&content.isChecked())content.setChecked(false);
             content.setEnabled(curriculum.isChecked()&&verified.contains("digital_content"));
-            start.setEnabled(curriculum.isChecked()||quiz.isChecked());
+            start.setEnabled(curriculum.isChecked()||quiz.isChecked()||smart.isChecked());
         };
         curriculum.setOnCheckedChangeListener((button,checked)->update.run());
         content.setOnCheckedChangeListener((button,checked)->update.run());
         quiz.setOnCheckedChangeListener((button,checked)->update.run());
+        smart.setOnCheckedChangeListener((button,checked)->update.run());
         cancel.setOnClickListener(v->dialog.dismiss());
         start.setOnClickListener(v->{
             List<String> selected=new ArrayList<>();
             if(curriculum.isChecked())selected.add("curriculum");
             if(content.isChecked())selected.add("digital_content");
             if(quiz.isChecked())selected.add("quiz_results");
+            if(smart.isChecked())selected.add(DigitalStudyPublicationPolicy.SMART_EXAM);
             if(selected.isEmpty())return;dialog.dismiss();confirmed.accept(selected);
         });
         update.run();dialog.show();
