@@ -20,4 +20,14 @@ final class DigitalStudyReleaseTestGate {
             return MessageDigest.isEqual(hex.toString().getBytes(StandardCharsets.US_ASCII),testerDigest.getBytes(StandardCharsets.US_ASCII));
         }catch(Exception error){return false;}
     }
+
+    // Authorizes only preparing a link, never access to integration records.
+    static boolean permitsHostLink(boolean debug,boolean enabled,boolean releaseOptIn,String project,
+                                   String digest,String email,boolean passwordProvider){
+        return !debug && passwordProvider && permits(false,enabled,releaseOptIn,project,digest,email,true);
+    }
+    static boolean sameHostIdentity(String expectedUid,String expectedEmail,String actualUid,String actualEmail){
+        return expectedUid!=null&&!expectedUid.isEmpty()&&expectedUid.equals(actualUid)
+            && expectedEmail!=null&&actualEmail!=null&&expectedEmail.equalsIgnoreCase(actualEmail);
+    }
 }

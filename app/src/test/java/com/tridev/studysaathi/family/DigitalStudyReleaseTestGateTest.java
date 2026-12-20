@@ -13,5 +13,19 @@ public class DigitalStudyReleaseTestGateTest {
         assertFalse(DigitalStudyReleaseTestGate.permits(false,true,true,"study-saathi-family-connect",hash,"other@example.test",true));
         assertFalse(DigitalStudyReleaseTestGate.permits(false,true,true,"study-saathi-family-connect",hash,"tester@example.test",false));
         assertFalse(DigitalStudyReleaseTestGate.permits(false,true,true,"study-saathi-family-connect","","tester@example.test",true));
+
+        assertTrue(DigitalStudyReleaseTestGate.permitsHostLink(false,true,true,"study-saathi-family-connect",hash,"tester@example.test",true));
+        assertFalse(DigitalStudyReleaseTestGate.permitsHostLink(false,true,true,"study-saathi-family-connect",hash,"other@example.test",true));
+        assertFalse(DigitalStudyReleaseTestGate.permitsHostLink(false,true,true,"study-saathi-family-connect",hash,"tester@example.test",false));
+        assertFalse(DigitalStudyReleaseTestGate.permitsHostLink(false,true,false,"study-saathi-family-connect",hash,"tester@example.test",true));
+        assertFalse(DigitalStudyReleaseTestGate.permitsHostLink(false,false,true,"study-saathi-family-connect",hash,"tester@example.test",true));
+        assertFalse(DigitalStudyReleaseTestGate.permitsHostLink(true,true,true,"study-saathi-family-connect",hash,"tester@example.test",true));
+        assertFalse(DigitalStudyReleaseTestGate.permitsHostLink(false,true,true,"other-project",hash,"tester@example.test",true));
+    }
+    @Test public void linkingRetainsOriginalIdentity(){
+        assertTrue(DigitalStudyReleaseTestGate.sameHostIdentity("uid","Tester@example.test","uid","tester@example.test"));
+        assertFalse(DigitalStudyReleaseTestGate.sameHostIdentity("uid","tester@example.test","new-uid","tester@example.test"));
+        assertFalse(DigitalStudyReleaseTestGate.sameHostIdentity("uid","tester@example.test","uid","other@example.test"));
+        assertFalse(DigitalStudyReleaseTestGate.sameHostIdentity("uid","tester@example.test",null,null));
     }
 }

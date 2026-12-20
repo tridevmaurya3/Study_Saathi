@@ -128,6 +128,34 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
         }else{
             add(stateCard,label("Pairing unavailable",15,true,R.color.ss_warning),0);
             add(stateCard,label(com.tridev.studysaathi.family.DigitalStudyIntegrationSession.setupIssue(),13,false,R.color.ss_text_primary),4);
+
+            if(com.tridev.studysaathi.family.DigitalStudyIntegrationSession.canLinkGoogle()||com.tridev.studysaathi.family.DigitalStudyIntegrationSession.canRefreshGoogle()){
+                TextView linkInfo=label("Link your current app account to the same Google email. Your existing Firebase user ID and data remain in place.",12,false,R.color.ss_text_primary);
+                add(stateCard,linkInfo,7);
+                MaterialButton link=button("Link Google Account",true);
+                MaterialButton refresh=button("Refresh account status",false);
+                link.setVisibility(com.tridev.studysaathi.family.DigitalStudyIntegrationSession.canLinkGoogle()?View.VISIBLE:View.GONE);
+                add(stateCard,link,7);add(stateCard,refresh,5);
+                java.util.function.BiConsumer<Boolean,String> result=(ok,message)->{
+                    if(!(!isFinishing()&&!isDestroyed()&&ProfileIdentity.isParentMode()))return;
+                    link.setEnabled(true);refresh.setEnabled(true);
+                    link.setVisibility(com.tridev.studysaathi.family.DigitalStudyIntegrationSession.canLinkGoogle()?View.VISIBLE:View.GONE);
+                    linkInfo.setText(message);
+                    if(ok)recreate();
+                };
+                link.setOnClickListener(v->new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                    .setTitle("Link Google Account")
+                    .setMessage("Choose the Google account with the same email as your current app login. This adds a sign-in method to your existing account. It does not create a new account or share study data.")
+                    .setNegativeButton("Cancel",null)
+                    .setPositiveButton("Link",(dialog,which)->{
+                        link.setEnabled(false);refresh.setEnabled(false);
+                        com.tridev.studysaathi.family.DigitalStudyIntegrationSession.linkHostGoogle(this,()->!isFinishing()&&!isDestroyed()&&ProfileIdentity.isParentMode(),result);
+                    }).show());
+                refresh.setOnClickListener(v->{
+                    link.setEnabled(false);refresh.setEnabled(false);
+                    com.tridev.studysaathi.family.DigitalStudyIntegrationSession.refreshHostGoogle(this,result);
+                });
+            }
         }
         add(content,stateCard,7);updateSelection();loadProfiles();
     }
