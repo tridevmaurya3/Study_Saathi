@@ -40,10 +40,10 @@ public final class DigitalStudyExtendedLocalWorker extends Worker {
                         long after=quizAfter;
                         for(int n=0;n<DigitalStudyHistoryPlan.PAGE_LIMIT&&!isStopped();n++){
                             DigitalStudyResultCapture.QuizPage page=bridge.stageQuizPage(db,after,100);
-                            if(page==null)break;
+                            if(page==null)break; // A different link may own the head. Revisit on periodic capture.
                             if(page.hasMore&&page.afterAttempt<=after)throw new IllegalStateException("Quiz cursor did not advance");
                             if(!store.saveQuizCursor(receipt,page.hasMore?page.afterAttempt:0,
-                                    ()->!isStopped()&&DigitalStudyExtendedLocalSync.accountsMatch(context,b)))break;
+                                    ()->!isStopped()&&DigitalStudyExtendedLocalSync.accountsMatch(context,b))){moreHistory=true;break;}
                             if(!page.hasMore)break;
                             after=page.afterAttempt;
                             if(n+1==DigitalStudyHistoryPlan.PAGE_LIMIT)moreHistory=true;
@@ -54,10 +54,10 @@ public final class DigitalStudyExtendedLocalWorker extends Worker {
                         com.tridev.studysaathi.data.exam.SmartExamResultStore results=new com.tridev.studysaathi.data.exam.SmartExamResultStore(context);
                         for(int n=0;n<DigitalStudyHistoryPlan.PAGE_LIMIT&&!isStopped();n++){
                             DigitalStudyResultCapture.SmartPage page=bridge.stageSmartPage(db,results,after,100);
-                            if(page==null)break;
+                            if(page==null)break; // A different link may own the head. Revisit on periodic capture.
                             if(page.hasMore&&page.after.compareTo(after)<=0)throw new IllegalStateException("Exam cursor did not advance");
                             if(!store.saveSmartCursor(receipt,page.hasMore?page.after:"",
-                                    ()->!isStopped()&&DigitalStudyExtendedLocalSync.accountsMatch(context,b)))break;
+                                    ()->!isStopped()&&DigitalStudyExtendedLocalSync.accountsMatch(context,b))){moreHistory=true;break;}
                             if(!page.hasMore)break;
                             after=page.after;
                             if(n+1==DigitalStudyHistoryPlan.PAGE_LIMIT)moreHistory=true; // continue bounded history at persisted cursor
@@ -66,7 +66,9 @@ public final class DigitalStudyExtendedLocalWorker extends Worker {
                 }
             }
             if(!isStopped())DigitalStudyExtendedPublicationWorker.kick(context,receipt);
-            return moreHistory ? Result.retry() : Result.success();
+            return moreHistory && store.withCurrent(receipt,
+                    ()->!isStopped()&&DigitalStudyExtendedLocalSync.accountsMatch(context,b),()->true)
+                    ? Result.retry() : Result.success();
         }catch(IllegalArgumentException|IllegalStateException invalid){return Result.failure();}
         catch(Exception temporary){return Result.retry();}
     }

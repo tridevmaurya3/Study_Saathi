@@ -24,7 +24,7 @@ final class DigitalStudyExtendedStaging {
     private interface Guard { boolean run(BooleanSupplier action); }
     private Guard guard = BooleanSupplier::getAsBoolean;
     private boolean interrupted;
-    private boolean deferred;
+    private long deferrals;
 
     DigitalStudyExtendedStaging(DigitalStudyIdentityStore ids,DigitalStudyOutbox queue,
             String project,String owner,String link,String student,String host,long profile,long created,
@@ -100,20 +100,22 @@ final class DigitalStudyExtendedStaging {
     /** Bounded initial/history scan. A deferred page must be retried from its original cursor. */
     DigitalStudyResultCapture.QuizPage stageQuizPage(SupportSQLiteDatabase db,long after,int limit){
         if(!validBinding()||!scopes.contains("quiz_results"))return null;
+        long before=deferrals;
         DigitalStudyResultCapture.QuizPage page=DigitalStudyResultCapture.captureQuizPage(
                 db,host,profile,created,scopes,after,limit,this::stopped,this::upsert);
-        return deferred||interrupted?null:page;
+        return deferrals!=before||interrupted?null:page;
     }
 
     DigitalStudyResultCapture.SmartPage stageSmartPage(SupportSQLiteDatabase db,
             com.tridev.studysaathi.data.exam.SmartExamResultStore store,String after,int limit){
         if(!validBinding()||!scopes.contains(DigitalStudyPublicationPolicy.SMART_EXAM))return null;
+        long before=deferrals;
         DigitalStudyResultCapture.SmartPage page=DigitalStudyResultCapture.captureSmartPage(
                 db,store,host,profile,created,scopes,after,limit,this::stopped,this::upsert);
-        return deferred||interrupted?null:page;
+        return deferrals!=before||interrupted?null:page;
     }
 
-    boolean hasDeferred(){return deferred;}
+    boolean hasDeferred(){return deferrals>0;}
 
     private boolean validRow(String table,String key,String parentTable,String parentKey){
         if(stopped())return false;
@@ -138,7 +140,7 @@ final class DigitalStudyExtendedStaging {
             if(DigitalStudyContentCapture.CONTENT.equals(table))
                 queue.recoverApprovedSummary(project,owner,link,student,id,parent,row);
             long result=queue.capture(project,owner,link,student,id,parent,table,row);
-            if(result==-2)deferred=true;
+            if(result==-2)deferrals++;
             return true;
         });
         if(!current)interrupted=true;
@@ -152,7 +154,7 @@ final class DigitalStudyExtendedStaging {
         String parent=ids.knownRecordId(namespace,student,parentTable,parentKey);
         if(parent==null)return false;
         boolean current=guard.run(()->{
-            if(queue.captureApprovalWithdrawal(project,owner,link,student,id,parent)==-2)deferred=true;
+            if(queue.captureApprovalWithdrawal(project,owner,link,student,id,parent)==-2)deferrals++;
             return true;
         });
         if(!current)interrupted=true;
@@ -168,7 +170,7 @@ final class DigitalStudyExtendedStaging {
         if(stopped())return false;
         boolean current=guard.run(()->{
             long result=queue.captureDeletion(project,owner,link,student,id,parent,table);
-            if(result==-2)deferred=true;
+            if(result==-2)deferrals++;
             return true;
         });
         if(!current)interrupted=true;

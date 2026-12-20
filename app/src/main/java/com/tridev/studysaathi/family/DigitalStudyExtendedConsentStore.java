@@ -151,7 +151,7 @@ final class DigitalStudyExtendedConsentStore {
         }
     }
     boolean saveQuizCursor(Receipt r,long after,BooleanSupplier accounts){
-        if(after<0)return false;
+        if(r==null||!r.scopes.contains("quiz_results")||after<0)return false;
         return withCurrent(r,accounts,()->{
             AtomicFile atomic=new AtomicFile(cursorFile(r.binding));FileOutputStream out=null;
             try{
