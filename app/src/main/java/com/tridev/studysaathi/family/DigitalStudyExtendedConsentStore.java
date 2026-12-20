@@ -140,6 +140,37 @@ final class DigitalStudyExtendedConsentStore {
         }
     }
 
+    // One bounded retry journal per binding. Other workers may replace it,
+    // in which case both permitted histories are conservatively revisited.
+    private AtomicFile historyFile(Receipt r){
+        return new AtomicFile(new File(file(r.binding).getPath()+".history"));
+    }
+    int pendingHistories(Receipt r,UUID work){
+        synchronized(LOCK){
+            if(!sameReceipt(r,readLocked(r.binding)))return 0;
+            try{
+                JSONObject state=new JSONObject(new String(historyFile(r).readFully(),StandardCharsets.UTF_8));
+                return r.generation.equals(state.getString("generation")) && work.toString().equals(state.getString("work"))
+                        ? state.getInt("pending") : 0;
+            }catch(Exception missing){return 0;}
+        }
+    }
+    boolean saveHistories(Receipt r,UUID work,int pending,BooleanSupplier accounts){
+        return withCurrent(r,accounts,()->{
+            AtomicFile atomic=historyFile(r);
+            if(pending==0){atomic.delete();return true;}
+            FileOutputStream out=null;
+            try{
+                JSONObject state=new JSONObject().put("generation",r.generation)
+                        .put("work",work.toString()).put("pending",pending);
+                out=atomic.startWrite();
+                out.write(state.toString().getBytes(StandardCharsets.UTF_8));
+                atomic.finishWrite(out);
+                return pendingHistories(r,work)==pending;
+            }catch(Exception e){if(out!=null)atomic.failWrite(out);return false;}
+        });
+    }
+
     private File cursorFile(Binding b){return new File(file(b).getPath()+".cursor");}
     long quizCursor(Receipt r){
         synchronized(LOCK){
@@ -217,17 +248,19 @@ final class DigitalStudyExtendedConsentStore {
             new AtomicFile(entry).delete();
             new AtomicFile(new File(entry.getPath()+".cursor")).delete();
             new AtomicFile(new File(entry.getPath()+".smart-cursor")).delete();
+            new AtomicFile(new File(entry.getPath()+".history")).delete();
             return !entry.exists()&&!new File(entry.getPath()+".bak").exists()&&!new File(entry.getPath()+".new").exists();
         }
     }
     void revokeAll(){
         synchronized(LOCK){
-            File[] files=directory.listFiles((dir,name)->name.matches("[a-f0-9]{64}\\.json(\\.(cursor|smart-cursor))?(\\.(bak|new))?"));
+            File[] files=directory.listFiles((dir,name)->name.matches("[a-f0-9]{64}\\.json(\\.(cursor|smart-cursor|history))?(\\.(bak|new))?"));
             if(files!=null)for(File entry:files){
                 String name=entry.getName().substring(0,69);
                 new AtomicFile(new File(directory,name)).delete();
                 new AtomicFile(new File(directory,name+".cursor")).delete();
                 new AtomicFile(new File(directory,name+".smart-cursor")).delete();
+                new AtomicFile(new File(directory,name+".history")).delete();
             }
         }
     }

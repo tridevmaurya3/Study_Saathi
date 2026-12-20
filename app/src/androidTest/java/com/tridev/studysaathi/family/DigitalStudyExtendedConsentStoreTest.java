@@ -26,6 +26,24 @@ public class DigitalStudyExtendedConsentStoreTest {
     @After public void close(){
         File[] files=dir.listFiles();if(files!=null)for(File file:files)file.delete();dir.delete();
     }
+    @Test public void pendingHistoryRequiresSameWorkAndReceipt() throws Exception{
+        UUID work=UUID.randomUUID();
+        java.util.List<String> choices=Arrays.asList("quiz_results","smart_exam_results");
+        DigitalStudyExtendedConsentStore.Receipt r=store.confirm(binding,all,choices,1000);
+        assertTrue(store.saveHistories(r,work,3,()->true));
+        store=new DigitalStudyExtendedConsentStore(dir);
+        assertEquals(3,store.pendingHistories(r,work));
+        assertEquals(0,store.pendingHistories(r,UUID.randomUUID()));
+        assertFalse(store.saveHistories(r,work,1,()->false));
+        assertEquals(3,store.pendingHistories(r,work));
+        assertTrue(store.saveHistories(r,work,2,()->true));
+        assertEquals(2,store.pendingHistories(r,work));
+        DigitalStudyExtendedConsentStore.Receipt next=store.confirm(binding,all,choices,1001);
+        assertEquals(0,store.pendingHistories(next,work));
+        assertFalse(store.saveHistories(r,work,1,()->true));
+        store.revokeAll();
+        assertFalse(store.saveHistories(next,work,2,()->true));
+    }
     @Test public void restartNeverExpandsScopesOrLeaksIdentity() throws Exception{
         assertNull(store.read(binding));
         DigitalStudyExtendedConsentStore.Receipt receipt=store.confirm(binding,all,Collections.singletonList("curriculum"),1000);
