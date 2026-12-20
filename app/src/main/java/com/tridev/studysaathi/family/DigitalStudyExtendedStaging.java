@@ -57,12 +57,7 @@ final class DigitalStudyExtendedStaging {
     }
 
     static List<String> allowedScopes(List<?> server,List<?> consent){
-        if(server==null||consent==null)return Collections.emptyList();
-        List<String> allowed=new ArrayList<>();
-        for(String scope:new String[]{"curriculum","digital_content","quiz_results"})
-            if(server.contains(scope)&&consent.contains(scope))allowed.add(scope);
-        if(!allowed.contains("curriculum"))allowed.remove("digital_content");
-        return Collections.unmodifiableList(allowed);
+        return DigitalStudyPublicationPolicy.allowedScopes(server,consent);
     }
 
     private boolean stopped(){
@@ -155,3 +150,4 @@ final class DigitalStudyExtendedStaging {
         return current;
     }
 }
+
