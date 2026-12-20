@@ -21,6 +21,10 @@ public class DigitalStudyPublicationPolicyTest {
         assertTrue(DigitalStudyPublicationPolicy.permits("quiz_attempts",List.of("quiz_results"),ALL));
     }
     @Test public void crossAccountOrStudentNeverMatches(){
+        for(String invalid:List.of(""," ","..","o/other")){
+            assertFalse(DigitalStudyPublicationPolicy.sameIdentity("p",invalid,"l","s","p",invalid,"l","s"));
+            assertFalse(DigitalStudyPublicationPolicy.sameIdentity("p","o","l",invalid,"p","o","l",invalid));
+        }
         assertTrue(DigitalStudyPublicationPolicy.sameIdentity("p","o","l","s","p","o","l","s"));
         assertFalse(DigitalStudyPublicationPolicy.sameIdentity("p","o","l","s","p","o","l","other"));
         assertFalse(DigitalStudyPublicationPolicy.sameIdentity("p","o","l","s","p","other","l","s"));

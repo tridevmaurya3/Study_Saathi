@@ -37,8 +37,12 @@ final class DigitalStudyPublicationPolicy {
             default:return false;
         }
     }
+    private static boolean component(String value){
+        return value!=null&&!value.trim().isEmpty()&&value.indexOf('/')<0
+                &&!".".equals(value)&&!"..".equals(value);
+    }
     static boolean sameIdentity(String project,String owner,String link,String student,String expectedProject,String expectedOwner,String expectedLink,String expectedStudent){
-        return project!=null&&project.equals(expectedProject)&&owner!=null&&owner.equals(expectedOwner)
-                &&link!=null&&link.equals(expectedLink)&&student!=null&&student.equals(expectedStudent);
+        return component(project)&&project.equals(expectedProject)&&component(owner)&&owner.equals(expectedOwner)
+                &&component(link)&&link.equals(expectedLink)&&component(student)&&student.equals(expectedStudent);
     }
 }
