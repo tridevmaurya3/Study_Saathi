@@ -57,6 +57,7 @@ public final class DigitalStudyOutboxRunner {
      * old records or fabricate a replacement revision. */
     Result drainExtendedOne(DigitalStudyExtendedConsentStore.Receipt receipt,java.util.List<?> serverScopes,
             androidx.sqlite.db.SupportSQLiteDatabase source,DigitalStudyIdentityStore ids,
+            com.tridev.studysaathi.data.exam.SmartExamResultStore exams,
             java.util.function.BooleanSupplier current){
         if(Looper.myLooper()==Looper.getMainLooper())throw new IllegalStateException("Background worker required");
         if(!DigitalStudyPublicationPolicy.enabled()||receipt==null||current==null||!current.getAsBoolean())return Result.ACCOUNT_UNAVAILABLE;
@@ -69,8 +70,10 @@ public final class DigitalStudyOutboxRunner {
             if(e==null)return Result.NOTHING_DUE;
             if(!DigitalStudyPublicationPolicy.sameIdentity(e.project,e.owner,e.link,e.student,b.project,b.owner,b.link,b.student)
                     ||!DigitalStudyPublicationPolicy.permits(e.table,receipt.scopes,serverScopes))return Result.ACCOUNT_UNAVAILABLE;
+            boolean smart=DigitalStudyPublicationPolicy.SMART_EXAM.equals(e.table);
             boolean summary=!e.deleted&&DigitalStudyContentCapture.CONTENT.equals(e.table);
-            java.util.function.BooleanSupplier stillApproved=()->current.getAsBoolean()&&(e.deleted||sourceStudentExists(source,b.profile,b.created))&&(!summary||
+            java.util.function.BooleanSupplier stillApproved=()->current.getAsBoolean()&&(e.deleted||sourceStudentExists(source,b.profile,b.created))&&(!smart||DigitalStudyResultCapture.currentOwnedSmartExam(source,exams,ids,e,b.host,b.profile,b.created,
+                    ()->current.getAsBoolean()&&receipt.scopes.contains(DigitalStudyPublicationPolicy.SMART_EXAM),()->!current.getAsBoolean()))&&(!summary||
                     DigitalStudyContentCapture.currentApprovedSummary(source,ids,e,b.profile,b.created,()->!current.getAsBoolean()));
             if(!stillApproved.getAsBoolean()){
                 if(!current.getAsBoolean())return Result.ACCOUNT_UNAVAILABLE;

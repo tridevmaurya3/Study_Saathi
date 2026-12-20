@@ -67,7 +67,7 @@ public final class DigitalStudyExtendedPublicationWorker extends Worker {
             try(DigitalStudyOutbox queue=new DigitalStudyOutbox(c)){
                 DigitalStudyOutboxRunner runner=new DigitalStudyOutboxRunner(app,queue);
                 for(int n=0;n<MAX_DRAIN&&current.getAsBoolean();n++){
-                    DigitalStudyOutboxRunner.Result result=runner.drainExtendedOne(receipt,scopes,source,ids,current);
+                    DigitalStudyOutboxRunner.Result result=runner.drainExtendedOne(receipt,scopes,source,ids,new com.tridev.studysaathi.data.exam.SmartExamResultStore(c),current);
                     if(result==DigitalStudyOutboxRunner.Result.ACCOUNT_UNAVAILABLE)return Result.success();
                     if(result==DigitalStudyOutboxRunner.Result.NOTHING_DUE)break;
                     if(result==DigitalStudyOutboxRunner.Result.RETRY_PENDING&&Thread.currentThread().isInterrupted())return Result.retry();
