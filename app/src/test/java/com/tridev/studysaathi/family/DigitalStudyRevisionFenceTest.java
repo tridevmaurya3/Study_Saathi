@@ -20,6 +20,7 @@ public class DigitalStudyRevisionFenceTest {
         assertEquals(CONFLICT,DigitalStudyRevisionFence.decide(5,0,null,false,false));
     }
     @Test public void tombstonesNeedKnownRevision(){
+        assertEquals(CONFLICT,DigitalStudyRevisionFence.decide(5,5,true,false,false));
         assertEquals(CONFLICT,DigitalStudyRevisionFence.decide(0,0,null,true,false));
         assertEquals(WRITE_NEXT,DigitalStudyRevisionFence.decide(5,5,false,true,false));
         assertEquals(ACKNOWLEDGE,DigitalStudyRevisionFence.decide(5,6,true,true,true));

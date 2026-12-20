@@ -89,11 +89,12 @@ try {
   await assertFails(getDoc(record(recipient,quizId)));
   const second = writeBatch(owner);
   second.set(record(owner),manifest(version2,2));
+  second.delete(chunk(owner,version1));
   second.set(chunk(owner,version2),part(version2));
   await assertSucceeds(second.commit());
   await assertFails(getDoc(chunk(recipient,version1)));
   await assertSucceeds(getDoc(chunk(recipient,version2)));
-  await assertSucceeds(deleteDoc(chunk(owner,version1)));
+  if ((await getDoc(chunk(owner,version1))).exists()) throw Error("Old chunk survived replacement");
   await assertSucceeds(updateDoc(record(owner),manifest('c'.repeat(32),3,'school_book_chapter_pages','digital_content',true)));
   await assertFails(getDoc(chunk(recipient,version2)));
   await assertSucceeds(deleteDoc(chunk(owner,version2)));

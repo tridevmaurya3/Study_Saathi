@@ -204,6 +204,17 @@ public final class DigitalStudyRecordRepository {
             manifest.put("byte_count", deleted ? 0 : encoded.byteCount);
             manifest.put("sha256", hash); manifest.put("deleted", deleted);
             manifest.put("updated_at", FieldValue.serverTimestamp());
+            // Remove only chunks named by this exact previous manifest. An
+            // interrupted transaction leaves the complete old version intact.
+            if(expectedRecipient!=null && current.exists() && Boolean.FALSE.equals(current.getBoolean("deleted"))){
+                String previous=current.getString("version");
+                long count=requiredLong(current,"chunk_count");
+                if(!DigitalStudyPairingRepository.validId(previous)||version.equals(previous)
+                        ||count<1||count>DigitalStudyTextChunks.MAX_CHUNKS)
+                    throw new IllegalStateException("Invalid previous digital version");
+                for(int i=0;i<count;i++)
+                    tx.delete(ref.collection("chunks").document(chunkId(previous,i)));
+            }
             tx.set(ref, manifest);
             if (!deleted) for (int i = 0; i < encoded.chunks.size(); i++) {
                 Map<String, Object> part = new HashMap<>();

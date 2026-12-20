@@ -9,6 +9,7 @@ final class DigitalStudyRevisionFence {
         if(expected<0||actual<0||actual==Long.MAX_VALUE||expected==Long.MAX_VALUE)return Decision.CONFLICT;
         if(actual==0)return expected==0&&!deleted?Decision.WRITE_NEXT:Decision.CONFLICT;
         if(remoteDeleted==null)return Decision.CONFLICT;
+        if(remoteDeleted&&!deleted)return Decision.CONFLICT; // Restoring a deleted identity needs explicit reconciliation.
         if(remoteDeleted==deleted&&hashMatches&&(actual==expected||actual==expected+1))
             return Decision.ACKNOWLEDGE;
         if(actual==expected)return Decision.WRITE_NEXT;
