@@ -64,9 +64,15 @@
 
 | App | Gradle tests | Debug APK SHA-256 |
 |---|---:|---|
-| Study Saathi | 270/270 | `45871c075d378b695fc59986c31018e2f2e993828bff493d4d3e82a70150e59d` |
+| Study Saathi | 273/273 | `203a74d0ef44cc962afd1ff3ff4a515561d9c814adc8d0675541ba13cca3cc35` |
 | Family Hub | 312/312 | `b80ebdb031c77385cd67228865f36c6ee19f51d5b88c624a214a6b87d73d797b` |
 
 दोनों workspace checkouts में `app/build/outputs/apk/debug/app-debug.apk` और `app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk` बने। चारों पर apksigner v2 verification पास हुआ। Family Hub build ने workflow के temporary dummy Firebase और Maps values इस्तेमाल किए। यह live service test के लिए उपयुक्त नहीं है। Debug APKs Git में शामिल नहीं हैं। Study Saathi की कुछ native libraries बिना symbol stripping के package हुईं। Family Hub में Gradle deprecation warnings हैं।
 
 Production rollout के लिए अलग approval और deployed configuration verification शेष हैं। किसी पुराने install का data हटाकर test न करें। Dedicated test accounts और isolated projects इस्तेमाल करें।
+
+## अतिरिक्त verification
+
+- [7.2 Firestore Emulator](https://github.com/tridevmaurya3/Study_Saathi/commit/240ad74) में दस record types के synthetic fixtures पास हुए। इसमें exact student pointer, scope pagination, UTF-8 checksum, server-confirmed progress listener और revocation के बाद manifest तथा chunk access denial शामिल हैं। Summary का fixture Android parent approval जाँच नहीं चलाता।
+- [7.3 WorkManager recovery](https://github.com/tridevmaurya3/Study_Saathi/commit/d26e3d3) के बाद Study Saathi के 273 Gradle tests पास हुए। अधूरी history का local journal उसी work ID और consent generation के लिए मान्य है। शून्य cursor और missing journal के regression tests पास हुए। बदले हुए debug और instrumentation APK की signatures सत्यापित हैं।
+- वास्तविक Android process termination, दो devices पर sync और revoked consent के साथ restart की जाँच अभी बाकी है। Family Hub के 312 tests का परिणाम पिछले अपरिवर्तित app build से है। Extended gates बंद हैं।
