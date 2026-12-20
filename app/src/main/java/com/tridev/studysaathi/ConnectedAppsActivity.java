@@ -127,7 +127,7 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
             }catch(RuntimeException error){stateCard.removeAllViews();add(stateCard,label("Integration setup invalid. Pairing remains disabled.",15,true,R.color.ss_warning),0);}
         }else{
             add(stateCard,label("Pairing unavailable",15,true,R.color.ss_warning),0);
-            add(stateCard,label("Shared integration test service has not been configured. Pairing, background sync and live records remain disabled.",13,false,R.color.ss_text_primary),4);
+            add(stateCard,label(com.tridev.studysaathi.family.DigitalStudyIntegrationSession.setupIssue(),13,false,R.color.ss_text_primary),4);
         }
         add(content,stateCard,7);updateSelection();loadProfiles();
     }
@@ -173,8 +173,18 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
     private boolean useSingleColumn(){return getResources().getConfiguration().screenWidthDp<340||getResources().getConfiguration().fontScale>1.2f;}
     private GradientDrawable tintedShape(int fill,int radius){GradientDrawable d=new GradientDrawable();d.setColor(fill);d.setCornerRadius(dp(radius));return d;}
     private void openApp(){
-        try{startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage("com.tridev.familyhub"));feedback.setVisibility(View.GONE);}
-        catch(ActivityNotFoundException|SecurityException e){feedback.setText("Family Hub is not available on this device.");feedback.setVisibility(View.VISIBLE);}
+        try {
+            Intent launch = getPackageManager().getLaunchIntentForPackage("com.tridev.familyhub");
+            if (launch == null) throw new ActivityNotFoundException();
+            startActivity(launch);
+            feedback.setVisibility(View.GONE);
+        } catch (ActivityNotFoundException missing) {
+            feedback.setText("Install or enable Family Hub in this Android profile to open it here. Pairing can use another device.");
+            feedback.setVisibility(View.VISIBLE);
+        } catch (SecurityException blocked) {
+            feedback.setText("Android blocked opening Family Hub. Check your device or work profile restrictions.");
+            feedback.setVisibility(View.VISIBLE);
+        }
     }
     @Override protected void onSaveInstanceState(@NonNull Bundle out){super.onSaveInstanceState(out);out.putLong("profile",profileId);out.putLong("created",profileCreatedAt);out.putBooleanArray("scopes",choices);}
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}

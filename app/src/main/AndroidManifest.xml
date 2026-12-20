@@ -25,6 +25,7 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <queries>
+        <package android:name="com.tridev.familyhub" />
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>

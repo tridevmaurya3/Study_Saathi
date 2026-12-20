@@ -15,11 +15,16 @@ public final class DigitalStudyIntegrationSession {
     private static final String NAME="digital-study-integration-v1";
     private static FirebaseApp instance;
     private DigitalStudyIntegrationSession(){}
-    public static boolean configured(){
-        return BuildConfig.DEBUG && BuildConfig.DIGITAL_STUDY_CONFIGURED
-                && !BuildConfig.DIGITAL_STUDY_PROJECT_ID.isEmpty()
-                && BuildConfig.DIGITAL_STUDY_APP_ID.matches("1:[0-9]+:android:[a-fA-F0-9]+")
-                && !BuildConfig.DIGITAL_STUDY_API_KEY.isEmpty();
+    public static boolean configured(){return setupIssue().isEmpty();}
+    public static String setupIssue(){
+        if(!BuildConfig.DEBUG)return "Pairing requires the debug version of Study Saathi.";
+        String field;
+        if(!BuildConfig.DIGITAL_STUDY_CONFIGURED)field="DIGITAL_STUDY_ENABLE=true";
+        else if(BuildConfig.DIGITAL_STUDY_PROJECT_ID.isEmpty())field="DIGITAL_STUDY_PROJECT_ID";
+        else if(!BuildConfig.DIGITAL_STUDY_APP_ID.matches("1:[0-9]+:android:[a-fA-F0-9]+"))field="DIGITAL_STUDY_APP_ID";
+        else if(BuildConfig.DIGITAL_STUDY_API_KEY.isEmpty())field="DIGITAL_STUDY_API_KEY";
+        else return "";
+        return "Check "+field+" in Study Saathi’s local.properties, then rebuild and install the debug APK.";
     }
     public static synchronized FirebaseApp open(Context context){
         if(!configured())throw new IllegalStateException("Integration test service is not configured");
