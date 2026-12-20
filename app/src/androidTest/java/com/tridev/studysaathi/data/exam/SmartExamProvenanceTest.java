@@ -70,4 +70,27 @@ public class SmartExamProvenanceTest {
         assertTrue(prefs.edit().putString(key,old).commit());
         assertTrue(store.listOwned(1,100,owner,"",100).rows.isEmpty());
     }
+    @Test public void exactAttemptLookupAfterRestartAndWrongIdentity(){
+        ExamRules.Session s=attempt(1,1,100,owner);
+        assertTrue(store.save(s));assertTrue(store.save(attempt(2,2,200,owner)));
+        SmartExamResultStore reopened=new SmartExamResultStore(prefs,directory,current::get);
+        Map<String,Object> found=reopened.findOwned(1,100,owner,s.resultId);
+        assertEquals(s.resultId,found.get("attempt_id"));
+        assertFalse(found.containsKey("answers"));
+        assertTrue(reopened.findOwned(1,100,other,s.resultId).isEmpty());
+        assertTrue(reopened.findOwned(2,200,owner,s.resultId).isEmpty());
+        assertTrue(reopened.findOwned(1,999,owner,s.resultId).isEmpty());
+        assertTrue(reopened.findOwned(1,100,owner,"invalid").isEmpty());
+        assertTrue(reopened.findOwned(1,100,owner,attempt(9,1,100,owner).resultId).isEmpty());
+    }
+    @Test public void exactLookupRejectsModifiedAndLegacyPayload(){
+        ExamRules.Session s=attempt(1,1,100,owner);assertTrue(store.save(s));
+        String key="1:100:"+s.resultId;
+        String raw=prefs.getString(key,"");
+        assertTrue(prefs.edit().putString(key,raw.replace("पाठ","अन्य")).commit());
+        assertTrue(store.findOwned(1,100,owner,s.resultId).isEmpty());
+        ExamRules.Session legacy=attempt(2,1,100,null);assertTrue(store.save(legacy));
+        assertTrue(store.findOwned(1,100,owner,legacy.resultId).isEmpty());
+        assertEquals(2,store.list(1,100).size());
+    }
 }

@@ -99,6 +99,29 @@ public final class SmartExamResultStore {
         }catch(Exception missingOrInvalid){return false;}
     }
 
+    /** Exact, bounded lookup for a future queue preflight. No history scan, no
+     * identity adoption, no fallback to an unverified local result. */
+    public Map<String,Object> findOwned(long profile,long created,String host,String attempt){
+        if(profile<=0||created<=0||!validHost(host)||!validAttempt(attempt))return Collections.emptyMap();
+        String key=prefix(profile,created)+attempt;
+        synchronized(LOCK){
+            try{return ownedRow(key,prefs.getString(key,null),host,attempt);}
+            catch(ClassCastException invalid){return Collections.emptyMap();}
+        }
+    }
+
+    private Map<String,Object> ownedRow(String key,Object raw,String host,String attempt){
+        if(!(raw instanceof String)||!owned(key,(String)raw,host))return Collections.emptyMap();
+        try{
+            JSONObject json=new JSONObject((String)raw);
+            if(!attempt.equals(json.getString("attempt_id")))return Collections.emptyMap();
+            Map<String,Object> row=new HashMap<>();
+            java.util.Iterator<String> fields=json.keys();
+            while(fields.hasNext()){String field=fields.next();row.put(field,json.get(field));}
+            return Collections.unmodifiableMap(row);
+        }catch(org.json.JSONException invalid){return Collections.emptyMap();}
+    }
+
     public static final class OwnedPage {
         public final List<Map<String,Object>> rows;
         public final String after;
@@ -123,18 +146,11 @@ public final class SmartExamResultStore {
             List<Map<String,Object>> rows=new ArrayList<>();
             String cursor=after;boolean more=false;
             for(String key:keys){
-                Object raw=all.get(key);
-                if(!(raw instanceof String)||!owned(key,(String)raw,host))continue;
-                try{
-                    JSONObject json=new JSONObject((String)raw);
-                    String id=key.substring(prefix.length());
-                    if(!id.equals(json.getString("attempt_id")))continue;
-                    if(rows.size()==limit){more=true;break;}
-                    Map<String,Object> row=new HashMap<>();
-                    java.util.Iterator<String> fields=json.keys();
-                    while(fields.hasNext()){String field=fields.next();row.put(field,json.get(field));}
-                    rows.add(Collections.unmodifiableMap(row));cursor=id;
-                }catch(org.json.JSONException invalid){/* No export of malformed records. */}
+                String id=key.substring(prefix.length());
+                Map<String,Object> row=ownedRow(key,all.get(key),host,id);
+                if(row.isEmpty())continue;
+                if(rows.size()==limit){more=true;break;}
+                rows.add(row);cursor=id;
             }
             return new OwnedPage(rows,cursor,more);
         }

@@ -110,6 +110,44 @@ final class DigitalStudyResultCapture {
         }finally{db.endTransaction();}
     }
 
+    /** Candidate exact-source fence. A future publication caller must additionally
+     * verify current server grant/pointer and an explicit Smart Exam consent
+     * generation. This method does not itself authorize remote publication. */
+    static boolean currentOwnedSmartExam(SupportSQLiteDatabase db,SmartExamResultStore store,DigitalStudyIdentityStore ids,
+            DigitalStudyOutbox.Entry entry,String host,long profile,long created,
+            BooleanSupplier smartConsentCurrent,BooleanSupplier stopped){
+        if(db==null||store==null||ids==null||entry==null||host==null||host.isEmpty()||profile<=0||created<=0
+                ||entry.deleted||!"smart_exam_results".equals(entry.table)||!entry.parentId.isEmpty()
+                ||smartConsentCurrent==null||stopped==null||stopped.getAsBoolean()||!smartConsentCurrent.getAsBoolean())return false;
+        String namespace=entry.project+":"+entry.owner;
+        if(!entry.student.equals(ids.knownStudentId(namespace,profile,created)))return false;
+        try{
+            Map<String,Object> queued=entry.row();
+            Object attempt=queued.get("attempt_id");
+            if(!(attempt instanceof String)||!entry.recordId.equals(ids.knownRecordId(namespace,entry.student,
+                    "smart_exam_results",(String)attempt)))return false;
+            db.beginTransactionNonExclusive();
+            try{
+                try(Cursor c=db.query(DigitalStudyContentCapture.STUDENT_SQL,new Object[]{profile,created})){
+                    if(!c.moveToFirst())return false;
+                }
+                Map<String,Object> owned=store.findOwned(profile,created,DigitalStudyQuizIdentity.hostKey(host),(String)attempt);
+                boolean valid=!owned.isEmpty()&&sameSmartPayload(queued,owned)&&!stopped.getAsBoolean()&&smartConsentCurrent.getAsBoolean();
+                db.setTransactionSuccessful();
+                return valid;
+            }finally{db.endTransaction();}
+        }catch(Exception invalid){return false;}
+    }
+
+    static boolean sameSmartPayload(Map<String,Object> queued,Map<String,Object> source){
+        try{
+            if(queued==null||source==null||queued.isEmpty()||source.isEmpty())return false;
+            Map<String,Object> projected=projectSmart(source);
+            // A queued record must already be a canonical allowlisted payload.
+            return DigitalStudySmartExamFence.same(queued,projected);
+        }catch(RuntimeException invalid){return false;}
+    }
+
     static Map<String,Object> projectSmart(Map<String,Object> row){
         Map<String,Object> projected=DigitalStudyExportPolicy.project("smart_exam_results",row);
         Object id=projected.get("attempt_id");
