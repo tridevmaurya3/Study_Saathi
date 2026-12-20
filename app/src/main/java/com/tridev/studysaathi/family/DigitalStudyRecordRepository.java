@@ -220,10 +220,12 @@ public final class DigitalStudyRecordRepository {
         if (!DigitalStudyPairingRepository.validId(obsoleteVersion))
             throw new IllegalArgumentException("Invalid digital version");
         DocumentReference ref = record(owner, studentId, recordId);
-        return ref.collection("chunks").whereEqualTo("version", obsoleteVersion).get(Source.SERVER)
+        return ref.collection("chunks").whereEqualTo("version", obsoleteVersion)
+                .limit(DigitalStudyTextChunks.MAX_CHUNKS + 1L).get(Source.SERVER)
                 .continueWithTask(task -> {
                     QuerySnapshot old = task.getResult();
-                    if (old.size() > DigitalStudyTextChunks.MAX_CHUNKS)
+                    if (old.getMetadata().isFromCache() || old.getMetadata().hasPendingWrites()
+                            || old.size() > DigitalStudyTextChunks.MAX_CHUNKS)
                         throw new IllegalArgumentException("Unexpected obsolete version size");
                     WriteBatch batch = db.batch();
                     for (DocumentSnapshot part : old.getDocuments()) batch.delete(part.getReference());
@@ -260,27 +262,32 @@ public final class DigitalStudyRecordRepository {
         DocumentReference ref = record(owner, studentId, recordId);
         return ref.get(Source.SERVER).continueWithTask(manifestTask -> {
             DocumentSnapshot manifest = manifestTask.getResult();
-            if (!manifest.exists()) throw new IllegalArgumentException("Record unavailable");
+            if (!manifest.exists() || manifest.getMetadata().isFromCache() || manifest.getMetadata().hasPendingWrites())
+                throw new IllegalArgumentException("Record unavailable");
             if (Boolean.TRUE.equals(manifest.getBoolean("deleted")))
                 return com.google.android.gms.tasks.Tasks.forResult(Collections.<String,Object>emptyMap());
             String version = manifest.getString("version");
             String table = manifest.getString("table");
             long revision = requiredLong(manifest, "revision");
             long countLong = requiredLong(manifest, "chunk_count"), bytesLong = requiredLong(manifest, "byte_count");
-            if (!DigitalStudyPairingRepository.validId(version) || countLong < 1
+            if (!Boolean.FALSE.equals(manifest.getBoolean("deleted")) || revision < 1
+                    || !DigitalStudyPairingRepository.validId(version) || countLong < 1
                     || countLong > DigitalStudyTextChunks.MAX_CHUNKS || bytesLong < 1
                     || bytesLong > DigitalStudyTextChunks.MAX_RECORD_BYTES
                     || !DigitalStudyExportPolicy.scopeFor(table).equals(manifest.getString("scope")))
                 throw new IllegalArgumentException("Invalid digital record manifest");
             int count = (int)countLong;
-            return ref.collection("chunks").whereEqualTo("version", version).get(Source.SERVER)
+            return ref.collection("chunks").whereEqualTo("version", version)
+                .limit(count + 1L).get(Source.SERVER)
                     .continueWithTask(chunksTask -> {
                         QuerySnapshot chunks = chunksTask.getResult();
-                        if (chunks.size() != count) throw new IllegalArgumentException("Incomplete digital record");
+                        if (chunks.getMetadata().isFromCache() || chunks.getMetadata().hasPendingWrites() || chunks.size() != count)
+                            throw new IllegalArgumentException("Incomplete digital record");
                         List<String> parts = new ArrayList<>(Collections.nCopies(count, null));
                         for (DocumentSnapshot part : chunks.getDocuments()) {
                             long index = requiredLong(part, "index");
-                            if (index < 0 || index >= count || !chunkId(version, (int) index).equals(part.getId())
+                            if (part.getMetadata().isFromCache() || part.getMetadata().hasPendingWrites()
+                                    || !version.equals(part.getString("version")) || index < 0 || index >= count || !chunkId(version, (int) index).equals(part.getId())
                                     || parts.get((int) index) != null) throw new IllegalArgumentException("Invalid digital chunk");
                             parts.set((int)index, part.getString("content"));
                         }
@@ -293,8 +300,8 @@ public final class DigitalStudyRecordRepository {
                         if (!checked.equals(raw)) throw new IllegalArgumentException("Unapproved digital payload");
                         return ref.get(Source.SERVER).continueWith(latestTask -> {
                             DocumentSnapshot latest = latestTask.getResult();
-                            if (!latest.exists() || requiredLong(latest,"revision") != revision
-                                    || !version.equals(latest.getString("version")) || Boolean.TRUE.equals(latest.getBoolean("deleted")))
+                            if (!latest.exists() || latest.getMetadata().isFromCache() || latest.getMetadata().hasPendingWrites()
+                                    || !manifest.getData().equals(latest.getData()))
                                 throw new IllegalStateException("Digital record changed; read again");
                             return checked;
                         });
