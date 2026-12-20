@@ -285,6 +285,35 @@ public final class DigitalStudyOutbox extends SQLiteOpenHelper {
         }
     }
 
+    // Separate extended selector: exact student and explicitly consented tables.
+    // Smart Exam is intentionally excluded until receipt-bound staging exists.
+    static final String EXTENDED_SCOPE =
+            " AND q.student=? AND ((q.table_name IN ('school_curriculum_profiles','school_subjects','school_books') AND CAST(? AS INTEGER)=1)"
+            + " OR (q.table_name IN ('school_book_chapters','school_book_chapter_contents','school_book_chapter_pages') AND CAST(? AS INTEGER)=1 AND CAST(? AS INTEGER)=1)"
+            + " OR (q.table_name='quiz_attempts' AND CAST(? AS INTEGER)=1))";
+    private static String[] extendedArgs(String project,String owner,String link,String student,java.util.List<?> consent,java.util.List<?> server){
+        if(!DigitalStudyPairingRepository.validId(student))throw new IllegalArgumentException("Student required");
+        java.util.List<String> allowed=DigitalStudyPublicationPolicy.allowedScopes(server,consent);
+        String curriculum=allowed.contains("curriculum")?"1":"0",digital=allowed.contains("digital_content")?"1":"0",quiz=allowed.contains("quiz_results")?"1":"0";
+        return new String[]{project,owner,link,TOMBSTONE_HASH,TOMBSTONE_HASH,student,curriculum,curriculum,digital,quiz};
+    }
+    Entry nextExtended(String project,String owner,String link,String student,java.util.List<?> consent,java.util.List<?> server,long now){
+        synchronized(LOCK){
+            String[] base=extendedArgs(project,owner,link,student,consent,server);
+            String[] args=java.util.Arrays.copyOf(base,base.length+1);args[base.length]=Long.toString(now);
+            try(Cursor c=getReadableDatabase().rawQuery(
+                    "SELECT q.* FROM digital_outbox q WHERE "+HEAD+ELIGIBLE+EXTENDED_SCOPE+" AND q.retry_at<=? ORDER BY q.seq LIMIT 1",args)){
+                return c.moveToFirst()?new Entry(c):null;
+            }
+        }
+    }
+    boolean hasExtendedRetryableHead(String project,String owner,String link,String student,java.util.List<?> consent,java.util.List<?> server){
+        synchronized(LOCK){
+            try(Cursor c=getReadableDatabase().rawQuery("SELECT 1 FROM digital_outbox q WHERE "+HEAD+ELIGIBLE+EXTENDED_SCOPE+" LIMIT 1",
+                    extendedArgs(project,owner,link,student,consent,server))){return c.moveToFirst();}
+        }
+    }
+
     /** Remove exactly the acknowledged operation; update only its immediate successor. */
     void acknowledge(Entry e,long revision) {
         if(revision<1)throw new IllegalArgumentException("Invalid committed revision");
@@ -320,3 +349,4 @@ public final class DigitalStudyOutbox extends SQLiteOpenHelper {
         synchronized(LOCK){return getWritableDatabase().delete(TABLE,"project=? AND owner=? AND link=?",new String[]{project,owner,link});}
     }
 }
+
