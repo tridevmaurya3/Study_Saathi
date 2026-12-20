@@ -92,7 +92,8 @@ android {
             "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("boolean", "DIGITAL_STUDY_CONFIGURED", (localProperties.getProperty("DIGITAL_STUDY_ENABLE", "false") == "true").toString())
-        listOf("PROJECT_ID", "APP_ID", "API_KEY").forEach { name ->
+        buildConfigField("boolean", "DIGITAL_STUDY_RELEASE_TEST", (localProperties.getProperty("DIGITAL_STUDY_RELEASE_TEST", "false") == "true").toString())
+        listOf("PROJECT_ID", "APP_ID", "API_KEY", "TEST_EMAIL_SHA256").forEach { name ->
             buildConfigField("String", "DIGITAL_STUDY_$name", "\"${integrationValue("DIGITAL_STUDY_$name")}\"")
         }
 

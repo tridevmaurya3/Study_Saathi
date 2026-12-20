@@ -29,7 +29,7 @@ public final class DigitalStudyRecordRepository {
     }
     private FirebaseUser verified() {
         FirebaseUser user = auth.getCurrentUser();
-        if (user == null || !user.isEmailVerified()) throw new IllegalStateException("Verified account required");
+        if (user == null || !user.isEmailVerified() || (DigitalStudyIntegrationSession.releaseTestBuild()&&!DigitalStudyIntegrationSession.verified(auth))) throw new IllegalStateException("Verified account required");
         return user;
     }
     private DocumentReference student(String owner, String studentId) {
@@ -82,6 +82,8 @@ public final class DigitalStudyRecordRepository {
     Task<Long> publishQueued(String owner, String code, String studentId, String recordId,
                              String parentId, String table, Map<String, ?> row,
                              long expectedRevision, boolean deleted) {
+        if(DigitalStudyIntegrationSession.releaseTestBuild()&&(deleted||!DigitalStudyReleaseFixture.matches(table,row)))
+            throw new SecurityException("Release test accepts synthetic fixture records only");
         if (!verified().getUid().equals(owner) || !DigitalStudyPairingRepository.validId(code))
             throw new IllegalStateException("Integration account or grant changed");
         if (deleted && expectedRevision < 1) throw new IllegalArgumentException("No published record");
@@ -124,6 +126,7 @@ public final class DigitalStudyRecordRepository {
     private Task<Long> write(String studentId,String recordId,String parentId,String table,long expectedRevision,
             DigitalStudyTextChunks.Encoded encoded,boolean deleted,String expectedOwner,String grantCode,
             String expectedRecipient,List<?> consent,java.util.function.BooleanSupplier currentGuard){
+        if(DigitalStudyIntegrationSession.releaseTestBuild()&&(expectedOwner==null||grantCode==null||expectedRecipient!=null||deleted))throw new SecurityException("Release test accepts approved synthetic pilot writes only");
         String owner = verified().getUid();
         String scope = DigitalStudyExportPolicy.scopeFor(table);
         String parentTable = DigitalStudyHierarchy.parentTable(table);

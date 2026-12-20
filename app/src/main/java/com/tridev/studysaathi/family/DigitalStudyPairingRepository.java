@@ -66,7 +66,8 @@ public final class DigitalStudyPairingRepository {
 
     private FirebaseUser verified() {
         FirebaseUser user = auth.getCurrentUser();
-        if (user == null || !user.isEmailVerified() || user.getEmail() == null)
+        if (user == null || !user.isEmailVerified() || user.getEmail() == null ||
+                (DigitalStudyIntegrationSession.releaseTestBuild()&&!DigitalStudyIntegrationSession.verified(auth)))
             throw new IllegalStateException("Sign in with a verified integration account");
         return user;
     }

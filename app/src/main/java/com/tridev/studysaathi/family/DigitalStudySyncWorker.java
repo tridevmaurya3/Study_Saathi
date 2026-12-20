@@ -58,7 +58,7 @@ public final class DigitalStudySyncWorker extends Worker {
             if(!owner.equals(grant.getString("owner_uid"))){DigitalStudyChangeSync.forgetVerified(context,getInputData());return Result.failure();}
             try(DigitalStudyOutbox queue=new DigitalStudyOutbox(context)){
                 if("revoked".equals(grant.getString("status"))){stop(context,project,owner,link);queue.discardGrant(project,owner,link);return Result.success();}
-                String student=new DigitalStudyIdentityStore(context).studentId(project+":"+owner,profile,created);
+                String student=new DigitalStudyIdentityStore(context).studentId(DigitalStudyReleaseFixture.namespace(project,owner,DigitalStudyIntegrationSession.releaseTestBuild()),profile,created);
                 if(!"active".equals(grant.getString("status"))||!student.equals(grant.getString("student_id"))){DigitalStudyChangeSync.forgetVerified(context,getInputData());return Result.failure();}
                 Object raw=grant.get("scopes");if(!(raw instanceof List)){DigitalStudyChangeSync.forgetVerified(context,getInputData());return Result.failure();}
                 List<?> scopes=(List<?>)raw;String recipient=grant.getString("recipient_uid");
@@ -104,7 +104,19 @@ public final class DigitalStudySyncWorker extends Worker {
     static boolean capture(Context c,String project,String owner,String host,String student,long profile,long created,List<?> scopes,BooleanSupplier stopped,SnapshotSink sink){
         SupportSQLiteDatabase db=StudySaathiDatabase.getInstance(c).getOpenHelper().getReadableDatabase();
         Object[] args={profile,created};DigitalStudyIdentityStore ids=new DigitalStudyIdentityStore(c);
-        String namespace=project+":"+owner;
+        String namespace=DigitalStudyReleaseFixture.namespace(project,owner,DigitalStudyIntegrationSession.releaseTestBuild());
+        if(DigitalStudyIntegrationSession.releaseTestBuild()){
+            // Require an explicitly created synthetic profile, but export constants only.
+            try(Cursor candidate=db.query("SELECT student_name FROM student_profiles WHERE profile_id=? AND created_at=?",args)){
+                if(stopped.getAsBoolean()||!candidate.moveToFirst()||!DigitalStudyReleaseFixture.STUDENT.equals(candidate.getString(0)))return false;
+            }
+            for(String table:new String[]{"student_profiles","lesson_progress"}){
+                if(stopped.getAsBoolean())return false;
+                if(scopes.contains(DigitalStudyExportPolicy.scopeFor(table))&&
+                    !sink.put(ids.recordId(namespace,student,table,"release-fixture"),table,DigitalStudyReleaseFixture.row(table)))return false;
+            }
+            return !stopped.getAsBoolean();
+        }
         Map<String,Object> profileRow=null;
         try(Cursor row=db.query("SELECT student_name,education_board,student_class,study_medium,explanation_language,is_active FROM student_profiles WHERE profile_id=? AND created_at=?",args)){
             if(stopped.getAsBoolean())return false;

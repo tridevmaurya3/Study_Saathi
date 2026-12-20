@@ -41,16 +41,18 @@ public final class DigitalStudyPairingPanel {
     public DigitalStudyPairingPanel(AppCompatActivity activity,LinearLayout body,FirebaseApp app, Consent consent){
         this.activity=activity;this.body=body;this.app=app;auth=FirebaseAuth.getInstance(app);db=FirebaseFirestore.getInstance(app);
         this.consent=consent;repository=new DigitalStudyPairingRepository(app);
-        add(text("Integration account (isolated test service)",15));
+        add(text(DigitalStudyIntegrationSession.releaseTestBuild()?"Private Release integration test · synthetic data only":"Integration account (isolated test service)",15));
         account=text("",13);add(account);
         email=input("Integration email",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         password=input("Integration password",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
         password.setSaveEnabled(false);email.setSaveEnabled(false);add(email);add(password);
+        if(DigitalStudyIntegrationSession.releaseTestBuild()){email.setVisibility(View.GONE);password.setVisibility(View.GONE);}
         code=input("32-character private pairing code",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         code.setSaveEnabled(false);
         status=text("No pairing checked. No study data is transferred.",13);
         action("Sign in to integration",()->{
             if(auth.getCurrentUser()!=null){message("Sign out of the integration account first.");return;}
+            if(DigitalStudyIntegrationSession.releaseTestBuild()){message("Release test requires Continue with Google.");return;}
             String address=email.getText().toString().trim(),secret=password.getText().toString();password.setText("");
             if(address.isEmpty()||secret.isEmpty()){message("Enter the separate integration account credentials.");return;}
             run(auth.signInWithEmailAndPassword(address,secret),ignored->{renderAccount();message(verified()?"Verified integration account ready.":"Email verification required. Verify the account, then refresh.");});
@@ -67,7 +69,7 @@ public final class DigitalStudyPairingPanel {
         action("Review connection requests",this::showRequests);
         action("Check pairing status",this::checkStatus);
         action("Start test sync now & background",this::startSync);
-        action("Extended digital study test",this::startExtended);
+        if(!DigitalStudyIntegrationSession.releaseTestBuild())action("Extended digital study test",this::startExtended);
         action("Sync status",this::syncStatus);
         action("Pause test sync",this::pauseSync);
         action("Disconnect pairing",this::disconnect);
@@ -162,7 +164,7 @@ public final class DigitalStudyPairingPanel {
         return !scopes.isEmpty()&&scopes.size()<=2&&new java.util.HashSet<>(scopes).size()==scopes.size()
                 &&java.util.Arrays.asList("profile","progress").containsAll(scopes);
     }
-    private boolean alive(){return !activity.isFinishing()&&!activity.isDestroyed() && ProfileIdentity.isParentMode();}
+    private boolean alive(){return !activity.isFinishing()&&!activity.isDestroyed() && ProfileIdentity.isParentMode() && (!DigitalStudyIntegrationSession.releaseTestBuild()||DigitalStudyIntegrationSession.configured());}
     private boolean verified(){return DigitalStudyIntegrationSession.verified(auth);}
     private String uid(){FirebaseUser u=auth.getCurrentUser();return u==null?"":u.getUid();}
     private void renderAccount(){
@@ -375,8 +377,11 @@ public final class DigitalStudyPairingPanel {
 
     private void createInvite(){
         try{
-            String owner=uid();List<String> scopes=consent.scopes();
+            String owner=uid();List<String> scopes=new ArrayList<>(consent.scopes());
             if(scopes.isEmpty()||consent.profileId()<=0||consent.createdAt()<=0){message("Select a student and at least one permission first.");return;}
+            if(DigitalStudyIntegrationSession.releaseTestBuild()){
+                scopes.retainAll(java.util.Arrays.asList("profile","progress"));if(scopes.isEmpty()){message("Release pilot permits Profile and Progress only.");return;}
+            }
             String student=new DigitalStudyIdentityStore(activity).studentId(projectOwner(owner),consent.profileId(),consent.createdAt());
             run(repository.createInvite(student,scopes),value->{code.setText(value);message("Invite created. Share this private code with the selected Family Hub account; expires in 10 minutes.");});
         }catch(RuntimeException e){message("Unable to create invite. Check student, permissions and login.");}
@@ -394,10 +399,12 @@ public final class DigitalStudyPairingPanel {
             });
         }catch(RuntimeException e){message("Cannot load requests. Check invite and account.");}
     }
+    private List<String> selectedPilotScopes(){List<String> active=new ArrayList<>(consent.scopes());if(DigitalStudyIntegrationSession.releaseTestBuild())active.retainAll(java.util.Arrays.asList("profile","progress"));return active;}
     private void confirmApproval(String value,DocumentSnapshot request){
         if(!alive()||busy||!verified())return;
         String selectedOwner=uid();long localId=consent.profileId(),createdAt=consent.createdAt();
         List<String> scopes=new ArrayList<>(consent.scopes());
+        if(DigitalStudyIntegrationSession.releaseTestBuild())scopes.retainAll(java.util.Arrays.asList("profile","progress"));
         if(localId<=0||createdAt<=0||scopes.isEmpty()){message("Select the original student and permissions.");return;}
         String student=new DigitalStudyIdentityStore(activity).studentId(projectOwner(selectedOwner),localId,createdAt);
         String email=request.getString("email");
@@ -407,12 +414,12 @@ public final class DigitalStudyPairingPanel {
                 .setNegativeButton("Cancel",null)
                 .setPositiveButton("Approve",(d,w)->{
                     if(!alive()||busy||!selectedOwner.equals(uid())||localId!=consent.profileId()||createdAt!=consent.createdAt()
-                            ||!scopes.equals(consent.scopes())){message("Account or selection changed. Review again.");return;}
+                            ||!scopes.equals(selectedPilotScopes())){message("Account or selection changed. Review again.");return;}
                     try{run(repository.approve(value,request.getId(),student,scopes),ignored->message("Pairing approved. You can start isolated test sync for supported categories."));}
                     catch(RuntimeException e){message("Approval unavailable. Check the original student and permissions.");}
                 }).show();
     }
-    private String projectOwner(String owner){return app.getOptions().getProjectId()+":"+owner;}
+    private String projectOwner(String owner){return DigitalStudyReleaseFixture.namespace(app.getOptions().getProjectId(),owner,DigitalStudyIntegrationSession.releaseTestBuild());}
 
     private <T> void run(Task<T> task,java.util.function.Consumer<T> success){
         if(!alive()||busy)return;busy=true;setEnabled(false);message("Checking integration service…");

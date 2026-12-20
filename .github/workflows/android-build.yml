@@ -34,6 +34,12 @@ jobs:
         run: python3 tests/local/test_extended_selector.py
       - name: Build debug and instrumentation APKs and run unit tests
         run: bash gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest --no-daemon
+      - name: Compile private release test APK with CI-only dummy configuration (unsigned)
+        shell: bash
+        run: |
+          printf '\nDIGITAL_STUDY_ENABLE=true\nDIGITAL_STUDY_RELEASE_TEST=true\nDIGITAL_STUDY_PROJECT_ID=study-saathi-family-connect\nDIGITAL_STUDY_APP_ID=1:123456789012:android:0000000000000000\nDIGITAL_STUDY_API_KEY=CI_DUMMY_NOT_FOR_NETWORK\nDIGITAL_STUDY_TEST_EMAIL_SHA256=0000000000000000000000000000000000000000000000000000000000000000\n' >> local.properties
+          bash gradlew :app:assembleRelease --no-daemon
+
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4

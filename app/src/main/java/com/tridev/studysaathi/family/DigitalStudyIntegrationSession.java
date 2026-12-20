@@ -15,9 +15,25 @@ public final class DigitalStudyIntegrationSession {
     private static final String NAME="digital-study-integration-v1";
     private static FirebaseApp instance;
     private DigitalStudyIntegrationSession(){}
+
+    public static boolean releaseTestBuild(){return !BuildConfig.DEBUG&&BuildConfig.DIGITAL_STUDY_RELEASE_TEST;}
+    private static String googleSubject(FirebaseUser user){
+        if(user!=null&&user.isEmailVerified())for(com.google.firebase.auth.UserInfo info:user.getProviderData())
+            if("google.com".equals(info.getProviderId())&&info.getUid()!=null)return info.getUid();
+        return "";
+    }
+    private static boolean buildAllowed(){
+        if(BuildConfig.DEBUG)return BuildConfig.DIGITAL_STUDY_CONFIGURED;
+        try{
+            FirebaseUser host=FirebaseAuth.getInstance().getCurrentUser();
+            return DigitalStudyReleaseTestGate.permits(false,BuildConfig.DIGITAL_STUDY_CONFIGURED,
+                    BuildConfig.DIGITAL_STUDY_RELEASE_TEST,BuildConfig.DIGITAL_STUDY_PROJECT_ID,
+                    BuildConfig.DIGITAL_STUDY_TEST_EMAIL_SHA256,host==null?null:host.getEmail(),!googleSubject(host).isEmpty());
+        }catch(RuntimeException error){return false;}
+    }
     public static boolean configured(){return setupIssue().isEmpty();}
     public static String setupIssue(){
-        if(!BuildConfig.DEBUG)return "Pairing requires the debug version of Study Saathi.";
+        if(!BuildConfig.DEBUG&&!buildAllowed())return "Release test is disabled or the verified Google tester is not authorized.";
         String field;
         if(!BuildConfig.DIGITAL_STUDY_CONFIGURED)field="DIGITAL_STUDY_ENABLE=true";
         else if(BuildConfig.DIGITAL_STUDY_PROJECT_ID.isEmpty())field="DIGITAL_STUDY_PROJECT_ID";
@@ -43,6 +59,10 @@ public final class DigitalStudyIntegrationSession {
     }
     public static boolean verified(FirebaseAuth auth){
         FirebaseUser user=auth.getCurrentUser();
-        return user!=null && user.isEmailVerified() && user.getEmail()!=null;
+        if(user==null||!user.isEmailVerified()||user.getEmail()==null)return false;
+        if(!releaseTestBuild())return BuildConfig.DEBUG;
+        if(!buildAllowed())return false;
+        String subject=googleSubject(user);
+        return !subject.isEmpty()&&subject.equals(googleSubject(FirebaseAuth.getInstance().getCurrentUser()));
     }
 }

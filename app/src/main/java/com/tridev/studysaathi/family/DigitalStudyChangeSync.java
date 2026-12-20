@@ -127,7 +127,7 @@ public final class DigitalStudyChangeSync {
             }
             if (!DigitalStudyPairingRepository.validId(student) || scopes.isEmpty()) return true;
             long profile = data.getLong("profile", -1), created = data.getLong("created", -1);
-            if (!student.equals(new DigitalStudyIdentityStore(c).studentId(project + ":" + owner, profile, created))) return true;
+            if (!student.equals(new DigitalStudyIdentityStore(c).studentId(DigitalStudyReleaseFixture.namespace(project,owner,DigitalStudyIntegrationSession.releaseTestBuild()), profile, created))) return true;
             try (DigitalStudyOutbox queue = new DigitalStudyOutbox(c)) {
                 return DigitalStudySyncWorker.capture(c, project, owner, data.getString("default_uid"), student, profile, created, scopes,
                         () -> stopped.getAsBoolean() || !matches(c, data),
@@ -169,7 +169,7 @@ public final class DigitalStudyChangeSync {
     }
 
     /** Restore only previously opted-in debug subscriptions; never creates a grant. */
-    public static void start(Context context) { start(context, true); DigitalStudyExtendedLocalSync.start(context); }
+    public static void start(Context context) { start(context, true); if(!DigitalStudyIntegrationSession.releaseTestBuild())DigitalStudyExtendedLocalSync.start(context); }
 
     private static void start(Context context, boolean recover) {
         if (!DigitalStudyIntegrationSession.configured()) return;

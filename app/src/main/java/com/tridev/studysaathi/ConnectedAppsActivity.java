@@ -81,7 +81,7 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
         TextView permissionTitle=label("Data Sharing Permissions",15,true,R.color.ss_text_primary);
         permissionHeader.addView(permissionTitle,new LinearLayout.LayoutParams(0,-2,1));
         selectedCount=label("0 selected",11,true,R.color.ss_primary);selectedCount.setPadding(dp(7),dp(4),dp(7),dp(4));selectedCount.setBackground(shape(R.color.ss_blue_soft,R.color.ss_blue_soft,9));permissionHeader.addView(selectedCount,new LinearLayout.LayoutParams(-2,-2));add(setup,permissionHeader,0);
-        add(setup,label("Select a student and prepare the categories you want to share. Nothing is transferred yet.",13,false,R.color.ss_text_secondary),4);
+        add(setup,label(com.tridev.studysaathi.family.DigitalStudyIntegrationSession.releaseTestBuild()?"Private Release test: create and select Integration Test Student. Only synthetic Profile and Progress are shared.":"Select a student and prepare the categories you want to share. Nothing is transferred yet.",13,false,R.color.ss_text_secondary),4);
         select=button("Loading students…",false);select.setEnabled(false);select.setOnClickListener(v->chooseStudent());add(setup,select,7);
         int[] icons={R.drawable.ic_study_person,R.drawable.ic_study_book,R.drawable.ic_study_note,R.drawable.ic_study_chart,R.drawable.ic_study_check};
         int[] fills={0xffe7efff,0xfff3eafd,0xffe4f4f5,0xffe7f4e9,0xfffff1d9};
@@ -140,7 +140,7 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
         new StudentProfileRepository(this).getAllProfiles(new StudentProfileRepository.ProfilesCallback(){
             @Override public void onSuccess(@NonNull List<StudentProfileEntity> rows){
                 if(isFinishing()||isDestroyed()||!ProfileIdentity.isParentMode())return;
-                profiles.clear();for(StudentProfileEntity p:rows)if(p.getProfileId()>0&&p.getCreatedAt()>0)profiles.add(p);
+                profiles.clear();for(StudentProfileEntity p:rows)if(p.getProfileId()>0&&p.getCreatedAt()>0&&(!com.tridev.studysaathi.family.DigitalStudyIntegrationSession.releaseTestBuild()||"Integration Test Student".equals(p.getStudentName())))profiles.add(p);
                 loaded=true;updateSelection();
             }
             @Override public void onError(@NonNull Exception error){
