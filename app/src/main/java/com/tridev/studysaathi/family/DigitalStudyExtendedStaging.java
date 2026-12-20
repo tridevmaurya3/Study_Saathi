@@ -79,6 +79,7 @@ final class DigitalStudyExtendedStaging {
             if(scopes.contains("digital_content")){
                 DigitalStudyContentDeletionJournal.visitAbsent(db,host,profile,created,scopes,this::delete);
                 if(interrupted||stopped())return false;
+                if(!DigitalStudyApprovalWithdrawalJournal.visitWithdrawn(db,host,profile,created,scopes,this::withdraw))return false;
             }
             DigitalStudyCurriculumDeletionJournal.visitAbsent(db,host,profile,created,scopes,this::delete);
             if(interrupted||stopped())return false;
@@ -130,6 +131,20 @@ final class DigitalStudyExtendedStaging {
                 queue.recoverApprovedSummary(project,owner,link,student,id,parent,row);
             long result=queue.capture(project,owner,link,student,id,parent,table,row);
             if(result==-2)deferred=true;
+            return true;
+        });
+        if(!current)interrupted=true;
+        return current;
+    }
+
+    private boolean withdraw(String table,String key,String parentTable,String parentKey){
+        if(!DigitalStudyContentCapture.CONTENT.equals(table)||!validRow(table,key,parentTable,parentKey))return false;
+        String id=ids.knownRecordId(namespace,student,table,key);
+        if(id==null)return true;
+        String parent=ids.knownRecordId(namespace,student,parentTable,parentKey);
+        if(parent==null)return false;
+        boolean current=guard.run(()->{
+            if(queue.captureApprovalWithdrawal(project,owner,link,student,id,parent)==-2)deferred=true;
             return true;
         });
         if(!current)interrupted=true;

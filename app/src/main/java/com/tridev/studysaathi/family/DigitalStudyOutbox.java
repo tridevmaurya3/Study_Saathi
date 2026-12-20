@@ -133,6 +133,27 @@ public final class DigitalStudyOutbox extends SQLiteOpenHelper {
             return enqueue(project,owner,link,student,recordId,parentId,table,java.util.Collections.emptyMap(),true,revision);
         }
     }
+    /** Withdrawal is a tombstone for previously acknowledged content only.
+     * Never invent a revision, change an existing FIFO operation, or adopt a
+     * receipt from a different grant. A pending chain requires reconciliation. */
+    static final String WITHDRAWAL_RECEIPT = RECORD+" AND link=? AND table_name='school_book_chapter_contents' AND parent_id=? AND revision>0 AND hash<>?";
+    long captureApprovalWithdrawal(String project,String owner,String link,String student,String recordId,String parentId){
+        String table=DigitalStudyContentCapture.CONTENT;
+        requireIdentity(project,owner,link,student,recordId,parentId,table,0);
+        synchronized(LOCK){
+            SQLiteDatabase db=getReadableDatabase();
+            String[] record={project,owner,student,recordId};
+            try(Cursor pending=db.query(TABLE,new String[]{"seq"},RECORD,record,null,null,null,"1")){
+                if(pending.moveToFirst())return -2;
+            }
+            try(Cursor acknowledged=db.query("digital_receipts",new String[]{"revision"},WITHDRAWAL_RECEIPT,
+                    new String[]{project,owner,student,recordId,link,parentId,DigitalStudyTextChunks.digest("")},null,null,null,"1")){
+                if(!acknowledged.moveToFirst())return -1;
+                return enqueue(project,owner,link,student,recordId,parentId,table,java.util.Collections.emptyMap(),true,acknowledged.getLong(0));
+            }
+        }
+    }
+
     public static final class Entry {
         public final long seq, expectedRevision;
         public final String project, owner, link, student, recordId, parentId, table;

@@ -23,12 +23,15 @@ public final class SchoolBookChapterContentRepository {
     private final SchoolBookChapterContentDao contentDao;
 
     @NonNull
+    private final StudySaathiDatabase database;
+
+    @NonNull
     private final Handler mainThreadHandler;
 
     public SchoolBookChapterContentRepository(
             @NonNull Context context
     ) {
-        StudySaathiDatabase database =
+        database =
                 StudySaathiDatabase.getInstance(
                         context.getApplicationContext()
                 );
@@ -211,14 +214,10 @@ public final class SchoolBookChapterContentRepository {
                     currentTime
             );
 
-            int updatedRowCount =
-                    contentDao.updateContent(
-                            content
-                    );
-
-            ensureUpdated(
-                    updatedRowCount
-            );
+            database.runInTransaction(() -> {
+                recordWithdrawal(chapterRowId);
+                ensureUpdated(contentDao.updateContent(content));
+            });
 
             postSaveSuccess(
                     callback,
@@ -248,19 +247,17 @@ public final class SchoolBookChapterContentRepository {
             long currentTime =
                     System.currentTimeMillis();
 
-            int updatedRowCount =
-                    contentDao.updateReviewState(
+            database.runInTransaction(() -> {
+                recordWithdrawal(chapterRowId);
+                ensureUpdated(contentDao.updateReviewState(
                             chapterRowId,
                             SchoolBookChapterContentEntity
                                     .REVIEW_STATUS_PENDING_REVIEW,
                             false,
                             0L,
                             currentTime
-                    );
-
-            ensureUpdated(
-                    updatedRowCount
-            );
+                    ));
+            });
 
             postOperationSuccess(
                     callback
@@ -287,19 +284,18 @@ public final class SchoolBookChapterContentRepository {
             long currentTime =
                     System.currentTimeMillis();
 
-            int updatedRowCount =
-                    contentDao.updateReviewState(
+            database.runInTransaction(() -> {
+                ensureUpdated(contentDao.updateReviewState(
                             chapterRowId,
                             SchoolBookChapterContentEntity
                                     .REVIEW_STATUS_APPROVED,
                             true,
                             currentTime,
                             currentTime
-                    );
-
-            ensureUpdated(
-                    updatedRowCount
-            );
+                    ));
+                com.tridev.studysaathi.family.DigitalStudyApprovalWithdrawalJournal.afterReapproval(
+                        database.getOpenHelper().getWritableDatabase(), chapterRowId);
+            });
 
             postOperationSuccess(
                     callback
@@ -319,19 +315,17 @@ public final class SchoolBookChapterContentRepository {
             long currentTime =
                     System.currentTimeMillis();
 
-            int updatedRowCount =
-                    contentDao.updateReviewState(
+            database.runInTransaction(() -> {
+                recordWithdrawal(chapterRowId);
+                ensureUpdated(contentDao.updateReviewState(
                             chapterRowId,
                             SchoolBookChapterContentEntity
                                     .REVIEW_STATUS_REJECTED,
                             false,
                             0L,
                             currentTime
-                    );
-
-            ensureUpdated(
-                    updatedRowCount
-            );
+                    ));
+            });
 
             postOperationSuccess(
                     callback
@@ -348,15 +342,13 @@ public final class SchoolBookChapterContentRepository {
                     chapterRowId
             );
 
-            int updatedRowCount =
-                    contentDao.markProcessing(
+            database.runInTransaction(() -> {
+                recordWithdrawal(chapterRowId);
+                ensureUpdated(contentDao.markProcessing(
                             chapterRowId,
                             System.currentTimeMillis()
-                    );
-
-            ensureUpdated(
-                    updatedRowCount
-            );
+                    ));
+            });
 
             postOperationSuccess(
                     callback
@@ -373,15 +365,13 @@ public final class SchoolBookChapterContentRepository {
                     chapterRowId
             );
 
-            int updatedRowCount =
-                    contentDao.markFailed(
+            database.runInTransaction(() -> {
+                recordWithdrawal(chapterRowId);
+                ensureUpdated(contentDao.markFailed(
                             chapterRowId,
                             System.currentTimeMillis()
-                    );
-
-            ensureUpdated(
-                    updatedRowCount
-            );
+                    ));
+            });
 
             postOperationSuccess(
                     callback
@@ -406,6 +396,11 @@ public final class SchoolBookChapterContentRepository {
                     callback
             );
         }, callback::onError);
+    }
+
+    private void recordWithdrawal(long chapterRowId) {
+        com.tridev.studysaathi.family.DigitalStudyApprovalWithdrawalJournal.beforeWithdrawal(
+                database.getOpenHelper().getWritableDatabase(), chapterRowId);
     }
 
     @NonNull
