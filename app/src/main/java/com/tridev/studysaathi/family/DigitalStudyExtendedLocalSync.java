@@ -51,6 +51,7 @@ final class DigitalStudyExtendedLocalSync {
                         .setInputData(data(r)).addTag(key).addTag("digital-study-integration").build());
         manager.enqueueUniqueWork(key+"-extended-event",ExistingWorkPolicy.APPEND_OR_REPLACE,
                 request(r,key));
+        DigitalStudyExtendedPublicationWorker.schedule(c,r);
         start(c);
     }
     private static OneTimeWorkRequest request(DigitalStudyExtendedConsentStore.Receipt r,String key){
@@ -104,3 +105,4 @@ final class DigitalStudyExtendedLocalSync {
         }
     }
 }
+
