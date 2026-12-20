@@ -182,10 +182,21 @@ public final class DigitalStudyRecordRepository {
                     || !scope.equals(current.getString("scope")) || !parentId.equals(current.getString("parent_id"))))
                 throw new IllegalStateException("Record identity mismatch");
             if(currentGuard!=null&&!currentGuard.getAsBoolean())throw new SecurityException("Local publication consent changed");
-            if (current.exists() && deleted == Boolean.TRUE.equals(current.getBoolean("deleted"))
-                    && hash.equals(current.getString("sha256"))) return revision;
-            if (revision != expectedRevision || (deleted && revision == 0))
-                throw new FirebaseFirestoreException("Digital record revision conflict", FirebaseFirestoreException.Code.ABORTED);
+            if(expectedRecipient!=null){
+                if(current.exists()&&revision<1)throw new IllegalStateException("Invalid existing revision");
+                DigitalStudyRevisionFence.Decision decision=DigitalStudyRevisionFence.decide(expectedRevision,revision,
+                        current.exists()?current.getBoolean("deleted"):null,deleted,
+                        current.exists()&&hash.equals(current.getString("sha256")));
+                if(decision==DigitalStudyRevisionFence.Decision.ACKNOWLEDGE)return revision;
+                if(decision==DigitalStudyRevisionFence.Decision.CONFLICT)
+                    throw new FirebaseFirestoreException("Digital record revision conflict",FirebaseFirestoreException.Code.ABORTED);
+            }else{
+                // Preserve the established profile/progress pilot contract.
+                if (current.exists() && deleted == Boolean.TRUE.equals(current.getBoolean("deleted"))
+                        && hash.equals(current.getString("sha256"))) return revision;
+                if (revision != expectedRevision || (deleted && revision == 0))
+                    throw new FirebaseFirestoreException("Digital record revision conflict", FirebaseFirestoreException.Code.ABORTED);
+            }
             Map<String, Object> manifest = new HashMap<>();
             manifest.put("table", table); manifest.put("scope", scope); manifest.put("parent_id", parentId);
             manifest.put("revision", revision + 1); manifest.put("version", version);

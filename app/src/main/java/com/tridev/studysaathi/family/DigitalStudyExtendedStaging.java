@@ -126,6 +126,8 @@ final class DigitalStudyExtendedStaging {
         String id=ids.recordId(namespace,student,table,key);
         if(stopped())return false;
         boolean current=guard.run(()->{
+            if(DigitalStudyContentCapture.CONTENT.equals(table))
+                queue.recoverApprovedSummary(project,owner,link,student,id,parent,row);
             long result=queue.capture(project,owner,link,student,id,parent,table,row);
             if(result==-2)deferred=true;
             return true;

@@ -74,7 +74,9 @@ public final class DigitalStudyOutboxRunner {
                     DigitalStudyContentCapture.currentApprovedSummary(source,ids,e,b.profile,b.created,()->!current.getAsBoolean()));
             if(!stillApproved.getAsBoolean()){
                 if(!current.getAsBoolean())return Result.ACCOUNT_UNAVAILABLE;
-                outbox.failed(e,false,System.currentTimeMillis());return Result.BLOCKED;
+                if(summary)outbox.blockUnapprovedSummary(e);
+                else outbox.failed(e,false,System.currentTimeMillis());
+                return Result.BLOCKED;
             }
             try{
                 long revision=Tasks.await(new DigitalStudyRecordRepository(app).publishExtendedQueued(

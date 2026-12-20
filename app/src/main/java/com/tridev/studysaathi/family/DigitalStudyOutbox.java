@@ -334,6 +334,39 @@ public final class DigitalStudyOutbox extends SQLiteOpenHelper {
             }finally{db.endTransaction();}
         }
     }
+    // Negative retry_at is reserved for a source preflight block before any
+    // recorded send failure. Network/conflict/exhausted retries stay blocked.
+    static final String SOURCE_BLOCKED_HEAD = "project=? AND owner=? AND link=? AND student=? AND record_id=?"
+            +" AND parent_id=? AND table_name='school_book_chapter_contents' AND deleted=0 AND payload=?"
+            +" AND blocked=1 AND failures=0 AND retry_at=-1"
+            +" AND NOT EXISTS (SELECT 1 FROM digital_outbox p WHERE p.project=digital_outbox.project"
+            +" AND p.owner=digital_outbox.owner AND p.student=digital_outbox.student"
+            +" AND p.record_id=digital_outbox.record_id AND p.seq<digital_outbox.seq)";
+    void blockUnapprovedSummary(Entry e){
+        if(e.deleted||!"school_book_chapter_contents".equals(e.table)||e.failures!=0){
+            failed(e,false,System.currentTimeMillis());return;
+        }
+        synchronized(LOCK){
+            ContentValues v=new ContentValues();v.put("blocked",1);v.put("retry_at",-1);
+            getWritableDatabase().update(TABLE,v,"seq=? AND failures=0 AND blocked=0",
+                    new String[]{Long.toString(e.seq)});
+        }
+    }
+    /** Only called from the receipt-fenced, currently approved source scan.
+     * Restore eligibility for the same immutable FIFO head, not a newer edit.
+     * Never clear a network/revision conflict or adopt a server revision. */
+    int recoverApprovedSummary(String project,String owner,String link,String student,String recordId,String parentId,Map<String,?> row){
+        String table="school_book_chapter_contents";
+        requireIdentity(project,owner,link,student,recordId,parentId,table,0);
+        Map<String,Object> projected=DigitalStudyExportPolicy.project(table,row);
+        if(projected.isEmpty()||!projected.equals(row))return 0;
+        String payload=new JSONObject(new TreeMap<>(projected)).toString();
+        synchronized(LOCK){
+            ContentValues v=new ContentValues();v.put("blocked",0);v.put("retry_at",0);
+            return getWritableDatabase().update(TABLE,v,SOURCE_BLOCKED_HEAD,
+                    new String[]{project,owner,link,student,recordId,parentId,payload});
+        }
+    }
     void failed(Entry e,boolean retryable,long now) {
         synchronized(LOCK){
             ContentValues v=new ContentValues();int n=Math.min(e.failures+1,DigitalStudyRetry.MAX_FAILURES);
