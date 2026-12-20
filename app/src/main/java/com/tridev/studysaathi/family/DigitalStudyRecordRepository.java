@@ -144,7 +144,8 @@ public final class DigitalStudyRecordRepository {
                 String recipient = grant.getString("recipient_uid");
                 if (!owner.equals(grant.getString("owner_uid")) || !studentId.equals(grant.getString("student_id"))
                         || !"active".equals(grant.getString("status")) || !(scopes instanceof List)
-                        || !((List<?>)scopes).contains(scope) || recipient == null || recipient.isEmpty() || recipient.contains("/"))
+                        || !((List<?>)scopes).contains(scope) || recipient == null || recipient.isEmpty() || recipient.contains("/")
+                        || (owner.equals(recipient)&&!DigitalStudyPairingPanel.sameAccountGrant(grant,auth.getCurrentUser(),FirebaseAuth.getInstance().getCurrentUser())))
                     throw new FirebaseFirestoreException("Digital sharing grant unavailable", FirebaseFirestoreException.Code.PERMISSION_DENIED);
                 if(expectedRecipient!=null&&(!expectedRecipient.equals(recipient)||!DigitalStudyPublicationPolicy.permits(table,consent,(List<?>)scopes)
                         ||!((List<?>)scopes).containsAll(DigitalStudyPublicationPolicy.remoteScopes(consent))))

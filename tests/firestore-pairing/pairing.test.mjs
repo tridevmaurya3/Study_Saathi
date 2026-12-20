@@ -52,6 +52,40 @@ try {
   await assertFails(setDoc(doc(owner, 'digital_study_links_v1', code, 'records', 'example'), { data: 'test' }));
   await assertFails(setDoc(request(stranger, 'stranger'), payload('stranger')));
 
+  // Owner-only Google pilot: a separate active link, never a self invite.
+  const ownUid='sameowner', ownStudent='a'.repeat(32), ownCode='b'.repeat(32);
+  const ownGoogle=env.authenticatedContext(ownUid, {
+    email: ownUid+'@example.test', email_verified: true,
+    firebase:{sign_in_provider:'google.com',identities:{'google.com':['synthetic-google-subject']}}
+  }).firestore();
+  const ownPassword=authenticated(ownUid);
+  const ownData=(overrides={})=>({
+    owner_uid:ownUid,recipient_uid:ownUid,student_id:ownStudent,scopes:['profile','progress'],
+    status:'active',connection_mode:'same_account',created_at:serverTimestamp(),
+    updated_at:serverTimestamp(),expires_at:serverTimestamp(),...overrides
+  });
+  const ownPointer=(db)=>doc(db,'digital_study_owners_v1',ownUid,'students',ownStudent,'access',ownUid);
+  const ownBatch=(db,id,data=ownData())=>{
+    const batch=writeBatch(db);
+    batch.set(ref(db,id),data);
+    batch.set(ownPointer(db),{link_code:id,updated_at:serverTimestamp()});
+    return batch.commit();
+  };
+  await assertFails(setDoc(ref(ownGoogle,ownCode),ownData())); // pointer is mandatory
+  await assertFails(ownBatch(ownPassword,ownCode));
+  await assertFails(ownBatch(stranger,ownCode));
+  await assertFails(ownBatch(ownGoogle,ownCode,ownData({recipient_uid:'recipient'})));
+  await assertFails(ownBatch(ownGoogle,ownCode,ownData({scopes:['digital_content']})));
+  await assertSucceeds(ownBatch(ownGoogle,ownCode));
+  await assertSucceeds(getDoc(ref(ownGoogle,ownCode)));
+  await assertFails(getDoc(ref(stranger,ownCode)));
+  await assertFails(getDoc(ownPointer(stranger)));
+  await assertFails(setDoc(request(ownGoogle,ownUid,ownCode),{uid:ownUid,email:ownUid+'@example.test',requested_at:serverTimestamp()}));
+  await assertFails(updateDoc(ref(ownGoogle,ownCode),{scopes:['digital_content']}));
+  await assertSucceeds(updateDoc(ref(ownGoogle,ownCode),{status:'revoked',updated_at:serverTimestamp()}));
+  await assertFails(setDoc(ownPointer(ownGoogle),{link_code:ownCode,updated_at:serverTimestamp()}));
+  await assertFails(updateDoc(ref(ownGoogle,ownCode),{status:'active',updated_at:serverTimestamp()}));
+
   // Phase 3 canonical storage: one record, multiple authorized readers, owner-only writes.
   const recordId = '6'.repeat(32), version1 = '7'.repeat(32), version2 = '8'.repeat(32);
   const base = (db, ownerId = 'owner') => ['digital_study_owners_v1', ownerId, 'students', student];

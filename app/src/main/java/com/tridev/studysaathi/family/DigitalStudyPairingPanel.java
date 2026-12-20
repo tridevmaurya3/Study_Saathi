@@ -62,6 +62,7 @@ public final class DigitalStudyPairingPanel {
         });
         action("Sign out of integration",()->{synchronized(extendedConfirmLock){extendedAttempt++;DigitalStudySyncWorker.stopAll(activity);auth.signOut();}code.setText("");password.setText("");renderAccount();message("Integration account signed out. Existing app account is unchanged.");});
         add(code);
+        action("Connect my Google account",this::createSameAccountConnection);
         action("Create private invite",this::createInvite);
         action("Review connection requests",this::showRequests);
         action("Check pairing status",this::checkStatus);
@@ -144,6 +145,23 @@ public final class DigitalStudyPairingPanel {
         busy=false;
         if(alive()){setEnabled(true);renderAccount();message(result);}
     }
+
+    // Same-account sharing is a distinct, owner-only pilot. It never creates a
+    // recipient request or grants another UID access. Require the Google subject
+    // to match the host login as well as the shared project's verified UID.
+    static boolean sameAccountGrant(DocumentSnapshot grant,FirebaseUser integration,FirebaseUser host){
+        if(grant==null||integration==null||host==null||!integration.isEmailVerified()||!host.isEmailVerified()
+                ||!"same_account".equals(grant.getString("connection_mode"))
+                ||!integration.getUid().equals(grant.getString("owner_uid"))
+                ||!integration.getUid().equals(grant.getString("recipient_uid")))return false;
+        String subject=googleProviderUid(integration);
+        if(subject.isEmpty()||!subject.equals(googleProviderUid(host)))return false;
+        Object raw=grant.get("scopes");
+        if(!(raw instanceof java.util.List))return false;
+        java.util.List<?> scopes=(java.util.List<?>)raw;
+        return !scopes.isEmpty()&&scopes.size()<=2&&new java.util.HashSet<>(scopes).size()==scopes.size()
+                &&java.util.Arrays.asList("profile","progress").containsAll(scopes);
+    }
     private boolean alive(){return !activity.isFinishing()&&!activity.isDestroyed() && ProfileIdentity.isParentMode();}
     private boolean verified(){return DigitalStudyIntegrationSession.verified(auth);}
     private String uid(){FirebaseUser u=auth.getCurrentUser();return u==null?"":u.getUid();}
@@ -164,7 +182,7 @@ public final class DigitalStudyPairingPanel {
             if(!document.exists()){message("Pairing unavailable.");return;}
             if(!"active".equals(document.getString("status"))){message("Pairing: "+document.getString("status"));return;}
             String owner=document.getString("owner_uid"),student=document.getString("student_id"),recipient=document.getString("recipient_uid");
-            if(owner==null||student==null||recipient==null||owner.equals(recipient)||(!expected.equals(owner)&&!expected.equals(recipient))){message("Same-account owner sync is not enabled yet, or the pairing identity is invalid.");return;}
+            if(owner==null||student==null||recipient==null||(owner.equals(recipient)&&!sameAccountGrant(document,auth.getCurrentUser(),FirebaseAuth.getInstance().getCurrentUser()))||(!expected.equals(owner)&&!expected.equals(recipient))){message("Connection identity is invalid.");return;}
             run(db.collection("digital_study_owners_v1").document(owner).collection("students").document(student).collection("access").document(recipient).get(Source.SERVER),
                 pointer->message(value.equals(pointer.getString("link_code"))?"Pairing approved. Start test sync explicitly to share supported categories.":"Access pointer unavailable. Pairing cannot be used."));
         });
@@ -172,7 +190,7 @@ public final class DigitalStudyPairingPanel {
     private void disconnect(){
         String value=validCode();if(value==null)return;String expected=uid();
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity).setTitle("Disconnect pairing?")
-                .setMessage("Future server access through this link will stop. Original study data will remain.")
+                .setMessage("Future app access through this link will stop. Original study data will remain. The same Google account retains ownership of its own already-synced records.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Disconnect",(d,w)->{
                     if(!alive()||!expected.equals(uid())||busy||!verified())return;
                     java.util.Map<String,Object> update=new java.util.HashMap<>();update.put("status","revoked");update.put("updated_at",FieldValue.serverTimestamp());
@@ -196,6 +214,9 @@ public final class DigitalStudyPairingPanel {
         String primaryUid=primary.getUid(),student=new DigitalStudyIdentityStore(activity).studentId(projectOwner(owner),local,created);
         run(repository.inspect(value),grant->{
             Object scopes=grant.get("scopes");
+            if(owner.equals(grant.getString("recipient_uid"))&&!sameAccountGrant(grant,auth.getCurrentUser(),FirebaseAuth.getInstance().getCurrentUser())){
+                message("Owner connection requires matching verified Google accounts.");return;
+            }
             if(!owner.equals(grant.getString("owner_uid"))||!student.equals(grant.getString("student_id"))||!"active".equals(grant.getString("status"))
                     ||!(scopes instanceof List)||(!((List<?>)scopes).contains("profile")&&!((List<?>)scopes).contains("progress"))){
                 message("An active grant for this student with profile/progress permission is required.");return;
@@ -319,6 +340,39 @@ public final class DigitalStudyPairingPanel {
             final String message=result;activity.runOnUiThread(()->{if(alive()&&owner.equals(uid())&&link.equals(code.getText().toString().trim()))message(message);});
         },"digital-study-sync-status").start();
     }
+
+    private void createSameAccountConnection(){
+        FirebaseUser user=auth.getCurrentUser(),host=FirebaseAuth.getInstance().getCurrentUser();
+        if(!alive()||!verified()||host==null||!host.isEmailVerified()||
+                googleProviderUid(user).isEmpty()||!googleProviderUid(user).equals(googleProviderUid(host))){
+            message("Sign in to integration with the same verified Google account as Study Saathi.");return;
+        }
+        final String owner=user.getUid(),hostUid=host.getUid(),subject=googleProviderUid(host);
+        final long local=consent.profileId(),created=consent.createdAt();
+        final List<String> scopes=new ArrayList<>();
+        for(String scope:consent.scopes())if("profile".equals(scope)||"progress".equals(scope))scopes.add(scope);
+        if(local<=0||created<=0||scopes.isEmpty()){
+            message("Select a student and Profile or Progress permission first.");return;
+        }
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
+                .setTitle("Connect your own Google account?")
+                .setMessage("Isolated test only. Student: "+consent.studentLabel()+"\nAccount: "+user.getEmail()+
+                    "\nPermissions: "+String.join(", ",scopes)+"\nUse synthetic records only. This creates a private owner connection; uploading requires a separate Start test sync action.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Connect",(d,w)->{
+                    if(!alive()||busy||!owner.equals(uid())||!hostStillMatches(hostUid,subject)||
+                            consent.profileId()!=local||consent.createdAt()!=created||!consent.scopes().containsAll(scopes)){
+                        message("Account or student selection changed. Review again.");return;
+                    }
+                    try{
+                        String student=new DigitalStudyIdentityStore(activity).studentId(projectOwner(owner),local,created);
+                        run(repository.createOwnerLink(student,scopes),value->{
+                            code.setText(value);
+                            message("Owner connection created. Enter this private code in Family Hub using the same Google account; then start test sync explicitly.");
+                        });
+                    }catch(RuntimeException error){message("Owner connection unavailable. Check the test rules and account.");}
+                }).show();
+    }
+
     private void createInvite(){
         try{
             String owner=uid();List<String> scopes=consent.scopes();

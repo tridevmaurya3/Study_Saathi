@@ -23,3 +23,7 @@ Use a debug build. Each existing app's default Firebase project must differ from
 
 ## Tests
 Emulator rules tests cover forged/unverified accounts, self-pairing, atomic approval, scoped records and revocation. Android CI verifies compilation and JVM tests; actual sign-in/pairing UI requires a configured test project and Android device.
+
+
+## Same-account owner pilot
+The named Firebase connection can use the host Google identity. Both apps must select the same verified Google subject in their own host session and the isolated integration session. Study Saathi selects a synthetic student and Profile and/or Progress, then explicitly creates its owner connection and starts test sync. Copy the private owner connection code into Family Hub and use Add approved link. Different-account invitations still require a different UID and the original approval flow. The self connection cannot grant access to any third-party identity or extended categories. Disconnect stops link-based UI and sync; it is not a revocation of the authenticated account's own Firestore ownership rights. Dedicated test project only; validate the emulator and two-device tests before any release. Original app configurations and data remain separate.

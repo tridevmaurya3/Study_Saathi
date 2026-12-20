@@ -95,6 +95,29 @@ public final class DigitalStudyPairingRepository {
         });
     }
 
+    /** Owner connection, separate from invitation/recipient approval. No upload here. */
+    public Task<String> createOwnerLink(String opaqueStudentId,List<String> requestedScopes){
+        FirebaseUser user=verified();
+        List<String> scopes=validateScopes(requestedScopes);
+        if(!validId(opaqueStudentId)||!Arrays.asList("profile","progress").containsAll(scopes))
+            throw new IllegalArgumentException("Owner pilot supports profile and progress only");
+        String owner=user.getUid(),code=newOpaqueId();
+        Map<String,Object> data=new HashMap<>();
+        data.put("owner_uid",owner);data.put("recipient_uid",owner);data.put("student_id",opaqueStudentId);
+        data.put("connection_mode","same_account");data.put("scopes",scopes);data.put("status","active");
+        data.put("created_at",FieldValue.serverTimestamp());data.put("updated_at",FieldValue.serverTimestamp());
+        data.put("expires_at",FieldValue.serverTimestamp());
+        DocumentReference pointer=db.collection("digital_study_owners_v1").document(owner)
+                .collection("students").document(opaqueStudentId).collection("access").document(owner);
+        Map<String,Object> access=new HashMap<>();
+        access.put("link_code",code);access.put("updated_at",FieldValue.serverTimestamp());
+        // The candidate rules require both documents in one atomic operation.
+        return db.runTransaction(tx->{
+            if(!owner.equals(verified().getUid()))throw new IllegalStateException("Account changed");
+            tx.set(link(code),data);tx.set(pointer,access);return code;
+        });
+    }
+
     // The invite is write-only to the recipient until the source owner explicitly approves.
     public Task<Void> requestLink(String code) {
         FirebaseUser user = verified();

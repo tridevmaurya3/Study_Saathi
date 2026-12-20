@@ -37,6 +37,20 @@ service cloud.firestore {
         && request.resource.data.expires_at is timestamp
         && request.resource.data.expires_at > request.time
         && request.resource.data.expires_at <= request.time + duration.value(15, 'm');
+      // Owner-only Google connection; no self-invite or other UID can use this path.
+      allow create: if verified() && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && codeValid(code)
+        && request.resource.data.keys().hasAll(['owner_uid','student_id','scopes','status','recipient_uid','created_at','expires_at','updated_at','connection_mode'])
+        && request.resource.data.keys().hasOnly(['owner_uid','student_id','scopes','status','recipient_uid','created_at','expires_at','updated_at','connection_mode'])
+        && request.resource.data.connection_mode == 'same_account'
+        && request.resource.data.owner_uid == request.auth.uid && request.resource.data.recipient_uid == request.auth.uid
+        && codeValid(request.resource.data.student_id)
+        && validScopes(request.resource.data.scopes)
+        && request.resource.data.scopes.hasOnly(['profile','progress'])
+        && request.resource.data.status == 'active'
+        && request.resource.data.created_at == request.time && request.resource.data.updated_at == request.time
+        && request.resource.data.expires_at == request.time
+        && getAfter(/databases/$(database)/documents/digital_study_owners_v1/$(request.auth.uid)/students/$(request.resource.data.student_id)/access/$(request.auth.uid)).data.link_code == code;
       allow get: if owner() || recipient();
       allow list: if owner();
       allow update: if
@@ -84,7 +98,9 @@ service cloud.firestore {
       }
       function validGrantAfter(uid, code) {
         let link = getAfter(/databases/$(database)/documents/digital_study_links_v1/$(code)).data;
-        return codeValid(code) && uid != ownerUid && link.status == 'active' && link.owner_uid == ownerUid
+        return codeValid(code) && (uid != ownerUid || (request.auth.token.firebase.sign_in_provider == 'google.com'
+          && link.connection_mode == 'same_account' && link.scopes.hasOnly(['profile','progress'])))
+          && link.status == 'active' && link.owner_uid == ownerUid
           && link.student_id == studentId && link.recipient_uid == uid;
       }
       function canReadScope(scope) {

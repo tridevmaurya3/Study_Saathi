@@ -62,7 +62,7 @@ public final class DigitalStudySyncWorker extends Worker {
                 if(!"active".equals(grant.getString("status"))||!student.equals(grant.getString("student_id"))){DigitalStudyChangeSync.forgetVerified(context,getInputData());return Result.failure();}
                 Object raw=grant.get("scopes");if(!(raw instanceof List)){DigitalStudyChangeSync.forgetVerified(context,getInputData());return Result.failure();}
                 List<?> scopes=(List<?>)raw;String recipient=grant.getString("recipient_uid");
-                if(recipient==null||recipient.isEmpty()||recipient.equals(owner)||recipient.contains("/")){DigitalStudyChangeSync.forgetVerified(context,getInputData());return Result.failure();}
+                if(recipient==null||recipient.isEmpty()||(recipient.equals(owner)&&!DigitalStudyPairingPanel.sameAccountGrant(grant,auth.getCurrentUser(),FirebaseAuth.getInstance().getCurrentUser()))||recipient.contains("/")){DigitalStudyChangeSync.forgetVerified(context,getInputData());return Result.failure();}
                 DocumentSnapshot pointer=Tasks.await(db.collection("digital_study_owners_v1").document(owner).collection("students").document(student).collection("access").document(recipient).get(Source.SERVER),20,TimeUnit.SECONDS);
                 if(!link.equals(pointer.getString("link_code"))){DigitalStudyChangeSync.forgetVerified(context,getInputData());return Result.failure();}
                 if(isStopped()||!matches(auth,owner)||!matches(FirebaseAuth.getInstance(),defaultUid))return Result.failure();
