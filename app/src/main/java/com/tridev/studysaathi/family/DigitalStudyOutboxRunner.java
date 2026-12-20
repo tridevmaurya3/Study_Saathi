@@ -52,4 +52,58 @@ public final class DigitalStudyOutboxRunner {
             }
         }
     }
+    /** Candidate extended drain shares the pilot drain lock but never selects pilot rows.
+     * Local approval failure blocks only that immutable operation; do not discard
+     * old records or fabricate a replacement revision. */
+    Result drainExtendedOne(DigitalStudyExtendedConsentStore.Receipt receipt,java.util.List<?> serverScopes,
+            androidx.sqlite.db.SupportSQLiteDatabase source,DigitalStudyIdentityStore ids,
+            java.util.function.BooleanSupplier current){
+        if(Looper.myLooper()==Looper.getMainLooper())throw new IllegalStateException("Background worker required");
+        if(!DigitalStudyPublicationPolicy.enabled()||receipt==null||current==null||!current.getAsBoolean())return Result.ACCOUNT_UNAVAILABLE;
+        DigitalStudyExtendedConsentStore.Binding b=receipt.binding;
+        if(!b.project.equals(app.getOptions().getProjectId())||!receipt.matchesServer(b,serverScopes))return Result.ACCOUNT_UNAVAILABLE;
+        synchronized(DRAIN_LOCK){
+            FirebaseUser u=FirebaseAuth.getInstance(app).getCurrentUser();
+            if(u==null||!u.isEmailVerified()||!b.owner.equals(u.getUid())||!current.getAsBoolean())return Result.ACCOUNT_UNAVAILABLE;
+            DigitalStudyOutbox.Entry e=outbox.nextExtended(b.project,b.owner,b.link,b.student,receipt.scopes,serverScopes,System.currentTimeMillis());
+            if(e==null)return Result.NOTHING_DUE;
+            if(!DigitalStudyPublicationPolicy.sameIdentity(e.project,e.owner,e.link,e.student,b.project,b.owner,b.link,b.student)
+                    ||!DigitalStudyPublicationPolicy.permits(e.table,receipt.scopes,serverScopes))return Result.ACCOUNT_UNAVAILABLE;
+            boolean summary=!e.deleted&&DigitalStudyContentCapture.CONTENT.equals(e.table);
+            java.util.function.BooleanSupplier stillApproved=()->current.getAsBoolean()&&(e.deleted||sourceStudentExists(source,b.profile,b.created))&&(!summary||
+                    DigitalStudyContentCapture.currentApprovedSummary(source,ids,e,b.profile,b.created,()->!current.getAsBoolean()));
+            if(!stillApproved.getAsBoolean()){
+                if(!current.getAsBoolean())return Result.ACCOUNT_UNAVAILABLE;
+                outbox.failed(e,false,System.currentTimeMillis());return Result.BLOCKED;
+            }
+            try{
+                long revision=Tasks.await(new DigitalStudyRecordRepository(app).publishExtendedQueued(
+                        b.owner,b.link,b.student,b.recipient,e.recordId,e.parentId,e.table,e.row(),e.expectedRevision,e.deleted,
+                        receipt.scopes,stillApproved),60,TimeUnit.SECONDS);
+                // A confirmed committed operation is acknowledged even if local consent
+                // changed during the in-flight request: no phantom duplicate revision.
+                outbox.acknowledge(e,revision);return Result.SENT;
+            }catch(InterruptedException interrupted){Thread.currentThread().interrupt();return Result.RETRY_PENDING;}
+            catch(Exception failure){
+                if(!current.getAsBoolean())return Result.ACCOUNT_UNAVAILABLE;
+                Throwable cause=failure instanceof ExecutionException&&failure.getCause()!=null?failure.getCause():failure;
+                boolean retryable=cause instanceof TimeoutException;
+                if(cause instanceof FirebaseFirestoreException){
+                    FirebaseFirestoreException.Code code=((FirebaseFirestoreException)cause).getCode();
+                    if(code==FirebaseFirestoreException.Code.PERMISSION_DENIED||code==FirebaseFirestoreException.Code.UNAUTHENTICATED)return Result.ACCOUNT_UNAVAILABLE;
+                    retryable=code==FirebaseFirestoreException.Code.UNAVAILABLE||code==FirebaseFirestoreException.Code.DEADLINE_EXCEEDED
+                            ||code==FirebaseFirestoreException.Code.RESOURCE_EXHAUSTED;
+                }
+                outbox.failed(e,retryable,System.currentTimeMillis());
+                return retryable&&e.failures+1<DigitalStudyRetry.MAX_FAILURES?Result.RETRY_PENDING:Result.BLOCKED;
+            }
+        }
+    }
+
+    private static boolean sourceStudentExists(androidx.sqlite.db.SupportSQLiteDatabase source,long profile,long created){
+        try(android.database.Cursor c=source.query(DigitalStudyContentCapture.STUDENT_SQL,new Object[]{profile,created})){return c.moveToFirst();}
+        catch(RuntimeException unavailable){return false;}
+    }
+
 }
+
