@@ -1,3 +1,4 @@
+import { liveRecords } from "./live-records.mjs";
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
 import { doc, setDoc, getDoc, updateDoc, serverTimestamp, Timestamp, writeBatch, collection, getDocs, query, limit, where, deleteDoc } from 'firebase/firestore';
@@ -109,6 +110,7 @@ try {
   await assertFails(getDoc(access(recipient,'recipient')));
   await assertFails(updateDoc(ref(owner), activate('recipient')));
   await assertFails(setDoc(doc(owner, 'users', 'owner'), { demo: true }));
+  await liveRecords({owner,recipient,stranger,invite,payload,activate,student});
   console.log('PASS: pairing allow/deny, verified identity, approval, revocation, scope immutability and payload isolation; canonical access, scoped queries, revision conflict, chunk isolation, tombstones');
 } finally {
   await env.cleanup();
