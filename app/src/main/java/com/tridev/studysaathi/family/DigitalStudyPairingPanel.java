@@ -41,7 +41,7 @@ public final class DigitalStudyPairingPanel {
     public DigitalStudyPairingPanel(AppCompatActivity activity,LinearLayout body,FirebaseApp app, Consent consent){
         this.activity=activity;this.body=body;this.app=app;auth=FirebaseAuth.getInstance(app);db=FirebaseFirestore.getInstance(app);
         this.consent=consent;repository=new DigitalStudyPairingRepository(app);
-        add(text("Integration account (test service)",15));
+        add(text("Integration account (isolated test service)",15));
         account=text("",13);add(account);
         email=input("Integration email",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         password=input("Integration password",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -55,6 +55,7 @@ public final class DigitalStudyPairingPanel {
             if(address.isEmpty()||secret.isEmpty()){message("Enter the separate integration account credentials.");return;}
             run(auth.signInWithEmailAndPassword(address,secret),ignored->{renderAccount();message(verified()?"Verified integration account ready.":"Email verification required. Verify the account, then refresh.");});
         });
+        action("Continue with Google",this::signInGoogle);
         action("Refresh account verification",()->{
             FirebaseUser user=auth.getCurrentUser();if(user==null){message("Sign in first.");return;}
             run(user.reload(),ignored->{renderAccount();message(verified()?"Account verified.":"Email is not verified yet.");});
@@ -70,6 +71,78 @@ public final class DigitalStudyPairingPanel {
         action("Pause test sync",this::pauseSync);
         action("Disconnect pairing",this::disconnect);
         add(status);renderAccount();
+    }
+
+    // Obtain a credential for the existing application's OAuth audience (safelisted
+    // in the shared project). Authenticate ONLY the named integration Firebase app.
+    // The two host apps can use different Google accounts, but each must confirm
+    // its own currently signed-in account before it can access integration data.
+    private void signInGoogle(){
+        if(!alive()||busy)return;
+        if(auth.getCurrentUser()!=null){message("Sign out of the integration account first. Your app login will stay unchanged.");return;}
+        FirebaseUser host=FirebaseAuth.getInstance().getCurrentUser();
+        String hostGoogle=googleProviderUid(host);
+        if(host==null||hostGoogle.isEmpty()||host.getEmail()==null||!host.isEmailVerified()){
+            message("Sign in to this app with your verified Google account first.");return;
+        }
+        final String hostUid=host.getUid(),hostEmail=host.getEmail();
+        int clientId=activity.getResources().getIdentifier("default_web_client_id","string",activity.getPackageName());
+        if(clientId==0){message("Google sign-in configuration missing. Keep your existing app Firebase configuration.");return;}
+        String audience=activity.getString(clientId);
+        if(!audience.endsWith(".apps.googleusercontent.com")){message("Invalid Google sign-in configuration.");return;}
+        busy=true;setEnabled(false);message("Choose your current app Google account.");
+        try{
+            androidx.credentials.GetCredentialRequest request=new androidx.credentials.GetCredentialRequest.Builder()
+                .addCredentialOption(new com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption.Builder(audience).build()).build();
+            androidx.credentials.CredentialManager.create(activity).getCredentialAsync(activity,request,
+                new android.os.CancellationSignal(),androidx.core.content.ContextCompat.getMainExecutor(activity),
+                new androidx.credentials.CredentialManagerCallback<androidx.credentials.GetCredentialResponse,androidx.credentials.exceptions.GetCredentialException>(){
+                    @Override public void onResult(androidx.credentials.GetCredentialResponse response){
+                        if(!alive()||!hostStillMatches(hostUid,hostGoogle)||auth.getCurrentUser()!=null){
+                            finishGoogle("Account changed. Try again.");return;
+                        }
+                        try{
+                            androidx.credentials.Credential credential=response.getCredential();
+                            if(!(credential instanceof androidx.credentials.CustomCredential)){
+                                finishGoogle("Google account credential unavailable.");return;
+                            }
+                            com.google.android.libraries.identity.googleid.GoogleIdTokenCredential google=
+                                com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.createFrom(credential.getData());
+                            if(!hostEmail.equalsIgnoreCase(google.getId())){
+                                finishGoogle("Choose the Google account currently signed in to this app.");return;
+                            }
+                            auth.signInWithCredential(com.google.firebase.auth.GoogleAuthProvider.getCredential(google.getIdToken(),null))
+                                .addOnCompleteListener(done->{
+                                    FirebaseUser signed=auth.getCurrentUser();
+                                    if(!done.isSuccessful()){
+                                        finishGoogle("Google integration sign-in failed. Check the shared Firebase OAuth allowlist and connection.");return;
+                                    }
+                                    if(!alive()||!hostStillMatches(hostUid,hostGoogle)||!verified()||
+                                            !hostGoogle.equals(googleProviderUid(signed))){
+                                        auth.signOut();finishGoogle("Account verification failed or the app account changed. No integration data shared.");return;
+                                    }
+                                    finishGoogle("Google integration account verified. No data is shared until a connection is approved.");
+                                });
+                        }catch(Exception error){finishGoogle("Unable to verify Google account. Please try again.");}
+                    }
+                    @Override public void onError(androidx.credentials.exceptions.GetCredentialException error){
+                        finishGoogle("Google account selection cancelled or unavailable. Try again.");
+                    }
+                });
+        }catch(RuntimeException error){finishGoogle("Google account selection unavailable.");}
+    }
+    private static String googleProviderUid(FirebaseUser user){
+        if(user!=null)for(com.google.firebase.auth.UserInfo info:user.getProviderData())
+            if("google.com".equals(info.getProviderId())&&info.getUid()!=null)return info.getUid();
+        return "";
+    }
+    private static boolean hostStillMatches(String uid,String googleUid){
+        FirebaseUser current=FirebaseAuth.getInstance().getCurrentUser();
+        return current!=null&&current.isEmailVerified()&&uid.equals(current.getUid())&&googleUid.equals(googleProviderUid(current));
+    }
+    private void finishGoogle(String result){
+        busy=false;
+        if(alive()){setEnabled(true);renderAccount();message(result);}
     }
     private boolean alive(){return !activity.isFinishing()&&!activity.isDestroyed() && ProfileIdentity.isParentMode();}
     private boolean verified(){return DigitalStudyIntegrationSession.verified(auth);}
@@ -91,7 +164,7 @@ public final class DigitalStudyPairingPanel {
             if(!document.exists()){message("Pairing unavailable.");return;}
             if(!"active".equals(document.getString("status"))){message("Pairing: "+document.getString("status"));return;}
             String owner=document.getString("owner_uid"),student=document.getString("student_id"),recipient=document.getString("recipient_uid");
-            if(owner==null||student==null||recipient==null||owner.equals(recipient)||(!expected.equals(owner)&&!expected.equals(recipient))){message("Pairing identity is invalid.");return;}
+            if(owner==null||student==null||recipient==null||owner.equals(recipient)||(!expected.equals(owner)&&!expected.equals(recipient))){message("Same-account owner sync is not enabled yet, or the pairing identity is invalid.");return;}
             run(db.collection("digital_study_owners_v1").document(owner).collection("students").document(student).collection("access").document(recipient).get(Source.SERVER),
                 pointer->message(value.equals(pointer.getString("link_code"))?"Pairing approved. Start test sync explicitly to share supported categories.":"Access pointer unavailable. Pairing cannot be used."));
         });
