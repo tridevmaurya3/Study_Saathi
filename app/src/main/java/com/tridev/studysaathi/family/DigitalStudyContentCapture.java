@@ -33,6 +33,13 @@ final class DigitalStudyContentCapture {
             "h.chapter_id,h.chapter_number,h.chapter_title_english,h.chapter_title_hindi,h.chapter_subtitle," +
             "h.unit_name,h.chapter_description,h.learning_objectives,h.important_topics" +
             " FROM school_book_chapters h"+BOOK_TREE+EXACT_STUDENT+" ORDER BY b.book_row_id,h.chapter_row_id";
+    // Same eligibility as SchoolBookChapterContentEntity.isReadyForChildMode.
+    // Do not export parent_approved itself; only gate the local projection.
+    static final String APPROVED_CONTENT =
+            " AND d.parent_approved=1 AND d.review_status='APPROVED' AND ("+
+            "length(d.chapter_introduction_english)>0 OR length(d.chapter_introduction_hindi)>0 OR "+
+            "length(d.detailed_explanation_english)>0 OR length(d.detailed_explanation_hindi)>0 OR "+
+            "length(d.chapter_summary_english)>0 OR length(d.chapter_summary_hindi)>0)";
     static final String CONTENT_SQL =
             "SELECT h.chapter_row_id,h.created_at,d.content_row_id,d.created_at," +
             "d.content_id,d.language_mode,d.chapter_introduction_english,d.chapter_introduction_hindi," +
@@ -41,7 +48,7 @@ final class DigitalStudyContentCapture {
             "d.real_life_examples_english,d.real_life_examples_hindi,d.common_mistakes_english,d.common_mistakes_hindi," +
             "d.chapter_summary_english,d.chapter_summary_hindi,d.practice_questions_json,d.content_source,d.review_status" +
             " FROM school_book_chapter_contents d JOIN school_book_chapters h ON h.chapter_row_id=d.chapter_row_id" +
-            BOOK_TREE+EXACT_STUDENT+" ORDER BY h.chapter_row_id,d.content_row_id";
+            BOOK_TREE+EXACT_STUDENT+APPROVED_CONTENT+" ORDER BY h.chapter_row_id,d.content_row_id";
     static final String PAGE_SQL =
             "SELECT h.chapter_row_id,h.created_at,p.chapter_page_row_id,p.created_at," +
             "p.chapter_page_id,p.page_order,p.source_document_page_number,p.page_type,p.page_title," +
@@ -69,6 +76,36 @@ final class DigitalStudyContentCapture {
             db.setTransactionSuccessful();
             return true;
         } finally {db.endTransaction();}
+    }
+
+    /** Candidate future online preflight. Older staged summary payloads are
+     * never proof of current source approval. The current pilot never drains
+     * these records. This method does not drop or acknowledge a queued row.
+     * Caller must also fence consent, both accounts, grant, and device identity
+     * and re-evaluate publication races before activating an extended worker. */
+    static boolean currentApprovedSummary(SupportSQLiteDatabase db,DigitalStudyIdentityStore ids,
+            DigitalStudyOutbox.Entry entry,long profile,long created,BooleanSupplier stopped){
+        if(db==null||ids==null||entry==null||stopped==null||entry.deleted||!CONTENT.equals(entry.table)
+                ||profile<=0||created<=0||stopped.getAsBoolean())return false;
+        String namespace=entry.project+":"+entry.owner;
+        if(!entry.student.equals(ids.knownStudentId(namespace,profile,created)))return false;
+        final String expected;
+        try{expected=new JSONObject(new TreeMap<>(entry.row())).toString();}
+        catch(Exception invalid){return false;}
+        final boolean[] found={false},matching={false};
+        db.beginTransactionNonExclusive();
+        try{
+            visit(db,CONTENT_SQL,new Object[]{profile,created},CONTENT,CHAPTER,stopped,(table,key,parentTable,parentKey,fields)->{
+                if(!entry.recordId.equals(ids.knownRecordId(namespace,entry.student,table,key)))return true;
+                found[0]=true;
+                matching[0]=entry.parentId.equals(ids.knownRecordId(namespace,entry.student,parentTable,parentKey))
+                        &&expected.equals(new JSONObject(new TreeMap<>(fields)).toString());
+                return false;
+            });
+            db.setTransactionSuccessful();
+            return found[0]&&matching[0]&&!stopped.getAsBoolean();
+        }catch(RuntimeException invalid){return false;}
+        finally{db.endTransaction();}
     }
 
     private static boolean visit(SupportSQLiteDatabase db,String sql,Object[] args,String table,
