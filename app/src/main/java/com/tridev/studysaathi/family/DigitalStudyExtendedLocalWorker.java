@@ -43,8 +43,10 @@ public final class DigitalStudyExtendedLocalWorker extends Worker {
                     }
                 }
             }
+            if(!isStopped())DigitalStudyExtendedPublicationWorker.kick(context,receipt);
             return Result.success();
         }catch(IllegalArgumentException|IllegalStateException invalid){return Result.failure();}
         catch(Exception temporary){return Result.retry();}
     }
 }
+
