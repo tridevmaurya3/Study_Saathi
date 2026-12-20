@@ -337,4 +337,21 @@ public class DigitalStudyOutboxTest {
         assertEquals(2,queue.summary(PROJECT,OWNER,LINK).pending);
         assertNotNull(queue.next(PROJECT,OWNER,LINK,Long.MAX_VALUE)); // preserved, never discarded
     }
+    @Test public void extendedDrainSelectsOnlyExplicitStudentAndCategory(){
+        java.util.List<String> server=java.util.Arrays.asList("profile","progress","curriculum","digital_content","quiz_results");
+        java.util.List<String> consent=java.util.Collections.singletonList("curriculum");
+        add(OWNER,RECORD,"Pilot",0);
+        Map<String,Object> curriculum=new HashMap<>();curriculum.put("education_board","CBSE");
+        String foreign="55555555555555555555555555555555";
+        queue.capture(PROJECT,OWNER,LINK,foreign,OTHER_RECORD,"","school_curriculum_profiles",curriculum);
+        queue.capture(PROJECT,OWNER,LINK,STUDENT,OTHER_RECORD,"","school_curriculum_profiles",curriculum);
+        assertNull(queue.nextExtended(PROJECT,OWNER,LINK,STUDENT,java.util.Collections.emptyList(),server,Long.MAX_VALUE));
+        assertNull(queue.nextExtended(PROJECT,OWNER,LINK,STUDENT,consent,java.util.Collections.singletonList("quiz_results"),Long.MAX_VALUE));
+        DigitalStudyOutbox.Entry row=queue.nextExtended(PROJECT,OWNER,LINK,STUDENT,consent,server,Long.MAX_VALUE);
+        assertNotNull(row);assertEquals(STUDENT,row.student);assertEquals("school_curriculum_profiles",row.table);
+        queue.acknowledge(row,1);
+        assertFalse(queue.hasExtendedRetryableHead(PROJECT,OWNER,LINK,STUDENT,consent,server));
+        assertEquals(2,queue.summary(PROJECT,OWNER,LINK).pending);
+    }
+
 }
