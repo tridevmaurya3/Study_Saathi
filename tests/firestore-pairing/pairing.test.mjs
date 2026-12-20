@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, setDoc, getDoc, updateDoc, serverTimestamp, Timestamp, writeBatch, collection, getDocs, query, where, deleteDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc, updateDoc, serverTimestamp, Timestamp, writeBatch, collection, getDocs, query, limit, where, deleteDoc } from 'firebase/firestore';
 
 const projectId = 'demo-digital-study-pairing';
 const rules = readFileSync(new URL('../../firestore.digital-study-pairing.candidate.rules', import.meta.url), 'utf8');
@@ -76,8 +76,12 @@ try {
   await assertSucceeds(first.commit());
   await assertSucceeds(getDoc(record(recipient)));
   await assertSucceeds(getDoc(chunk(recipient,version1)));
-  await assertSucceeds(getDocs(query(collection(recipient,...base(recipient),'records'),where('scope','==','digital_content'))));
-  await assertSucceeds(getDocs(query(collection(recipient,...base(recipient),'records',recordId,'chunks'),where('version','==',version1))));
+  await assertFails(getDocs(query(collection(recipient,...base(recipient),'records'),where('scope','==','digital_content'))));
+  await assertFails(getDocs(query(collection(recipient,...base(recipient),'records'),where('scope','==','digital_content'),limit(27))));
+  await assertSucceeds(getDocs(query(collection(recipient,...base(recipient),'records'),where('scope','==','digital_content'),limit(26))));
+  await assertFails(getDocs(query(collection(recipient,...base(recipient),'records',recordId,'chunks'),where('version','==',version1))));
+  await assertFails(getDocs(query(collection(recipient,...base(recipient),'records',recordId,'chunks'),where('version','==',version1),limit(18))));
+  await assertSucceeds(getDocs(query(collection(recipient,...base(recipient),'records',recordId,'chunks'),where('version','==',version1),limit(17))));
   await assertFails(getDoc(record(stranger)));
   await assertFails(getDoc(chunk(stranger,version1)));
   await assertFails(updateDoc(record(recipient),manifest(version2,2)));

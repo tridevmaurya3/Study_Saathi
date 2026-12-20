@@ -50,14 +50,16 @@ public final class DigitalStudyExportPolicy {
             Object value = row.get(key);
             if (value instanceof String) {
                 String text = (String) value;
-                String lower = text.toLowerCase(Locale.ROOT);
+                String lower = text.toLowerCase(Locale.ROOT).replace('\\','/')
+                        .replace("%2f","/").replace("%5c","/").replace("%3a",":");
                 // Never export a file reference or encoded asset in a nominal text field.
                 if (lower.contains("data:image/") || lower.contains("data:application/pdf")
                         || lower.contains("data:application/octet-stream") || lower.contains("data:audio/")
                         || lower.contains("data:video/")
-                        || lower.contains("file://") || lower.contains("content://")
-                        || lower.startsWith("blob:") || lower.startsWith("/storage/")
-                        || lower.startsWith("/data/") || lower.startsWith("/sdcard/")) {
+                        || lower.contains("file:/") || lower.contains("content:/")
+                        || lower.contains("blob:") || lower.contains("/storage/")
+                        || lower.startsWith("/data/") || lower.contains("/sdcard/")
+                        || lower.contains("/data/user/") || lower.contains("/data/data/")) {
                     throw new IllegalArgumentException("Asset reference in digital field: " + key);
                 }
                 result.put(key, text);

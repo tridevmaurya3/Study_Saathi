@@ -6,6 +6,10 @@ import java.util.Map;
 import static org.junit.Assert.*;
 
 public class DigitalStudyExportPolicyTest {
+    @Test public void embeddedAssetReferencesAreRejected(){
+        for(String value:java.util.List.of("scan /storage/private","scan content%3A%2F%2Fprivate","scan /data/user/0/file"))
+            assertThrows(IllegalArgumentException.class,()->DigitalStudyExportPolicy.project("school_book_chapter_pages",Map.of("raw_ocr_text",value)));
+    }
     @Test public void ocrSurvivesWhileScanAndLocalIdDoNot() {
         Map<String, Object> row = new HashMap<>();
         row.put("raw_ocr_text", "खाद्य पदार्थ — Sources of Food");
