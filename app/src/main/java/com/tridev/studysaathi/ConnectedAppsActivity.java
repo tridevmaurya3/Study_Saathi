@@ -112,6 +112,8 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
         add(mapping,mappingFeedback,5);
         MaterialButton prepare=button("Check local student candidate",false);
         prepare.setOnClickListener(v->checkMappingCandidate(prepare));add(mapping,prepare,5);
+        MaterialButton demo=button("Preview family mapping (demo)",false);
+        demo.setOnClickListener(v->openEducationMappingPreview());add(mapping,demo,5);
         add(content,mapping,7);
         LinearLayout stateCard=card(R.color.ss_yellow_soft);stateCard.setBackground(shape(R.color.ss_yellow_soft,R.color.ss_yellow_border,18));
         if(com.tridev.studysaathi.family.DigitalStudyIntegrationSession.configured()){
@@ -166,6 +168,39 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
             }
         }
         add(content,stateCard,7);updateSelection();loadProfiles();
+    }
+    private void openEducationMappingPreview(){
+        if(!ProfileIdentity.isParentMode()||isFinishing()||isDestroyed())return;
+        StringBuilder guardians=new StringBuilder("Guardian group (fictional)\n");
+        StringBuilder students=new StringBuilder("\nStudent group (fictional)\n");
+        for(com.tridev.studysaathi.registry.EducationMappingPreview.Row row:
+                com.tridev.studysaathi.registry.EducationMappingPreview.rows()){
+            if(row.role==com.tridev.studysaathi.registry.EducationMappingPreview.Role.GUARDIAN)
+                guardians.append(row.label).append('\n');
+            else students.append(row.label).append('\n');
+        }
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle("Smart Member Mapping · Demo")
+            .setMessage(guardians.toString()+students+"\nNo real directory has been received. Nothing is linked.")
+            .setNegativeButton("Close",null)
+            .setPositiveButton("Review mapping",(d,w)->reviewDemoStudentMapping()).show();
+    }
+    private void reviewDemoStudentMapping(){
+        if(!ProfileIdentity.isParentMode()||isFinishing()||isDestroyed())return;
+        int[] chosen={0};
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle("Review Demo Child A")
+            .setSingleChoiceItems(new String[]{"Use existing student","Create new student","Skip"},0,(d,i)->chosen[0]=i)
+            .setNegativeButton("Cancel",null)
+            .setPositiveButton("Review only",(d,w)->{
+                if(!ProfileIdentity.isParentMode()||isFinishing()||isDestroyed())return;
+                String answer=com.tridev.studysaathi.registry.EducationMappingPreview.review(
+                    com.tridev.studysaathi.registry.EducationMappingPreview.Choice.values()[chosen[0]]);
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                    .setTitle("Mapping preview")
+                    .setMessage(answer+"\n\nNo student created, modified or linked. No access granted.")
+                    .setPositiveButton("Done",null).show();
+            }).show();
     }
     private void checkMappingCandidate(MaterialButton button){
         if(!ProfileIdentity.isParentMode()||!loaded||!selectedProfileExists()){
@@ -267,4 +302,5 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
     private MaterialButton button(String value,boolean primary){MaterialButton b=new MaterialButton(this);b.setText(value);b.setAllCaps(false);b.setTextSize(14);b.setMinHeight(dp(48));b.setMinWidth(0);b.setInsetTop(0);b.setInsetBottom(0);b.setCornerRadius(dp(16));b.setBackgroundTintList(ColorStateList.valueOf(getColor(primary?R.color.ss_primary:R.color.ss_blue_soft)));b.setTextColor(getColor(primary?R.color.ss_on_primary:R.color.ss_primary));b.setStrokeWidth(dp(1));b.setStrokeColor(ColorStateList.valueOf(getColor(R.color.ss_blue_border)));return b;}
     private void add(LinearLayout parent,View child,int gap){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(gap);parent.addView(child,lp);}
 }
+
 
