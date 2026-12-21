@@ -1,0 +1,3 @@
+# Phase 4B — directory response boundary
+The strict SecureDirectoryPreview contract accepts only version 1 preview rows, one guardian and one to four children, unique opaque profile IDs, and explicit false sharing/mapping flags. It accepts no additional fields, private contact details, or permission claims. It is a local parser, not a verification proof or access grant.
+The existing demo, student IDs, local records, backups and pairing remain unchanged. No real directory or network client is enabled. The existing Study Saathi Firebase sessions do not provide an original Family Hub token; cross-device retrieval requires a separate reviewed server-authoritative link with live revocation. No tokens may be relayed between devices, persisted or logged.

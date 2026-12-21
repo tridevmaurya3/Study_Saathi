@@ -110,6 +110,7 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
         add(mapping,label("Prepare an existing student for future Family Hub mapping. No profile is created or linked.",12,false,R.color.ss_text_secondary),4);
         mappingFeedback=label("Select a student above. Family verification is pending.",12,false,R.color.ss_text_secondary);
         add(mapping,mappingFeedback,5);
+        add(mapping,label(com.tridev.studysaathi.registry.SecureDirectoryPreview.NOT_CONNECTED,12,false,R.color.ss_text_secondary),4);
         MaterialButton prepare=button("Check local student candidate",false);
         prepare.setOnClickListener(v->checkMappingCandidate(prepare));add(mapping,prepare,5);
         MaterialButton demo=button("Preview family mapping (demo)",false);
