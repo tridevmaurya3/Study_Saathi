@@ -1,0 +1,3 @@
+# Phase 4D — isolated stable student mapping test
+
+Connected Apps → Smart mapping (persistent test), parent session required. A fictional directory and student fixture can map an existing synthetic ID or create a synthetic new candidate after confirmation, skip, unlink. The existing StudentMappingPlanner rejects conflicts. AtomicFile in noBackupFilesDir scoped by account hash persists only fixture IDs; no real Family Hub data, Firebase permissions, tokens, Room student entities, backups or pairing changed. Fixture closes on activity pause, and a fresh session reloads saved fixtures. No production directory transport or mapping, no live authorization. Future authorized real mapping needs separate cross-device verification and reviewed persistence.

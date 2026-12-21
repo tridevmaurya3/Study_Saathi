@@ -38,6 +38,8 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
     private MaterialButton select;
     private TextView feedback,selection,selectedCount,mappingFeedback;
     private boolean loaded;
+    private android.app.Dialog mappingFixtureDialog;
+    @Override protected void onPause(){if(mappingFixtureDialog!=null){mappingFixtureDialog.dismiss();mappingFixtureDialog=null;}super.onPause();}
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         if(!ProfileIdentity.isParentMode()){finish();return;}
@@ -115,6 +117,8 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
         prepare.setOnClickListener(v->checkMappingCandidate(prepare));add(mapping,prepare,5);
         MaterialButton demo=button("Preview family mapping (demo)",false);
         demo.setOnClickListener(v->openEducationMappingPreview());add(mapping,demo,5);
+        MaterialButton fixture=button("Smart mapping (persistent test)",false);
+        fixture.setOnClickListener(v->openMappingFixture());add(mapping,fixture,5);
         add(content,mapping,7);
         LinearLayout stateCard=card(R.color.ss_yellow_soft);stateCard.setBackground(shape(R.color.ss_yellow_soft,R.color.ss_yellow_border,18));
         if(com.tridev.studysaathi.family.DigitalStudyIntegrationSession.configured()){
@@ -169,6 +173,84 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
             }
         }
         add(content,stateCard,7);updateSelection();loadProfiles();
+    }
+    private boolean fixtureCurrent(String uid){
+        com.google.firebase.auth.FirebaseUser u=com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
+        return !isFinishing()&&!isDestroyed()&&ProfileIdentity.isParentMode()&&u!=null&&uid.equals(u.getUid())&&
+            getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED);
+    }
+    private void openMappingFixture(){
+        com.google.firebase.auth.FirebaseUser user=com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
+        if(user==null||!fixtureCurrent(user.getUid())){mappingFeedback.setText("Existing parent account required.");return;}
+        String uid=user.getUid();
+        try{
+            com.tridev.studysaathi.registry.StudentMappingFixtureStore store=new com.tridev.studysaathi.registry.StudentMappingFixtureStore(this,uid);
+            com.tridev.studysaathi.registry.StudentMappingFixture fixture=store.load();
+            mappingFixtureDialog=new android.app.Dialog(this);mappingFixtureDialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+            showMappingFixtureList(uid,store,fixture);
+            mappingFixtureDialog.show();
+            android.view.Window window=mappingFixtureDialog.getWindow();
+            if(window!=null){window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(getColor(R.color.ss_surface)));window.setLayout(-1,-1);}
+        }catch(java.io.IOException|RuntimeException e){mappingFeedback.setText("Fixture unavailable. No real mapping written.");}
+    }
+    private LinearLayout fixturePage(String title,String subtitle,Runnable back){
+        LinearLayout root=column();root.setBackgroundResource(R.drawable.bg_app_soft_mix);root.setPadding(dp(12),dp(12),dp(12),dp(12));
+        LinearLayout header=card(R.color.ss_surface);LinearLayout line=row();MaterialButton arrow=button("‹",false);
+        arrow.setContentDescription("Back");arrow.setOnClickListener(v->back.run());line.addView(arrow,new LinearLayout.LayoutParams(dp(52),dp(48)));
+        LinearLayout titles=column();titles.setPadding(dp(10),0,0,0);add(titles,label(title,18,true,R.color.ss_text_primary),0);add(titles,label(subtitle,12,false,R.color.ss_text_secondary),4);
+        line.addView(titles,new LinearLayout.LayoutParams(0,-2,1));add(header,line,0);add(root,header,0);
+        ScrollView scroll=new ScrollView(this);LinearLayout body=column();scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        add(body,label("Local synthetic fixture · No directory or study access",13,true,R.color.ss_warning),8);
+        mappingFixtureDialog.setContentView(root);return body;
+    }
+    private void showMappingFixtureList(String uid,com.tridev.studysaathi.registry.StudentMappingFixtureStore store,com.tridev.studysaathi.registry.StudentMappingFixture f){
+        if(!fixtureCurrent(uid)||mappingFixtureDialog==null)return;
+        LinearLayout body=fixturePage("Smart Member Mapping","Family Hub integration",()->mappingFixtureDialog.dismiss());
+        add(body,label("Student group (fixture)",15,true,R.color.ss_text_primary),12);
+        for(String child:com.tridev.studysaathi.registry.StudentMappingFixture.CHILDREN){
+            LinearLayout card=card(R.color.ss_surface);add(card,label("Demo Child "+child.substring(child.length()-1),16,true,R.color.ss_text_primary),0);
+            Long existing=f.mapped(child);add(card,label(existing==null?"Not mapped":com.tridev.studysaathi.registry.StudentMappingFixture.label(existing)+" · Test binding",13,false,R.color.ss_text_secondary),4);
+            MaterialButton edit=button(existing==null?"Review mapping":"Manage test mapping",false);
+            edit.setOnClickListener(v->{if(fixtureCurrent(uid))showMappingFixtureEdit(uid,store,f,child);});add(card,edit,7);add(body,card,7);
+        }
+    }
+    private void showMappingFixtureEdit(String uid,com.tridev.studysaathi.registry.StudentMappingFixtureStore store,com.tridev.studysaathi.registry.StudentMappingFixture f,String child){
+        if(!fixtureCurrent(uid))return;
+        LinearLayout body=fixturePage("Smart Member Mapping","Demo Child "+child.substring(child.length()-1),()->showMappingFixtureList(uid,store,f));
+        LinearLayout options=card(R.color.ss_surface);add(options,label("Mapping options",15,true,R.color.ss_text_primary),0);
+        String[] modes={"Link existing student","Create new student (fixture)","Skip"};
+        final int[] mode={0};final long[] selected={1};
+        MaterialButton selectMode=button(modes[0]+" ▾",false);MaterialButton selectStudent=button(com.tridev.studysaathi.registry.StudentMappingFixture.label(1)+" ▾",false);
+        selectMode.setOnClickListener(v->StudyChoiceDialog.show(this,"Mapping option",modes,mode[0],(d,i)->{if(!fixtureCurrent(uid))return;mode[0]=i;selectMode.setText(modes[i]+" ▾");selectStudent.setVisibility(i==0?View.VISIBLE:View.GONE);}));
+        selectStudent.setOnClickListener(v->StudyChoiceDialog.show(this,"Existing fixture student",new String[]{com.tridev.studysaathi.registry.StudentMappingFixture.label(1),com.tridev.studysaathi.registry.StudentMappingFixture.label(2)},(int)selected[0]-1,(d,i)->{if(!fixtureCurrent(uid))return;selected[0]=i+1;selectStudent.setText(com.tridev.studysaathi.registry.StudentMappingFixture.label(selected[0])+" ▾");}));
+        add(options,selectMode,7);add(options,selectStudent,7);add(body,options,8);
+        add(body,label("Existing student records, grade, books and progress stay unchanged.",13,false,R.color.ss_text_secondary),8);
+        TextView message=label("",13,true,R.color.ss_warning);add(body,message,6);
+        MaterialButton review=button("Review mapping",true);
+        review.setOnClickListener(v->{
+            if(!fixtureCurrent(uid))return;if(mode[0]==2){showMappingFixtureList(uid,store,f);return;}
+            long student=mode[0]==1?f.newId(child):selected[0];
+            com.tridev.studysaathi.registry.StudentMappingPlanner.Result result=f.review(child,student,true);
+            if(result!=com.tridev.studysaathi.registry.StudentMappingPlanner.Result.READY&&result!=com.tridev.studysaathi.registry.StudentMappingPlanner.Result.ALREADY_MAPPED){message.setText("Mapping conflict. Unlink existing test binding first.");return;}
+            LinearLayout confirmation=fixturePage("Review mapping","Fixture only",()->showMappingFixtureEdit(uid,store,f,child));
+            LinearLayout details=card(R.color.ss_surface);add(details,label("Demo Child "+child.substring(child.length()-1),16,true,R.color.ss_text_primary),0);
+            add(details,label(com.tridev.studysaathi.registry.StudentMappingFixture.label(student),14,false,R.color.ss_text_primary),6);
+            add(details,label("No actual student created or modified. No access granted.",13,false,R.color.ss_text_secondary),6);add(confirmation,details,8);
+            MaterialButton save=button("Save test mapping",true);save.setOnClickListener(w->{if(!fixtureCurrent(uid))return;try{f.save(child,student,true);store.save(f);showMappingFixtureList(uid,store,f);}catch(java.io.IOException|RuntimeException e){mappingFixtureDialog.dismiss();mappingFeedback.setText("Fixture save failed. Reopen to verify.");}});add(confirmation,save,12);
+        });add(body,review,10);
+        if(f.mapped(child)!=null){
+            MaterialButton revoke=button("Unlink test mapping",false);
+            revoke.setOnClickListener(v->{
+                if(!fixtureCurrent(uid))return;
+                LinearLayout confirm=fixturePage("Unlink test mapping?","Fixture only",()->showMappingFixtureEdit(uid,store,f,child));
+                add(confirm,label("Only the synthetic binding will be removed. Real student records remain unchanged.",14,false,R.color.ss_text_primary),10);
+                LinearLayout actions=row();MaterialButton cancel=button("Cancel",false),unlink=button("Unlink",true);
+                actions.addView(cancel,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams space=new LinearLayout.LayoutParams(0,-2,1);space.setMarginStart(dp(8));actions.addView(unlink,space);add(confirm,actions,12);
+                cancel.setOnClickListener(w->showMappingFixtureEdit(uid,store,f,child));
+                unlink.setOnClickListener(w->{if(!fixtureCurrent(uid))return;try{f.unlink(child);store.save(f);showMappingFixtureList(uid,store,f);}catch(java.io.IOException|RuntimeException e){mappingFixtureDialog.dismiss();mappingFeedback.setText("Fixture save failed. Reopen to verify.");}});
+            });
+            add(body,revoke,7);
+        }
     }
     private void openEducationMappingPreview(){
         if(!ProfileIdentity.isParentMode()||isFinishing()||isDestroyed())return;
@@ -303,5 +385,6 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
     private MaterialButton button(String value,boolean primary){MaterialButton b=new MaterialButton(this);b.setText(value);b.setAllCaps(false);b.setTextSize(14);b.setMinHeight(dp(48));b.setMinWidth(0);b.setInsetTop(0);b.setInsetBottom(0);b.setCornerRadius(dp(16));b.setBackgroundTintList(ColorStateList.valueOf(getColor(primary?R.color.ss_primary:R.color.ss_blue_soft)));b.setTextColor(getColor(primary?R.color.ss_on_primary:R.color.ss_primary));b.setStrokeWidth(dp(1));b.setStrokeColor(ColorStateList.valueOf(getColor(R.color.ss_blue_border)));return b;}
     private void add(LinearLayout parent,View child,int gap){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(gap);parent.addView(child,lp);}
 }
+
 
 
