@@ -36,7 +36,7 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
     private long profileId=-1,profileCreatedAt=-1;
     private LinearLayout content;
     private MaterialButton select;
-    private TextView feedback,selection,selectedCount;
+    private TextView feedback,selection,selectedCount,mappingFeedback;
     private boolean loaded;
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -105,6 +105,14 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
         selection=label("",13,true,R.color.ss_primary);add(setup,selection,6);
         add(setup,label("Original scanned PDFs and images are never included in this digital sharing flow.",13,false,R.color.ss_text_secondary),6);
         add(content,setup,7);
+        LinearLayout mapping=card(R.color.ss_surface);
+        add(mapping,label("Smart Member Mapping",15,true,R.color.ss_text_primary),0);
+        add(mapping,label("Prepare an existing student for future Family Hub mapping. No profile is created or linked.",12,false,R.color.ss_text_secondary),4);
+        mappingFeedback=label("Select a student above. Family verification is pending.",12,false,R.color.ss_text_secondary);
+        add(mapping,mappingFeedback,5);
+        MaterialButton prepare=button("Check local student candidate",false);
+        prepare.setOnClickListener(v->checkMappingCandidate(prepare));add(mapping,prepare,5);
+        add(content,mapping,7);
         LinearLayout stateCard=card(R.color.ss_yellow_soft);stateCard.setBackground(shape(R.color.ss_yellow_soft,R.color.ss_yellow_border,18));
         if(com.tridev.studysaathi.family.DigitalStudyIntegrationSession.configured()){
             try{
@@ -159,6 +167,40 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
         }
         add(content,stateCard,7);updateSelection();loadProfiles();
     }
+    private void checkMappingCandidate(MaterialButton button){
+        if(!ProfileIdentity.isParentMode()||!loaded||!selectedProfileExists()){
+            mappingFeedback.setText("Select an existing available student first.");return;
+        }
+        com.google.firebase.auth.FirebaseUser user=com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
+        if(user==null){mappingFeedback.setText("Sign in to your existing Study Saathi account first.");return;}
+        final String uid=user.getUid();
+        final long chosenId=profileId,chosenCreated=profileCreatedAt;
+        button.setEnabled(false);mappingFeedback.setText("Checking the existing local student…");
+        new StudentProfileRepository(this).getAllProfiles(new StudentProfileRepository.ProfilesCallback(){
+            @Override public void onSuccess(@NonNull List<StudentProfileEntity> rows){
+                if(isFinishing()||isDestroyed())return;
+                button.setEnabled(true);
+                com.google.firebase.auth.FirebaseUser current=com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
+                if(!ProfileIdentity.isParentMode()||current==null||!uid.equals(current.getUid())||
+                    chosenId!=profileId||chosenCreated!=profileCreatedAt){
+                    mappingFeedback.setText("Account or student changed. Check again.");return;
+                }
+                java.util.List<com.tridev.studysaathi.registry.StudentMappingPlanner.LocalStudent> candidates=new java.util.ArrayList<>();
+                if(rows==null){mappingFeedback.setText("Local student unavailable. Nothing linked.");return;}
+                for(StudentProfileEntity row:rows)if(row!=null&&row.getProfileId()>0&&row.getCreatedAt()>0)
+                    candidates.add(new com.tridev.studysaathi.registry.StudentMappingPlanner.LocalStudent(row.getProfileId(),row.getCreatedAt()));
+                com.tridev.studysaathi.registry.LocalMappingReadiness.Result result=
+                    com.tridev.studysaathi.registry.LocalMappingReadiness.inspect(chosenId,chosenCreated,candidates);
+                mappingFeedback.setText(result==com.tridev.studysaathi.registry.LocalMappingReadiness.Result.AWAITING_FAMILY_VERIFICATION
+                    ?"Local candidate confirmed. Awaiting authorized Family Hub child identity. No mapping saved."
+                    :"Student identity is stale or ambiguous. No mapping saved.");
+            }
+            @Override public void onError(@NonNull Exception error){
+                if(isFinishing()||isDestroyed())return;
+                button.setEnabled(true);mappingFeedback.setText("Local check failed. No mapping saved.");
+            }
+        });
+    }
     @Override protected void onResume(){super.onResume();if(!ProfileIdentity.isParentMode())finish();}
     private boolean selectedProfileExists(){
         for(StudentProfileEntity p:profiles)if(p.getProfileId()==profileId&&p.getCreatedAt()==profileCreatedAt)return true;
@@ -185,6 +227,7 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
             StudentProfileEntity p=profiles.get(index);
             if(profileId!=p.getProfileId()||profileCreatedAt!=p.getCreatedAt()){
                 profileId=p.getProfileId();profileCreatedAt=p.getCreatedAt();
+                if(mappingFeedback!=null)mappingFeedback.setText("New local selection. Check the candidate again.");
                 for(int n=0;n<choices.length;n++){choices[n]=false;boxes[n].setChecked(false);}
             }
             updateSelection();
@@ -224,3 +267,4 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
     private MaterialButton button(String value,boolean primary){MaterialButton b=new MaterialButton(this);b.setText(value);b.setAllCaps(false);b.setTextSize(14);b.setMinHeight(dp(48));b.setMinWidth(0);b.setInsetTop(0);b.setInsetBottom(0);b.setCornerRadius(dp(16));b.setBackgroundTintList(ColorStateList.valueOf(getColor(primary?R.color.ss_primary:R.color.ss_blue_soft)));b.setTextColor(getColor(primary?R.color.ss_on_primary:R.color.ss_primary));b.setStrokeWidth(dp(1));b.setStrokeColor(ColorStateList.valueOf(getColor(R.color.ss_blue_border)));return b;}
     private void add(LinearLayout parent,View child,int gap){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(gap);parent.addView(child,lp);}
 }
+
