@@ -22,3 +22,43 @@ account, weaken existing rules or pass raw profile objects. The worker shell ret
 503 even with an enabled flag. It must not be deployed as a functional live endpoint.
 The app screens are debug-only fictional rehearsals; no release entry, network client,
 grant mutation or actual student mapping. Phase 4H and data sync remain out of scope.
+
+## Online finalization candidate
+The new owner-only path verifies existing shared and original Family tokens with the
+same linked Google subject and configured UIDs; an original Family password session
+still must have the verified Google link per V2. The requester never gets the Family
+token. Source reads use only the request-scoped original owner token against the fixed
+Family RTDB project origin, V2 grant, claim and approved leaf paths. No privileged key.
+Two projections and final grant/membership recheck are performed immediately before
+finalization. This is not an atomic RTDB snapshot: a source change after its last read
+may race delivery; strict atomic source authority is still an activation gate.
+
+The SQLite DO retains bounded metadata (HMACs, state and expiry), no names or tokens.
+Family Hub must finalize while the Study receiver is actively waiting (12 seconds);
+if either disconnects or the DO restarts the pending receive cannot persist a directory.
+A later reconnect must reauthorize; no approved result cache. A single transaction
+consumes the request, replay denied. Rate control and alarm expiry are included.
+This narrows the first pilot to a single owner who is also the recipient; different
+guardians are not enabled. The loopback runtime has fake identities and source only.
+Public worker remains permanently disabled. No real endpoint, release UI transport,
+grant mutation, live rule merge, actual mapping or deployment is ready yet.
+
+## Atomic source and Android client candidate
+The V3 **draft only** node holds a minimal owner-created projection: grant revision,
+guardian ID/name and at most four selected child IDs/names. It is deliberately
+separate from the real profile, backup, grants and study roots. Rules on its own
+read path check the current owner identity, active membership, V2 grant and claim,
+exact child IDs, roles and names in the same RTDB rule evaluation. Stale projections
+cannot be read. No broad parent read or fallback leaf authority. The owner can
+delete a stale projection after revoke; no live persistence has been enabled.
+This eliminates the mixed-read race in the older leaf adapter at source read time.
+A change *after* that read and before network delivery cannot retract a snapshot;
+the verified online consumer must never treat it as continuing access.
+
+Android role-bound protocol (start/review/long poll/finalize/cancel/reject) and
+HTTPS exchange candidates are separate from private release and old integration.
+The live origin is blank and liveAvailable() is hard false. No actual token,
+network call, directory write or mapping is enabled in either APK. Actual owner
+permission editing/projection creation and app-themed live screens must still be
+wired and tested before activation. Study may only send its shared token, never
+its original Study token or the original Family token.
