@@ -39,7 +39,8 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
     private TextView feedback,selection,selectedCount,mappingFeedback;
     private boolean loaded;
     private android.app.Dialog mappingFixtureDialog;
-    @Override protected void onPause(){if(mappingFixtureDialog!=null){mappingFixtureDialog.dismiss();mappingFixtureDialog=null;}super.onPause();}
+    private Phase4fTransportUi phase4fTransport;
+    @Override protected void onPause(){if(phase4fTransport!=null){phase4fTransport.close();phase4fTransport=null;}if(mappingFixtureDialog!=null){mappingFixtureDialog.dismiss();mappingFixtureDialog=null;}super.onPause();}
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         if(!ProfileIdentity.isParentMode()){finish();return;}
@@ -121,6 +122,7 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
         fixture.setOnClickListener(v->openMappingFixture());add(mapping,fixture,5);
         MaterialButton cross=button("Cross-device verification (test)",false);
         cross.setOnClickListener(v->openCrossDeviceFixture());add(mapping,cross,5);
+        if(BuildConfig.DEBUG){MaterialButton transport=button("Cross-device transport (USB test)",false);transport.setOnClickListener(v->openPhase4fTransport());add(mapping,transport,5);}
         add(content,mapping,7);
         LinearLayout stateCard=card(R.color.ss_yellow_soft);stateCard.setBackground(shape(R.color.ss_yellow_soft,R.color.ss_yellow_border,18));
         if(com.tridev.studysaathi.family.DigitalStudyIntegrationSession.configured()){
@@ -204,6 +206,15 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
         ScrollView scroll=new ScrollView(this);LinearLayout body=column();scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         add(body,label("Local synthetic fixture · No directory or study access",13,true,R.color.ss_warning),8);
         mappingFixtureDialog.setContentView(root);return body;
+    }
+    private void openPhase4fTransport(){
+        if(!BuildConfig.DEBUG)return;
+        com.google.firebase.auth.FirebaseUser host=com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
+        if(host==null||!fixtureCurrent(host.getUid())){mappingFeedback.setText("Existing parent account required for USB test.");return;}
+        String uid=host.getUid();
+        if(phase4fTransport!=null)phase4fTransport.close();
+        phase4fTransport=new Phase4fTransportUi(this,()->fixtureCurrent(uid));
+        phase4fTransport.show();
     }
     // UI rehearsal only: no real directory, QR transport, account tokens or Room writes.
     private void openCrossDeviceFixture(){

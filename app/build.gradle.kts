@@ -166,6 +166,7 @@ android {
 }
 
 dependencies {
+    debugImplementation("com.google.zxing:core:3.5.3")
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
     implementation("com.google.mlkit:digital-ink-recognition:19.0.0")
 
