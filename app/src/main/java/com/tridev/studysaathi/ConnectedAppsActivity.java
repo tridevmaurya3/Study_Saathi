@@ -124,6 +124,7 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
         MaterialButton cross=button("Cross-device verification (test)",false);
         cross.setOnClickListener(v->openCrossDeviceFixture());add(mapping,cross,5);
         if(BuildConfig.DEBUG){MaterialButton transport=button("Cross-device transport (USB test)",false);transport.setOnClickListener(v->openPhase4fTransport());add(mapping,transport,5);}
+        if(BuildConfig.DEBUG){MaterialButton preview=button("Live directory (isolated rehearsal)",false);preview.setOnClickListener(v->LiveDirectoryRehearsal.open(this));add(mapping,preview,5);}
         if(PrivateReleaseClient.enabled()&&com.tridev.studysaathi.family.DigitalStudyIntegrationSession.releaseTestBuild()){MaterialButton transport=button("Secure cross-device verification (private release)",false);transport.setOnClickListener(v->openPrivateReleaseTransport());add(mapping,transport,5);}
         add(content,mapping,7);
         LinearLayout stateCard=card(R.color.ss_yellow_soft);stateCard.setBackground(shape(R.color.ss_yellow_soft,R.color.ss_yellow_border,18));
