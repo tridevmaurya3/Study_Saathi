@@ -119,6 +119,8 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
         demo.setOnClickListener(v->openEducationMappingPreview());add(mapping,demo,5);
         MaterialButton fixture=button("Smart mapping (persistent test)",false);
         fixture.setOnClickListener(v->openMappingFixture());add(mapping,fixture,5);
+        MaterialButton cross=button("Cross-device verification (test)",false);
+        cross.setOnClickListener(v->openCrossDeviceFixture());add(mapping,cross,5);
         add(content,mapping,7);
         LinearLayout stateCard=card(R.color.ss_yellow_soft);stateCard.setBackground(shape(R.color.ss_yellow_soft,R.color.ss_yellow_border,18));
         if(com.tridev.studysaathi.family.DigitalStudyIntegrationSession.configured()){
@@ -202,6 +204,80 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
         ScrollView scroll=new ScrollView(this);LinearLayout body=column();scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         add(body,label("Local synthetic fixture · No directory or study access",13,true,R.color.ss_warning),8);
         mappingFixtureDialog.setContentView(root);return body;
+    }
+    // UI rehearsal only: no real directory, QR transport, account tokens or Room writes.
+    private void openCrossDeviceFixture(){
+        com.google.firebase.auth.FirebaseUser host=com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
+        if(host==null||!fixtureCurrent(host.getUid())){mappingFeedback.setText("Existing parent account required.");return;}
+        try{
+            com.google.firebase.auth.FirebaseAuth shared=com.google.firebase.auth.FirebaseAuth.getInstance(com.tridev.studysaathi.family.DigitalStudyIntegrationSession.open(this));
+            if(!com.tridev.studysaathi.family.DigitalStudyIntegrationSession.verified(shared)||shared.getCurrentUser()==null){mappingFeedback.setText("Verified integration account required for the local rehearsal.");return;}
+            String uid=host.getUid(),sharedUid=shared.getCurrentUser().getUid();
+            java.util.function.BooleanSupplier current=()->fixtureCurrent(uid)&&shared.getCurrentUser()!=null&&sharedUid.equals(shared.getCurrentUser().getUid())&&com.tridev.studysaathi.family.DigitalStudyIntegrationSession.verified(shared);
+            mappingFixtureDialog=new android.app.Dialog(this);mappingFixtureDialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+            showCrossDeviceRequest(current);
+            mappingFixtureDialog.show();
+            android.view.Window window=mappingFixtureDialog.getWindow();
+            if(window!=null){window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(getColor(R.color.ss_surface)));window.setLayout(-1,-1);}
+        }catch(RuntimeException e){mappingFeedback.setText("Local rehearsal unavailable. No access granted.");}
+    }
+    private boolean crossCurrent(java.util.function.BooleanSupplier current){
+        if(mappingFixtureDialog==null)return false;
+        if(!current.getAsBoolean()){mappingFixtureDialog.dismiss();mappingFixtureDialog=null;return false;}
+        return true;
+    }
+    private void showCrossDeviceRequest(java.util.function.BooleanSupplier current){
+        if(!crossCurrent(current))return;
+        LinearLayout body=fixturePage("Family Verification","Study Saathi · Cross-device test",()->mappingFixtureDialog.dismiss());
+        add(body,label("Local UI rehearsal only. No device communication.",13,true,R.color.ss_warning),8);
+        LinearLayout request=card(R.color.ss_surface);
+        add(request,label("Private verification request (sample)",16,true,R.color.ss_text_primary),0);
+        add(request,label("Google integration account verified locally",13,false,R.color.ss_text_secondary),6);
+        MaterialButton create=button("Create sample request",true);add(request,create,9);add(body,request,8);
+        create.setOnClickListener(v->{if(crossCurrent(current))showCrossDeviceWaiting(current,android.os.SystemClock.elapsedRealtime()+120000);});
+    }
+    private void showCrossDeviceWaiting(java.util.function.BooleanSupplier current,long deadline){
+        if(!crossCurrent(current))return;
+        LinearLayout body=fixturePage("Family Verification","Sample request · No network",()->showCrossDeviceRequest(current));
+        LinearLayout request=card(R.color.ss_surface);
+        add(request,label("Sample verification code",16,true,R.color.ss_text_primary),0);
+        add(request,label("DEMO-CROSS-DEVICE",18,true,R.color.ss_primary),10);
+        add(request,label("Expires after 2 minutes. Enter this sample in the Family Hub rehearsal. QR scanning and live delivery are disabled.",13,false,R.color.ss_text_secondary),8);
+        add(body,request,8);
+        TextView status=label("Waiting for simulated approval",14,true,R.color.ss_warning);add(body,status,8);
+        MaterialButton approve=button("Simulate approved response",true);add(body,approve,10);
+        approve.setOnClickListener(v->{if(!crossCurrent(current))return;if(android.os.SystemClock.elapsedRealtime()>=deadline){status.setText("Request expired. Create a new sample.");approve.setEnabled(false);return;}showCrossDeviceResult(current);});
+        MaterialButton cancel=button("Cancel request",false);cancel.setOnClickListener(v->{if(crossCurrent(current))showCrossDeviceRequest(current);});add(body,cancel,6);
+        android.app.Dialog page=mappingFixtureDialog;
+        status.postDelayed(()->{if(page==mappingFixtureDialog&&status.isAttachedToWindow()){status.setText("Request expired. Create a new sample.");approve.setEnabled(false);}},120000);
+    }
+    private void showCrossDeviceResult(java.util.function.BooleanSupplier current){
+        if(!crossCurrent(current))return;
+        LinearLayout body=fixturePage("Smart Member Mapping","Simulated directory · Read only",()->showCrossDeviceRequest(current));
+        add(body,label("Sample response accepted · no access granted",14,true,R.color.ss_primary),8);
+        try {
+            java.util.Map<String,Object> wire=new java.util.LinkedHashMap<>();
+            wire.put("version",1);wire.put("familyId","demo-family");wire.put("memberRole","GUARDIAN");
+            wire.put("sharingGranted",false);wire.put("profileMappingGranted",false);
+            java.util.List<java.util.Map<String,Object>> rows=new java.util.ArrayList<>();
+            String[][] values={{"demo-guardian","Demo Mother","GUARDIAN"},{"demo-child-a","Demo Child A","CHILD"},{"demo-child-c","Demo Child C","CHILD"}};
+            for(String[] x:values){java.util.Map<String,Object> entry=new java.util.LinkedHashMap<>();entry.put("profileId",x[0]);entry.put("name",x[1]);entry.put("relationship",x[2]);rows.add(entry);}
+            wire.put("rows",rows);
+            com.tridev.studysaathi.registry.SecureDirectoryPreview preview=com.tridev.studysaathi.registry.SecureDirectoryPreview.parse(wire);
+            for(com.tridev.studysaathi.registry.SecureDirectoryPreview.Relationship relation:com.tridev.studysaathi.registry.SecureDirectoryPreview.Relationship.values()){
+                add(body,label(relation==com.tridev.studysaathi.registry.SecureDirectoryPreview.Relationship.GUARDIAN?"Guardian group (fixture)":"Student group (fixture)",16,true,R.color.ss_text_primary),12);
+                for(com.tridev.studysaathi.registry.SecureDirectoryPreview.Row person:preview.rows){
+                    if(person.relationship!=relation)continue;LinearLayout c=card(R.color.ss_surface);add(c,label(person.name,16,true,R.color.ss_text_primary),0);
+                    add(c,label(relation==com.tridev.studysaathi.registry.SecureDirectoryPreview.Relationship.GUARDIAN?"Approved guardian · sample":"Not mapped · review only",13,false,R.color.ss_text_secondary),5);
+                    if(relation==com.tridev.studysaathi.registry.SecureDirectoryPreview.Relationship.CHILD){
+                        MaterialButton review=button("Review mapping preview",false);review.setOnClickListener(v->{if(!crossCurrent(current))return;LinearLayout page=fixturePage(person.name,"Preview only",()->showCrossDeviceResult(current));LinearLayout info=card(R.color.ss_surface);add(info,label("Existing student or new student may be reviewed in a later phase. No real records changed.",14,false,R.color.ss_text_secondary),0);add(page,info,8);});add(c,review,7);
+                    }
+                    add(body,c,7);
+                }
+            }
+        }catch(RuntimeException e){add(body,label("Invalid sample response. No access granted.",13,true,R.color.ss_warning),8);}
+        add(body,label("No study records, real directory or permanent mapping saved.",13,false,R.color.ss_text_secondary),10);
+        MaterialButton refresh=button("Refresh verification",false);refresh.setOnClickListener(v->showCrossDeviceRequest(current));add(body,refresh,8);
     }
     private void showMappingFixtureList(String uid,com.tridev.studysaathi.registry.StudentMappingFixtureStore store,com.tridev.studysaathi.registry.StudentMappingFixture f){
         if(!fixtureCurrent(uid)||mappingFixtureDialog==null)return;
