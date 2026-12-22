@@ -11,7 +11,7 @@ import java.util.*;
 import java.util.concurrent.TimeUnit;
 /** Disabled candidate HTTPS adapter. No live origin or token authorization has been granted. */
 final class LiveDirectoryHttpsExchange implements LiveDirectoryProtocol.Exchange {
- private static final String APPROVED_ORIGIN="";
+ private static final String APPROVED_ORIGIN=LiveDirectoryPilotConfig.ORIGIN;
  private final FirebaseAuth host,shared;private final String hostUid,sharedUid;
  private final boolean owner;
  LiveDirectoryHttpsExchange(FirebaseAuth host,FirebaseAuth shared,boolean owner){

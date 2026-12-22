@@ -62,3 +62,23 @@ network call, directory write or mapping is enabled in either APK. Actual owner
 permission editing/projection creation and app-themed live screens must still be
 wired and tested before activation. Study may only send its shared token, never
 its original Study token or the original Family token.
+
+## L1–L4 private pilot candidates (not activated)
+Owner self-grant planning, original verified owner checks, revision/claim writes
+and separate V3 projection writes are prepared in Family Hub. Server rules are
+authoritative; SDK reads may be cached. Writes are one-shot scoped REST commands;
+no offline write queue, unrestricted credentials, retry or source record mutation.
+An ambiguous response requires re-reading the grant; a failed projection write
+leaves the old revision unreadable, not a successful directory result.
+The Android pilot screens use a separate protocol client, explicit confirmation,
+QR/code review, polling, cancel/reject and ephemeral read-only result; no mapping.
+Both app gates are compile-time false and origin/family empty. Existing local
+rehearsal remains unchanged. The production candidate Worker is a new entry with a
+blank compile-time approved origin and disabled deployment configuration.
+Changing runtime variables alone cannot enable it; no local fake identities are
+accepted through the public entry. No Worker deploy or live rule publish is done.
+The existing rule merge helper is emulator-only; deployed rules must be exported
+and separately reviewed before a real merge. Pilot needs actual owner and linked
+shared identity approval, exact HTTPS origin and synthetic network smoke, verified
+same-authority time/expiry and disconnect behavior, then separate deployment and
+rules approvals. No claim that live Android/RTDB behavior has already been tested.

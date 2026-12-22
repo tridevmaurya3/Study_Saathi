@@ -16,8 +16,9 @@ public final class LiveDirectoryProtocol implements AutoCloseable {
   if(family==null||!family.matches("[A-Za-z0-9_-]{1,128}")||current==null||exchange==null||clock==null)throw new IllegalArgumentException("Unavailable");
   this.owner=owner;this.family=family;this.current=current;this.exchange=exchange;this.clock=clock;
  }
- public static boolean liveAvailable(){return false;}
+ public static boolean liveAvailable(){return LiveDirectoryPilotConfig.available();}
  public Stage stage(){return stage;}
+ public long remainingMillis(){return stage==Stage.WAITING?Math.max(0,Math.min(120000,expires-clock.getAsLong())):0;}
  private void require(boolean v){if(!v||stage==Stage.CLOSED||!current.getAsBoolean()){close();throw new IllegalStateException("Directory unavailable");}}
  private boolean valid(String s){return s!=null&&s.matches("[a-f0-9]{48}");}
  private Map<String,String> args(String... v){Map<String,String> m=new HashMap<>();for(int i=0;i<v.length;i+=2)m.put(v[i],v[i+1]);return m;}
