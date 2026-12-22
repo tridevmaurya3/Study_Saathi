@@ -40,7 +40,8 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
     private boolean loaded;
     private android.app.Dialog mappingFixtureDialog;
     private Phase4fTransportUi phase4fTransport;
-    @Override protected void onPause(){if(phase4fTransport!=null){phase4fTransport.close();phase4fTransport=null;}if(mappingFixtureDialog!=null){mappingFixtureDialog.dismiss();mappingFixtureDialog=null;}super.onPause();}
+    private PrivateReleaseTransportUi privateReleaseTransport;
+    @Override protected void onPause(){if(phase4fTransport!=null){phase4fTransport.close();phase4fTransport=null;}if(mappingFixtureDialog!=null){mappingFixtureDialog.dismiss();mappingFixtureDialog=null;}if(privateReleaseTransport!=null){privateReleaseTransport.close();privateReleaseTransport=null;}super.onPause();}
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         if(!ProfileIdentity.isParentMode()){finish();return;}
@@ -123,6 +124,7 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
         MaterialButton cross=button("Cross-device verification (test)",false);
         cross.setOnClickListener(v->openCrossDeviceFixture());add(mapping,cross,5);
         if(BuildConfig.DEBUG){MaterialButton transport=button("Cross-device transport (USB test)",false);transport.setOnClickListener(v->openPhase4fTransport());add(mapping,transport,5);}
+        if(PrivateReleaseClient.enabled()&&com.tridev.studysaathi.family.DigitalStudyIntegrationSession.releaseTestBuild()){MaterialButton transport=button("Secure cross-device verification (private release)",false);transport.setOnClickListener(v->openPrivateReleaseTransport());add(mapping,transport,5);}
         add(content,mapping,7);
         LinearLayout stateCard=card(R.color.ss_yellow_soft);stateCard.setBackground(shape(R.color.ss_yellow_soft,R.color.ss_yellow_border,18));
         if(com.tridev.studysaathi.family.DigitalStudyIntegrationSession.configured()){
@@ -206,6 +208,21 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
         ScrollView scroll=new ScrollView(this);LinearLayout body=column();scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         add(body,label("Local synthetic fixture · No directory or study access",13,true,R.color.ss_warning),8);
         mappingFixtureDialog.setContentView(root);return body;
+    }
+    private void openPrivateReleaseTransport(){
+        if(!PrivateReleaseClient.enabled()||!com.tridev.studysaathi.family.DigitalStudyIntegrationSession.releaseTestBuild())return;
+        com.google.firebase.auth.FirebaseAuth host=com.google.firebase.auth.FirebaseAuth.getInstance();
+        com.google.firebase.auth.FirebaseUser h=host.getCurrentUser();
+        if(h==null||!fixtureCurrent(h.getUid())){mappingFeedback.setText("Existing parent session required.");return;}
+        try{
+            com.google.firebase.auth.FirebaseAuth shared=com.google.firebase.auth.FirebaseAuth.getInstance(com.tridev.studysaathi.family.DigitalStudyIntegrationSession.open(this));
+            com.google.firebase.auth.FirebaseUser u=shared.getCurrentUser();
+            if(u==null||!com.tridev.studysaathi.family.DigitalStudyIntegrationSession.verified(shared)){mappingFeedback.setText("Verified integration account required.");return;}
+            String uid=h.getUid(),sid=u.getUid();
+            if(privateReleaseTransport!=null)privateReleaseTransport.close();
+            privateReleaseTransport=new PrivateReleaseTransportUi(this,()->fixtureCurrent(uid)&&shared.getCurrentUser()!=null&&sid.equals(shared.getCurrentUser().getUid())&&com.tridev.studysaathi.family.DigitalStudyIntegrationSession.verified(shared),host,shared);
+            privateReleaseTransport.show();
+        }catch(RuntimeException e){mappingFeedback.setText("Private release transport unavailable. No access granted.");}
     }
     private void openPhase4fTransport(){
         if(!BuildConfig.DEBUG)return;

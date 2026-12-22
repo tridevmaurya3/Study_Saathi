@@ -93,6 +93,10 @@ android {
 
         buildConfigField("boolean", "DIGITAL_STUDY_CONFIGURED", (localProperties.getProperty("DIGITAL_STUDY_ENABLE", "false") == "true").toString())
         buildConfigField("boolean", "DIGITAL_STUDY_RELEASE_TEST", (localProperties.getProperty("DIGITAL_STUDY_RELEASE_TEST", "false") == "true").toString())
+        // Private pilot stays off until explicit endpoint authorization and local opt-in.
+        buildConfigField("boolean", "DIGITAL_STUDY_PRIVATE_RELEASE_TRANSPORT", (localProperties.getProperty("DIGITAL_STUDY_PRIVATE_RELEASE_TRANSPORT", "false") == "true").toString())
+        val privateReleaseOrigin = "https://family-registry-release-test.study-saathi-tridev-ai.workers.dev"
+        buildConfigField("String", "DIGITAL_STUDY_PRIVATE_RELEASE_ORIGIN", "\""+(if (integrationValue("DIGITAL_STUDY_PRIVATE_RELEASE_ORIGIN") == privateReleaseOrigin) privateReleaseOrigin else "")+"\"")
         listOf("PROJECT_ID", "APP_ID", "API_KEY", "TEST_EMAIL_SHA256").forEach { name ->
             buildConfigField("String", "DIGITAL_STUDY_$name", "\"${integrationValue("DIGITAL_STUDY_$name")}\"")
         }
@@ -166,7 +170,7 @@ android {
 }
 
 dependencies {
-    debugImplementation("com.google.zxing:core:3.5.3")
+    implementation("com.google.zxing:core:3.5.3")
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
     implementation("com.google.mlkit:digital-ink-recognition:19.0.0")
 
