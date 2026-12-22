@@ -124,7 +124,7 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
         MaterialButton cross=button("Cross-device verification (test)",false);
         cross.setOnClickListener(v->openCrossDeviceFixture());add(mapping,cross,5);
         if(BuildConfig.DEBUG){MaterialButton transport=button("Cross-device transport (USB test)",false);transport.setOnClickListener(v->openPhase4fTransport());add(mapping,transport,5);}
-        if(BuildConfig.DEBUG){MaterialButton preview=button("Live directory (isolated rehearsal)",false);preview.setOnClickListener(v->LiveDirectoryRehearsal.open(this));add(mapping,preview,5);}
+        if(LiveDirectoryRehearsal.available()){MaterialButton preview=button("Live directory (isolated rehearsal)",false);preview.setOnClickListener(v->LiveDirectoryRehearsal.open(this));add(mapping,preview,5);}
         if(PrivateReleaseClient.enabled()&&com.tridev.studysaathi.family.DigitalStudyIntegrationSession.releaseTestBuild()){MaterialButton transport=button("Secure cross-device verification (private release)",false);transport.setOnClickListener(v->openPrivateReleaseTransport());add(mapping,transport,5);}
         add(content,mapping,7);
         LinearLayout stateCard=card(R.color.ss_yellow_soft);stateCard.setBackground(shape(R.color.ss_yellow_soft,R.color.ss_yellow_border,18));
@@ -490,6 +490,7 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
     private MaterialButton button(String value,boolean primary){MaterialButton b=new MaterialButton(this);b.setText(value);b.setAllCaps(false);b.setTextSize(14);b.setMinHeight(dp(48));b.setMinWidth(0);b.setInsetTop(0);b.setInsetBottom(0);b.setCornerRadius(dp(16));b.setBackgroundTintList(ColorStateList.valueOf(getColor(primary?R.color.ss_primary:R.color.ss_blue_soft)));b.setTextColor(getColor(primary?R.color.ss_on_primary:R.color.ss_primary));b.setStrokeWidth(dp(1));b.setStrokeColor(ColorStateList.valueOf(getColor(R.color.ss_blue_border)));return b;}
     private void add(LinearLayout parent,View child,int gap){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(gap);parent.addView(child,lp);}
 }
+
 
 
 
