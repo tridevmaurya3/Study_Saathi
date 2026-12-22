@@ -20,4 +20,19 @@ public class PrivateReleaseDiagnosticsTest {
         assertFalse(PrivateReleaseDiagnostics.message(new Exception("secret-uid: token")).contains("secret-uid"));
         assertTrue(PrivateReleaseDiagnostics.message(new PrivateReleaseDiagnostics.Failure("FAMILY_API_KEY")).contains("[FAMILY_API_KEY]"));
     }
+    @Test public void providerCompatibilityKeepsFailClosedDiagnosticContract(){
+        // V2 changes only server-side Family provider eligibility, not the wire protocol.
+        for(String role:new String[]{"FAMILY","SHARED"}){
+            for(String suffix:new String[]{"TOKEN_INVALID","IDENTITY_REJECTED","SESSION_REVOKED","ACCOUNT_REJECTED"}){
+                String code=role+"_"+suffix;
+                assertEquals(code,PrivateReleaseDiagnostics.responseCode(401,code));
+                assertEquals("SERVICE_UNAVAILABLE",PrivateReleaseDiagnostics.responseCode(503,code));
+                String message=PrivateReleaseDiagnostics.message(new PrivateReleaseDiagnostics.Failure(code));
+                assertTrue(message.contains("["+code+"]"));
+                assertTrue(message.contains("No access granted"));
+            }
+            assertEquals(role+"_NOT_AUTHORIZED",PrivateReleaseDiagnostics.responseCode(403,role+"_NOT_AUTHORIZED"));
+        }
+        assertEquals("AUTH_REJECTED",PrivateReleaseDiagnostics.responseCode(401,"FAMILY_TOKEN_INVALID raw-token"));
+    }
 }
