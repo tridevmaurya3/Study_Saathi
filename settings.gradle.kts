@@ -11,9 +11,9 @@ pluginManagement {
         gradlePluginPortal()
     }
 }
-plugins {
-    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
-}
+// The Gradle daemon is already pinned to Java 21, including provisioning URLs,
+// in gradle/gradle-daemon-jvm.properties. Normal builds do not need a
+// toolchain resolver plugin; configure one only when regenerating that file.
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
