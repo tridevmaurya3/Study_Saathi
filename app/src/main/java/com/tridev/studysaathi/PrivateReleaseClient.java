@@ -31,14 +31,30 @@ final class PrivateReleaseClient {
         if(values.length%2!=0)throw new JSONException("Invalid request");
         JSONObject o=new JSONObject();for(int i=0;i<values.length;i+=2){if(!valid(values[i+1]))throw new JSONException("Invalid capability");o.put(values[i],values[i+1]);}return o;
     }
+    private String token(FirebaseAuth auth,boolean fresh)throws Exception{
+        try{
+            FirebaseUser user=auth.getCurrentUser();if(user==null||!current())throw new IOException();
+            String value=Tasks.await(user.getIdToken(fresh),10,TimeUnit.SECONDS).getToken();
+            if(!current()||value==null||value.length()>12000)throw new IOException();
+            return value;
+        }catch(InterruptedException e){Thread.currentThread().interrupt();throw new PrivateReleaseDiagnostics.Failure("LOCAL_AUTH");}
+        catch(Exception e){throw new PrivateReleaseDiagnostics.Failure("LOCAL_AUTH");}
+    }
+    private static byte[] readBounded(InputStream stream,int max)throws IOException{
+        if(stream==null)throw new IOException();
+        try(InputStream in=stream;ByteArrayOutputStream out=new ByteArrayOutputStream()){
+            byte[] b=new byte[512];int n;while((n=in.read(b))!=-1){if(out.size()+n>max)throw new IOException();out.write(b,0,n);}
+            return out.toByteArray();
+        }
+    }
     JSONObject call(String route,JSONObject request)throws Exception{
         if(!current()||!(reviewer?Arrays.asList("review","approve","reject"):Arrays.asList("start","receive","cancel")).contains(route))throw new IOException("Unavailable");
         request=new JSONObject(request.toString());
         boolean fresh=!"receive".equals(route)&&!"cancel".equals(route);
-        String share=Tasks.await(shared.getCurrentUser().getIdToken(fresh),10,TimeUnit.SECONDS).getToken();
+        String share=token(shared,fresh);
         if(!current()||share==null||share.length()>12000)throw new IOException("Unavailable");
         request.put("sharedIdToken",share);
-        if(reviewer){String family=Tasks.await(host.getCurrentUser().getIdToken(true),10,TimeUnit.SECONDS).getToken();if(!current()||family==null||family.length()>12000)throw new IOException("Unavailable");request.put("familyIdToken",family);}
+        if(reviewer){String family=token(host,true);if(!current()||family==null||family.length()>12000)throw new IOException("Unavailable");request.put("familyIdToken",family);}
         javax.net.ssl.HttpsURLConnection c=(javax.net.ssl.HttpsURLConnection)new URL(ROOT+route).openConnection(java.net.Proxy.NO_PROXY);
         try{
             if(!current())throw new IOException("Unavailable");
@@ -46,12 +62,24 @@ final class PrivateReleaseClient {
             byte[] data=request.toString().getBytes(StandardCharsets.UTF_8);
             if(data.length>26000)throw new IOException("Unavailable");
             c.setFixedLengthStreamingMode(data.length);try(OutputStream out=c.getOutputStream()){out.write(data);}finally{Arrays.fill(data,(byte)0);}
-            if(c.getResponseCode()!=200||!current()||!"no-store".equals(c.getHeaderField("Cache-Control")))throw new IOException("Unavailable");
-            try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
-                byte[] b=new byte[512];int n;while((n=in.read(b))!=-1){if(out.size()+n>8192)throw new IOException("Unavailable");out.write(b,0,n);}
-                return new JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8));
+            int http=c.getResponseCode();
+            if(!current())throw new PrivateReleaseDiagnostics.Failure("LOCAL_AUTH");
+            if(http!=200){
+                String code=null;
+                // A fixed status-based fallback is used for old workers or malformed errors.
+                if(PrivateReleaseDiagnostics.noStore(c.getHeaderField("Cache-Control"))){
+                    try{JSONObject error=new JSONObject(new String(readBounded(c.getErrorStream(),2048),StandardCharsets.UTF_8));if(error.length()==1&&error.opt("error") instanceof String)code=error.getString("error");}catch(Exception ignored){}
+                }
+                throw new PrivateReleaseDiagnostics.Failure(PrivateReleaseDiagnostics.responseCode(http,code));
             }
-        }finally{request.remove("sharedIdToken");request.remove("familyIdToken");c.disconnect();}
+            if(!PrivateReleaseDiagnostics.noStore(c.getHeaderField("Cache-Control")))throw new PrivateReleaseDiagnostics.Failure("RESPONSE_INVALID");
+            return new JSONObject(new String(readBounded(c.getInputStream(),8192),StandardCharsets.UTF_8));
+        }catch(PrivateReleaseDiagnostics.Failure e){throw e;}
+        catch(javax.net.ssl.SSLException e){throw new PrivateReleaseDiagnostics.Failure("TLS_FAILURE");}
+        catch(java.net.SocketTimeoutException e){throw new PrivateReleaseDiagnostics.Failure("NETWORK_TIMEOUT");}
+        catch(IOException e){throw new PrivateReleaseDiagnostics.Failure("NETWORK_FAILURE");}
+        catch(JSONException e){throw new PrivateReleaseDiagnostics.Failure("RESPONSE_INVALID");}
+        finally{request.remove("sharedIdToken");request.remove("familyIdToken");c.disconnect();}
     }
     // Accept ONLY the fixed fictional test directory, cannot display any real names.
     static List<String[]> rows(JSONObject p)throws JSONException{
@@ -62,3 +90,4 @@ final class PrivateReleaseClient {
         return rows;
     }
 }
+

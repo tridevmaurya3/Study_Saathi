@@ -54,8 +54,8 @@ public final class PrivateReleaseTransportUi {
     interface Answer {void accept(JSONObject value)throws Exception;}
     private void call(String route,JSONObject args,TextView status,Answer answer){
         if(inFlight)return;inFlight=true;int active=epoch;
-        worker.execute(()->{JSONObject value=null;try{value=client.call(route,args);}catch(Exception ignored){}
-            JSONObject output=value;activity.runOnUiThread(()->{if(!alive()||epoch!=active)return;inFlight=false;try{if(output==null)throw new IllegalStateException();answer.accept(output);}catch(Exception e){status.setText("Request unavailable. Check private service or create a new request.");}});});
+        worker.execute(()->{JSONObject value=null;Exception failure=null;try{value=client.call(route,args);}catch(Exception e){failure=e;}
+            JSONObject output=value;Exception problem=failure;activity.runOnUiThread(()->{if(!alive()||epoch!=active)return;inFlight=false;if(problem!=null){status.setText(PrivateReleaseDiagnostics.message(problem));return;}try{if(output==null)throw new IllegalStateException();answer.accept(output);}catch(Exception e){status.setText(PrivateReleaseDiagnostics.message(e));}});});
     }
     private void fail(TextView status){status.setText("Invalid verification code.");}
     private void cancelPending(){String c=code,r=receiver;code="";receiver="";receipt="";deadline=0;epoch++;inFlight=false;
@@ -71,11 +71,11 @@ public final class PrivateReleaseTransportUi {
         int generation=epoch;String k=code,r=receiver;
         status.post(new Runnable(){public void run(){if(!alive()||generation!=epoch)return;long left=Math.max(0,(deadline-SystemClock.elapsedRealtime()+999)/1000);status.setText("Waiting for approval · "+(left/60)+":"+String.format(java.util.Locale.ROOT,"%02d",left%60));if(left>0)status.postDelayed(this,1000);else{cancelPending();status.setText("Request expired. Create a new request.");}}});
         worker.execute(()->{
-            JSONObject received=null;
+            JSONObject received=null;Exception pollingFailure=null;
             while(!closed&&generation==epoch&&SystemClock.elapsedRealtime()<deadline&&!Thread.currentThread().isInterrupted()){
-                try{JSONObject response=client.call("receive",PrivateReleaseClient.args("code",k,"receiver",r));if(!Boolean.TRUE.equals(response.opt("pending"))){received=response;break;}Thread.sleep(4000);}catch(Exception e){break;}
+                try{JSONObject response=client.call("receive",PrivateReleaseClient.args("code",k,"receiver",r));if(!Boolean.TRUE.equals(response.opt("pending"))){received=response;break;}Thread.sleep(4000);}catch(Exception e){pollingFailure=e;break;}
             }
-            JSONObject result=received;activity.runOnUiThread(()->{if(!alive()||generation!=epoch)return;if(result==null||SystemClock.elapsedRealtime()>=deadline){cancelPending();status.setText("Request unavailable, expired or cancelled. Create a new request.");return;}try{List<String[]> rows=PrivateReleaseClient.rows(result.getJSONObject("preview"));code="";receiver="";deadline=0;epoch++;inFlight=false;directory(rows);}catch(Exception e){cancelPending();status.setText("Invalid read-only response. No access granted.");}});
+            JSONObject result=received;Exception problem=pollingFailure;activity.runOnUiThread(()->{if(!alive()||generation!=epoch)return;if(result==null||SystemClock.elapsedRealtime()>=deadline){cancelPending();status.setText(PrivateReleaseDiagnostics.message(problem!=null?problem:new PrivateReleaseDiagnostics.Failure("EXPIRED")));return;}try{List<String[]> rows=PrivateReleaseClient.rows(result.getJSONObject("preview"));code="";receiver="";deadline=0;epoch++;inFlight=false;directory(rows);}catch(Exception e){cancelPending();status.setText("Invalid read-only response. No access granted.");}});
         });
     }
     private void directory(List<String[]> rows){
@@ -85,3 +85,4 @@ public final class PrivateReleaseTransportUi {
     }
 
 }
+
