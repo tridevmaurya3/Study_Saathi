@@ -73,7 +73,7 @@ public final class PrivateReleaseTransportUi {
         worker.execute(()->{
             JSONObject received=null;
             while(!closed&&generation==epoch&&SystemClock.elapsedRealtime()<deadline&&!Thread.currentThread().isInterrupted()){
-                try{JSONObject value=client.call("receive",PrivateReleaseClient.args("code",k,"receiver",r));if(!Boolean.TRUE.equals(value.opt("pending"))){received=value;break;}Thread.sleep(4000);}catch(Exception e){break;}
+                try{JSONObject response=client.call("receive",PrivateReleaseClient.args("code",k,"receiver",r));if(!Boolean.TRUE.equals(response.opt("pending"))){received=response;break;}Thread.sleep(4000);}catch(Exception e){break;}
             }
             JSONObject result=received;activity.runOnUiThread(()->{if(!alive()||generation!=epoch)return;if(result==null||SystemClock.elapsedRealtime()>=deadline){cancelPending();status.setText("Request unavailable, expired or cancelled. Create a new request.");return;}try{List<String[]> rows=PrivateReleaseClient.rows(result.getJSONObject("preview"));code="";receiver="";deadline=0;epoch++;inFlight=false;directory(rows);}catch(Exception e){cancelPending();status.setText("Invalid read-only response. No access granted.");}});
         });
