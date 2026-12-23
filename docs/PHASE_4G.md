@@ -82,3 +82,16 @@ and separately reviewed before a real merge. Pilot needs actual owner and linked
 shared identity approval, exact HTTPS origin and synthetic network smoke, verified
 same-authority time/expiry and disconnect behavior, then separate deployment and
 rules approvals. No claim that live Android/RTDB behavior has already been tested.
+
+## Controlled owner pilot: approved origin preparation (still disabled)
+The approved HTTPS origin is `https://family-live-directory-pilot.study-saathi-tridev-ai.workers.dev`.
+This pins the hostname in code but is not activation authorization. Both apps
+retain compile-time false activation and an empty family ID. The public Worker
+retains a separate compile-time false activation lock; its deployment config
+still has false flags, empty runtime origin and no public or preview route.
+No production credentials, live Rules, deployment, data mapping or UID changes
+are made by this source change. The initial pilot remains same-owner and
+same verified Google subject only. Different accounts and future SSO require
+a separately reviewed explicit identity link and authorization model.
+Local synthetic tests are not proof of real HTTPS, live identity or network
+disconnect behavior; these remain gates before any live activation.

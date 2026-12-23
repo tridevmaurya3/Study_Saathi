@@ -9,7 +9,7 @@ import javax.net.ssl.HttpsURLConnection;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
-/** Disabled candidate HTTPS adapter. No live origin or token authorization has been granted. */
+/** Disabled candidate HTTPS adapter. Approved hostname is pinned; live token authorization remains disabled. */
 final class LiveDirectoryHttpsExchange implements LiveDirectoryProtocol.Exchange {
  private static final String APPROVED_ORIGIN=LiveDirectoryPilotConfig.ORIGIN;
  private final FirebaseAuth host,shared;private final String hostUid,sharedUid;
