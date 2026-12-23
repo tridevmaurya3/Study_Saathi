@@ -25,7 +25,7 @@ final class LiveDirectoryHttpsExchange implements LiveDirectoryProtocol.Exchange
   return id;
  }
  boolean current(){
-  if(!LiveDirectoryProtocol.liveAvailable()||APPROVED_ORIGIN.isEmpty())return false;
+  if(!LiveDirectoryProtocol.liveAvailable()||APPROVED_ORIGIN.isEmpty()||!LiveDirectoryPilotConfig.permitsShared(sharedUid))return false;
   String g=google(host.getCurrentUser());return !hostUid.isEmpty()&&!sharedUid.isEmpty()&&hostUid.equals(uid(host))&&sharedUid.equals(uid(shared))&&!g.isEmpty()&&g.equals(google(shared.getCurrentUser()));
  }
  private String token(FirebaseAuth a,boolean fresh)throws Exception{

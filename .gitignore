@@ -13,3 +13,6 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Private owner-pilot build identifiers (never commit)
+/owner-pilot.local.properties

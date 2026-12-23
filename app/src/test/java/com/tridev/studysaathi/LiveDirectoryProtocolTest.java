@@ -1,4 +1,5 @@
 package com.tridev.studysaathi;
+import com.tridev.studysaathi.BuildConfig;
 import org.junit.Test;
 import static org.junit.Assert.*;
 import java.util.*;
@@ -12,7 +13,7 @@ public class LiveDirectoryProtocolTest {
    assertEquals("receive",route);assertEquals(C,args.get("code"));assertEquals(R,args.get("receiver"));
    return n[0]++==0?map("pending",true):map("preview",LiveDirectoryPreview.fixture());
   },()->100L);
-  assertFalse(LiveDirectoryProtocol.liveAvailable());assertEquals(C,x.start());assertFalse(x.receive());assertTrue(x.receive());assertEquals(3,x.result().size());x.close();assertEquals(LiveDirectoryProtocol.Stage.CLOSED,x.stage());
+  assertEquals(!BuildConfig.DEBUG && BuildConfig.DIGITAL_STUDY_LIVE_PILOT_ENABLED,LiveDirectoryProtocol.liveAvailable());assertEquals(C,x.start());assertFalse(x.receive());assertTrue(x.receive());assertEquals(3,x.result().size());x.close();assertEquals(LiveDirectoryProtocol.Stage.CLOSED,x.stage());
  }
  @Test public void ownerReviewThenFinalization()throws Exception{
   LiveDirectoryProtocol x=new LiveDirectoryProtocol(true,"example-family",()->true,(route,args)->{

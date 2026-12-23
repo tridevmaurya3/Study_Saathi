@@ -95,3 +95,18 @@ same verified Google subject only. Different accounts and future SSO require
 a separately reviewed explicit identity link and authorization model.
 Local synthetic tests are not proof of real HTTPS, live identity or network
 disconnect behavior; these remain gates before any live activation.
+
+## Step 39A: private signed release build preparation (not activated)
+The ordinary Debug and Release builds remain disabled with empty pilot IDs. A private
+Release build requires explicit Gradle opt-in (-PcontrolledOwnerPilot=true) and a local,
+Git-ignored owner-pilot.local.properties file. Required keys: FAMILY_ID, SHARED_UID.
+Use only the existing verified identities; invalid or missing values fail the opted-in
+build, never print IDs. These identifiers are embedded in the private APK and are NOT
+secrets or authorization; do not distribute the pilot APK or commit the local file.
+Never include tokens, API keys or binding secrets in the pilot configuration.
+The client checks the expected shared UID plus the existing same-Google
+session checks. Firebase Rules and the Worker remain authoritative. No app ID, signing,
+Firebase project, storage schema, backup or old integration is changed. Normal release
+builds must omit the opt-in. No live rules or deployment is performed by this change.
+The Worker hard approval lock remains false; a later separately reviewed activation
+must authorize its exact scope and both apps. No real account test is asserted here.

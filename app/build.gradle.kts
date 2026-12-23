@@ -65,6 +65,20 @@ val escapedGoogleBooksApiKey =
 // Optional isolated pairing test service. No credentials or project configuration committed.
 fun integrationValue(key: String): String = localProperties.getProperty(key, "").trim()
     .replace("\\", "\\\\").replace("\"", "\\\"")
+// Private pilot ID file is never tracked. Normal builds never read it.
+val ownerPilotRequested = providers.gradleProperty("controlledOwnerPilot").orElse("false").get() == "true"
+val ownerPilotProperties = Properties()
+if (ownerPilotRequested) {
+    val pilotFile = rootProject.file("owner-pilot.local.properties")
+    require(pilotFile.isFile) { "Private owner pilot configuration missing" }
+    pilotFile.inputStream().use { ownerPilotProperties.load(it) }
+    listOf("FAMILY_ID", "SHARED_UID").forEach { name ->
+        require(Regex("[A-Za-z0-9_-]{1,128}").matches(ownerPilotProperties.getProperty(name, ""))) {
+            "Invalid private owner pilot configuration: $name"
+        }
+    }
+}
+
 android {
     namespace =
         "com.tridev.studysaathi"
@@ -91,6 +105,10 @@ android {
         testInstrumentationRunner =
             "androidx.test.runner.AndroidJUnitRunner"
 
+        buildConfigField("boolean", "DIGITAL_STUDY_LIVE_PILOT_ENABLED", "false")
+        listOf("FAMILY_ID", "SHARED_UID").forEach { name ->
+            buildConfigField("String", "DIGITAL_STUDY_LIVE_PILOT_$name", "\"\"")
+        }
         buildConfigField("boolean", "DIGITAL_STUDY_CONFIGURED", (localProperties.getProperty("DIGITAL_STUDY_ENABLE", "false") == "true").toString())
         buildConfigField("boolean", "DIGITAL_STUDY_RELEASE_TEST", (localProperties.getProperty("DIGITAL_STUDY_RELEASE_TEST", "false") == "true").toString())
         // Private pilot stays off until explicit endpoint authorization and local opt-in.
@@ -131,6 +149,13 @@ android {
         }
 
         release {
+            // Explicit opt-in only on the private release build; do not change signing or app ID.
+            if (ownerPilotRequested) {
+                buildConfigField("boolean", "DIGITAL_STUDY_LIVE_PILOT_ENABLED", "true")
+                listOf("FAMILY_ID", "SHARED_UID").forEach { name ->
+                    buildConfigField("String", "DIGITAL_STUDY_LIVE_PILOT_$name", "\""+ownerPilotProperties.getProperty(name)+"\"")
+                }
+            }
             /*
              * Release build:
              *
