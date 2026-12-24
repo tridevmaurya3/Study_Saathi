@@ -34,11 +34,12 @@ final class LiveDirectoryPilotUi {
  private interface Work<T>{T run()throws Exception;}
  private <T> void run(Work<T> work,java.util.function.Consumer<T> success){
   if(busy||!current())return;busy=true;
-  worker.execute(()->{try{T value=work.run();main.post(()->{if(!current()){close();return;}busy=false;try{success.accept(value);}catch(RuntimeException e){fail();}});}catch(Exception error){main.post(()->{if(!closed){if(!current()){close();return;}busy=false;fail();}});}});
+  worker.execute(()->{try{T value=work.run();main.post(()->{if(!current()){close();return;}busy=false;try{success.accept(value);}catch(RuntimeException e){fail(LiveDirectoryProtocol.Reason.UI_RESPONSE);}});}catch(Exception error){main.post(()->{if(!closed){if(!current()){close();return;}busy=false;fail(LiveDirectoryProtocol.reason(error));}});}});
  }
- private void fresh(){if(protocol!=null)protocol.close();protocol=new LiveDirectoryProtocol(false,family,this::current,exchange,System::currentTimeMillis);}
+ private void fresh(){if(protocol!=null)protocol.close();protocol=new LiveDirectoryProtocol(false,family,this::current,exchange,android.os.SystemClock::elapsedRealtime);}
  private void close(){if(closed)return;closed=true;stopPolling=true;stopScanner();main.removeCallbacksAndMessages(null);worker.shutdownNow();if(protocol!=null)protocol.close();a.getLifecycle().removeObserver(observer);d.dismiss();}
- private void fail(){stopPolling=true;stopScanner();if(protocol!=null)protocol.close();page("Verification result","Secure directory");item("Request unavailable","No access granted. Create a new request.");button("Done",true,this::close);}
+ private void fail(){fail(LiveDirectoryProtocol.Reason.REQUEST_FAILED);}
+ private void fail(LiveDirectoryProtocol.Reason reason){stopPolling=true;stopScanner();if(protocol!=null)protocol.close();page("Verification result","Secure directory");item("Request unavailable","No access granted. Create a new request. ["+reason.name()+"]");button("Done",true,this::close);}
  private int dp(int n){return (int)(a.getResources().getDisplayMetrics().density*n+.5f);}
  private int color(int n){return a.getColor(n);}
  private LinearLayout col(){LinearLayout l=new LinearLayout(a);l.setOrientation(1);return l;}
@@ -52,10 +53,11 @@ final class LiveDirectoryPilotUi {
  private void stopScanner(){}
  private void home(){page("Family Verification","Secure cross-device request");item("Secure directory request","Owner approval required. No study records shared.");button("Create secure request",true,()->{if(busy)return;fresh();run(()->protocol.start(),this::waiting);});}
  private void waiting(String code){page("Family Verification","Waiting for Family Hub approval");
-  try{com.google.zxing.common.BitMatrix bits=new com.google.zxing.qrcode.QRCodeWriter().encode(code,com.google.zxing.BarcodeFormat.QR_CODE,320,320);android.graphics.Bitmap bmp=android.graphics.Bitmap.createBitmap(320,320,android.graphics.Bitmap.Config.ARGB_8888);int[] pixels=new int[320*320];for(int y=0;y<320;y++)for(int x=0;x<320;x++)pixels[y*320+x]=bits.get(x,y)?0xff000000:0xffffffff;bmp.setPixels(pixels,0,320,0,0,320,320);ImageView qr=new ImageView(a);qr.setImageBitmap(bmp);qr.setContentDescription("Private request QR");body.addView(qr,new LinearLayout.LayoutParams(-1,dp(210)));}catch(Exception e){fail();return;}
+  try{com.google.zxing.common.BitMatrix bits=new com.google.zxing.qrcode.QRCodeWriter().encode(code,com.google.zxing.BarcodeFormat.QR_CODE,320,320);android.graphics.Bitmap bmp=android.graphics.Bitmap.createBitmap(320,320,android.graphics.Bitmap.Config.ARGB_8888);int[] pixels=new int[320*320];for(int y=0;y<320;y++)for(int x=0;x<320;x++)pixels[y*320+x]=bits.get(x,y)?0xff000000:0xffffffff;bmp.setPixels(pixels,0,320,0,0,320,320);ImageView qr=new ImageView(a);qr.setImageBitmap(bmp);qr.setContentDescription("Private request QR");body.addView(qr,new LinearLayout.LayoutParams(-1,dp(210)));}catch(Exception e){fail(LiveDirectoryProtocol.Reason.START_QR);return;}
   item("Scan with Family Hub",code);TextView status=text("Waiting for owner approval",14,true);add(body,status);long deadline=android.os.SystemClock.elapsedRealtime()+protocol.remainingMillis();stopPolling=false;
   button("Cancel request",false,()->{stopPolling=true;status.setText("Cancelling…");});
   main.post(new Runnable(){public void run(){if(!current()||stopPolling||protocol.stage()!=LiveDirectoryProtocol.Stage.WAITING)return;long left=Math.max(0,(deadline-android.os.SystemClock.elapsedRealtime()+999)/1000);status.setText("Waiting for approval · "+left+"s");if(left>0)main.postDelayed(this,1000);}});
   run(()->{while(current()&&!stopPolling&&android.os.SystemClock.elapsedRealtime()<deadline){if(protocol.receive()){if(stopPolling)throw new IllegalStateException();return protocol.result();}Thread.sleep(1500);}if(protocol.stage()==LiveDirectoryProtocol.Stage.WAITING)protocol.cancelOrReject();throw new IllegalStateException();},rows->{if(stopPolling){fail();return;}page("Smart Member Mapping","Verified directory · Read only");showRows(rows);item("Directory only","No study records, permanent mapping or continuing access.");button("Done",true,this::close);});
  }
 }
+

@@ -48,22 +48,35 @@ final class LiveDirectoryHttpsExchange implements LiveDirectoryProtocol.Exchange
   if(!current()||!(owner?Arrays.asList("review","finalize","reject"):Arrays.asList("start","receive","cancel")).contains(route)||!fields(route).equals(fields.keySet()))throw new IOException("Unavailable");
   for(String x:fields.values())if(x==null||!x.matches("[a-f0-9]{48}"))throw new IOException("Unavailable");
   JSONObject body=new JSONObject();HttpsURLConnection c=null;
+  boolean start="start".equals(route);LiveDirectoryProtocol.Reason stage=LiveDirectoryProtocol.Reason.START_TOKEN;
   try{
    for(Map.Entry<String,String> x:fields.entrySet())body.put(x.getKey(),x.getValue());
    body.put("sharedIdToken",token(shared,!"receive".equals(route)&&!"cancel".equals(route)));
    if(owner)body.put("familyIdToken",token(host,true));
+   stage=LiveDirectoryProtocol.Reason.START_TRANSPORT;long sent=android.os.SystemClock.elapsedRealtime();
    URL origin=new URL(APPROVED_ORIGIN);if(!"https".equals(origin.getProtocol())||origin.getUserInfo()!=null||origin.getQuery()!=null||origin.getRef()!=null||origin.getPort()!=-1||(!origin.getPath().isEmpty()&&!"/".equals(origin.getPath())))throw new IOException("Unavailable");
    c=(HttpsURLConnection)new URL(APPROVED_ORIGIN+"/v1/live-directory/"+route).openConnection(Proxy.NO_PROXY);
    if(!current())throw new IOException("Unavailable");
    c.setInstanceFollowRedirects(false);c.setUseCaches(false);c.setConnectTimeout(7000);c.setReadTimeout(22000);c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("Cache-Control","no-store");
    byte[] data=body.toString().getBytes(StandardCharsets.UTF_8);
    try{if(data.length>26000)throw new IOException("Unavailable");c.setFixedLengthStreamingMode(data.length);try(OutputStream out=c.getOutputStream()){out.write(data);}}finally{Arrays.fill(data,(byte)0);}
-   int status=c.getResponseCode();if(!current()||status!=200||!PrivateReleaseDiagnostics.noStore(c.getHeaderField("Cache-Control")))throw new IOException("Unavailable");
+   int status=c.getResponseCode();
+   if(!current())throw new IOException("Unavailable");
+   if(status!=200)throw new LiveDirectoryProtocol.Failure(start?LiveDirectoryProtocol.Reason.START_HTTP:LiveDirectoryProtocol.Reason.REQUEST_FAILED);
+   if(!PrivateReleaseDiagnostics.noStore(c.getHeaderField("Cache-Control")))throw new LiveDirectoryProtocol.Failure(start?LiveDirectoryProtocol.Reason.START_HEADERS:LiveDirectoryProtocol.Reason.REQUEST_FAILED);
+   long serverDate=start?c.getHeaderFieldDate("Date",-1):-1;
+   stage=LiveDirectoryProtocol.Reason.START_RESPONSE;
    byte[] reply;try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[512];int n;while((n=in.read(b))!=-1){if(out.size()+n>8192)throw new IOException("Unavailable");out.write(b,0,n);}reply=out.toByteArray();}
    if(!current())throw new IOException("Unavailable");
-   return map(new JSONObject(new String(reply,StandardCharsets.UTF_8)),0);
+   Map<String,Object> result=map(new JSONObject(new String(reply,StandardCharsets.UTF_8)),0);
+   if(start){
+    if(!result.keySet().equals(new HashSet<>(Arrays.asList("code","receiver","expires"))))throw new LiveDirectoryProtocol.Failure(LiveDirectoryProtocol.Reason.START_RESPONSE);
+    result.put("expires",LiveDirectoryProtocol.startDeadline(result.get("expires"),serverDate,sent,android.os.SystemClock.elapsedRealtime()));
+   }
+   return result;
   }catch(InterruptedException e){Thread.currentThread().interrupt();throw new IOException("Unavailable");}
-  catch(Exception e){throw new IOException("Unavailable");}
+  catch(LiveDirectoryProtocol.Failure e){throw e;}
+  catch(Exception e){if(start)throw new LiveDirectoryProtocol.Failure(stage);throw new IOException("Unavailable");}
   finally{body.remove("sharedIdToken");body.remove("familyIdToken");if(c!=null)c.disconnect();}
  }
  private static Map<String,Object> map(JSONObject json,int depth)throws JSONException{
@@ -78,3 +91,4 @@ final class LiveDirectoryHttpsExchange implements LiveDirectoryProtocol.Exchange
   throw new JSONException("Invalid response");
  }
 }
+

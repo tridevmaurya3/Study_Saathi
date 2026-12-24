@@ -32,4 +32,30 @@ public class LiveDirectoryProtocolTest {
   LiveDirectoryProtocol x=new LiveDirectoryProtocol(true,"another-family",()->true,(route,args)->map("receipt",T,"preview",LiveDirectoryPreview.fixture()),()->100L);
   try{x.review(C);fail();}catch(IllegalArgumentException expected){}assertEquals(LiveDirectoryProtocol.Stage.CLOSED,x.stage());
  }
+ @Test public void serverDateUsesMonotonicClockAndConservativeDeadline()throws Exception{
+  long server=1798128908000L,sent=4000L,received=4950L;
+  long deadline=LiveDirectoryProtocol.startDeadline(server+120537L,server,sent,received);
+  assertEquals(123000L,deadline);
+  long[] now={received};
+  LiveDirectoryProtocol p=new LiveDirectoryProtocol(false,"example-family",()->true,(route,args)->map("code",C,"receiver",R,"expires",deadline),()->now[0]);
+  assertEquals(C,p.start());assertEquals(118050L,p.remainingMillis());
+  now[0]=deadline;try{p.receive();fail();}catch(IllegalStateException expected){}
+  assertEquals(LiveDirectoryProtocol.Stage.CLOSED,p.stage());
+ }
+ @Test public void invalidServerTimeAndLateResponseFailClosed(){
+  long[] deadlines={-1,1000,126001,120000};
+  long[] received={1,1,1,120001};
+  for(int i=0;i<deadlines.length;i++){
+   try{LiveDirectoryProtocol.startDeadline(1000L+deadlines[i],1000L,0L,received[i]);fail();}
+   catch(LiveDirectoryProtocol.Failure e){assertEquals(LiveDirectoryProtocol.Reason.START_TIME,LiveDirectoryProtocol.reason(e));}
+  }
+  try{LiveDirectoryProtocol.startDeadline(120000L,-1L,0L,100L);fail();}
+  catch(LiveDirectoryProtocol.Failure e){assertEquals(LiveDirectoryProtocol.Reason.START_TIME,e.reason);}
+ }
+ @Test public void responseDiagnosticsContainOnlyFixedCodes()throws Exception{
+  LiveDirectoryProtocol p=new LiveDirectoryProtocol(false,"example-family",()->true,(route,args)->map("code",C,"receiver",C,"expires",1000L),()->100L);
+  try{p.start();fail();}catch(LiveDirectoryProtocol.Failure e){assertEquals(LiveDirectoryProtocol.Reason.START_RESPONSE,e.reason);}
+  assertEquals(LiveDirectoryProtocol.Stage.CLOSED,p.stage());
+  assertEquals(LiveDirectoryProtocol.Reason.REQUEST_FAILED,LiveDirectoryProtocol.reason(new Exception("untrusted sensitive text")));
+ }
 }

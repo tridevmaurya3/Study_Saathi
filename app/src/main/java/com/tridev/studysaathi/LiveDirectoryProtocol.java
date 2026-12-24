@@ -8,6 +8,26 @@ import java.util.function.BooleanSupplier;
 public final class LiveDirectoryProtocol implements AutoCloseable {
  public interface Exchange { Map<String,?> post(String route,Map<String,String> fields) throws Exception; }
  public enum Stage { FRESH,WAITING,REVIEWED,COMPLETE,CLOSED }
+ // Fixed diagnostic codes only: never expose a request, token, name or exception text.
+ enum Reason { START_TOKEN,START_TRANSPORT,START_HTTP,START_HEADERS,START_RESPONSE,START_TIME,START_QR,UI_RESPONSE,REQUEST_FAILED }
+ static final class Failure extends IllegalStateException {
+  final Reason reason;Failure(Reason reason){super("Directory unavailable");this.reason=reason;}
+ }
+ static Reason reason(Exception e){return e instanceof Failure?((Failure)e).reason:Reason.REQUEST_FAILED;}
+ // HTTP Date is authenticated by the pinned HTTPS origin, but rounded to whole seconds.
+ // Convert to a conservative local monotonic deadline; the server still enforces its own expiry.
+ static long startDeadline(Object expiry,long serverDate,long sent,long received){
+  long end;
+  try{
+   if(!(expiry instanceof Number)||serverDate<=0||sent<0||received<sent)throw new ArithmeticException();
+   long epoch=Long.parseLong(expiry.toString());
+   long ttl=Math.subtractExact(epoch,serverDate);
+   if(ttl<=0||ttl>125000L)throw new ArithmeticException();
+   end=Math.addExact(sent,Math.min(120000L,ttl)-1000L);
+   if(end<=received)throw new ArithmeticException();
+  }catch(ArithmeticException|NumberFormatException e){throw new Failure(Reason.START_TIME);}
+  return end;
+ }
  private final Exchange exchange; private final BooleanSupplier current; private final boolean owner;
  private final String family; private final java.util.function.LongSupplier clock;
  private volatile Stage stage=Stage.FRESH;private String code,receiver,receipt;private long expires;
@@ -31,8 +51,8 @@ public final class LiveDirectoryProtocol implements AutoCloseable {
   long revision=time(m.get("revision"));return LiveDirectoryPreview.parse(m,family,revision);
  }
  public String start()throws Exception{
-  require(!owner&&stage==Stage.FRESH);try{Map<String,?> m=call("start",args());require(exact(m,"code","receiver","expires"));
-  code=str(m.get("code"));receiver=str(m.get("receiver"));long now=clock.getAsLong();expires=time(m.get("expires"));require(valid(code)&&valid(receiver)&&!code.equals(receiver)&&expires>now&&expires-now<=120000);stage=Stage.WAITING;return code;}
+  require(!owner&&stage==Stage.FRESH);try{Map<String,?> m=call("start",args());if(!exact(m,"code","receiver","expires"))throw new Failure(Reason.START_RESPONSE);
+  code=str(m.get("code"));receiver=str(m.get("receiver"));long now=clock.getAsLong();expires=time(m.get("expires"));if(!valid(code)||!valid(receiver)||code.equals(receiver))throw new Failure(Reason.START_RESPONSE);if(expires<=now||expires-now>120000)throw new Failure(Reason.START_TIME);stage=Stage.WAITING;return code;}
   catch(Exception e){close();throw e;}
  }
  public List<LiveDirectoryPreview.Row> review(String requestCode)throws Exception{
@@ -63,3 +83,4 @@ public final class LiveDirectoryProtocol implements AutoCloseable {
  private void clearSecrets(){code=null;receiver=null;receipt=null;expires=0;}
  public void close(){clearSecrets();rows=Collections.emptyList();stage=Stage.CLOSED;}
 }
+
