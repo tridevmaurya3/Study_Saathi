@@ -1,4 +1,5 @@
 package com.tridev.studysaathi;
+import com.tridev.studysaathi.BuildConfig;
 import org.junit.Test;
 import static org.junit.Assert.*;
 public class LiveDirectoryFixtureExchangeTest {
@@ -6,7 +7,7 @@ public class LiveDirectoryFixtureExchangeTest {
   long[] now={100L};LiveDirectoryFixtureExchange f=new LiveDirectoryFixtureExchange(()->now[0],LiveDirectoryPreview.fixture());
   LiveDirectoryProtocol student=new LiveDirectoryProtocol(false,"example-family",()->true,f.student(),()->now[0]);
   LiveDirectoryProtocol owner=new LiveDirectoryProtocol(true,"example-family",()->true,f.owner(),()->now[0]);
-  String code=student.start();assertFalse(student.receive());assertEquals(3,owner.review(code).size());owner.finalizeOnline();assertTrue(student.receive());assertEquals(3,student.result().size());student.close();assertFalse(LiveDirectoryProtocol.liveAvailable());
+  String code=student.start();assertFalse(student.receive());assertEquals(3,owner.review(code).size());owner.finalizeOnline();assertTrue(student.receive());assertEquals(3,student.result().size());student.close();assertEquals(!BuildConfig.DEBUG && BuildConfig.DIGITAL_STUDY_LIVE_PILOT_ENABLED,LiveDirectoryProtocol.liveAvailable());
   try{f.student().post("start",java.util.Collections.emptyMap());fail();}catch(IllegalStateException expected){}
  }
  @Test public void rejectionAndExpiryFailClosed()throws Exception{
