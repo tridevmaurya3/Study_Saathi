@@ -39,7 +39,7 @@ public final class DigitalStudySyncWorker extends Worker {
                 .setInputData(data).setConstraints(constraints).addTag(key).addTag("digital-study-integration").build());
     }
     public static void stop(Context c,String project,String owner,String link){String key=key(project,owner,link);DigitalStudyChangeSync.disable(c,key);new DigitalStudyExtendedConsentStore(c).revoke(project,owner,link);WorkManager.getInstance(c).cancelAllWorkByTag(key);}
-    public static void stopAll(Context c){DigitalStudyChangeSync.disableAll(c);new DigitalStudyExtendedConsentStore(c).revokeAll();WorkManager.getInstance(c).cancelAllWorkByTag("digital-study-integration");}
+    public static void stopAll(Context c){DigitalStudyChangeSync.disableAll(c);new DigitalStudyExtendedConsentStore(c).revokeAll();WorkManager.getInstance(c).cancelAllWorkByTag("digital-study-integration");if(com.tridev.studysaathi.SmartMappingTransport.ENABLED)SmartMappingSyncWorker.stopAll(c);}
     private boolean matches(FirebaseAuth auth,String uid){FirebaseUser u=auth.getCurrentUser();return uid!=null&&u!=null&&uid.equals(u.getUid());}
     @NonNull @Override public Result doWork(){
         synchronized(LOCK){return execute();}
@@ -162,3 +162,4 @@ public final class DigitalStudySyncWorker extends Worker {
         return row;
     }
 }
+

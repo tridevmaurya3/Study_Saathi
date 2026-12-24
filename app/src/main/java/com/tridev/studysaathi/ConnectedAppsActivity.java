@@ -127,6 +127,8 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
         if(LiveDirectoryProtocol.liveAvailable()){MaterialButton pilot=button("Secure live directory verification",false);pilot.setOnClickListener(v->{try{LiveDirectoryPilotUi.open(this,com.google.firebase.auth.FirebaseAuth.getInstance(),com.google.firebase.auth.FirebaseAuth.getInstance(com.tridev.studysaathi.family.DigitalStudyIntegrationSession.open(this)));}catch(RuntimeException e){mappingFeedback.setText("Live directory unavailable.");}});add(mapping,pilot,5);}
         if(LiveDirectoryRehearsal.available()){MaterialButton preview=button("Live directory (isolated rehearsal)",false);preview.setOnClickListener(v->LiveDirectoryRehearsal.open(this));add(mapping,preview,5);}
         if(PrivateReleaseClient.enabled()&&com.tridev.studysaathi.family.DigitalStudyIntegrationSession.releaseTestBuild()){MaterialButton transport=button("Secure cross-device verification (private release)",false);transport.setOnClickListener(v->openPrivateReleaseTransport());add(mapping,transport,5);}
+        MaterialButton permanent=button("Permanent mapping & automatic sync",false);
+        permanent.setOnClickListener(v->SmartMappingStudyUi.open(this));add(mapping,permanent,5);
         add(content,mapping,7);
         LinearLayout stateCard=card(R.color.ss_yellow_soft);stateCard.setBackground(shape(R.color.ss_yellow_soft,R.color.ss_yellow_border,18));
         if(com.tridev.studysaathi.family.DigitalStudyIntegrationSession.configured()){
@@ -491,6 +493,7 @@ public final class ConnectedAppsActivity extends AppCompatActivity {
     private MaterialButton button(String value,boolean primary){MaterialButton b=new MaterialButton(this);b.setText(value);b.setAllCaps(false);b.setTextSize(14);b.setMinHeight(dp(48));b.setMinWidth(0);b.setInsetTop(0);b.setInsetBottom(0);b.setCornerRadius(dp(16));b.setBackgroundTintList(ColorStateList.valueOf(getColor(primary?R.color.ss_primary:R.color.ss_blue_soft)));b.setTextColor(getColor(primary?R.color.ss_on_primary:R.color.ss_primary));b.setStrokeWidth(dp(1));b.setStrokeColor(ColorStateList.valueOf(getColor(R.color.ss_blue_border)));return b;}
     private void add(LinearLayout parent,View child,int gap){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(gap);parent.addView(child,lp);}
 }
+
 
 
 
