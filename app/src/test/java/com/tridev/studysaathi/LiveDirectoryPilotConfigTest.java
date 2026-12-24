@@ -14,6 +14,11 @@ public class LiveDirectoryPilotConfigTest {
   }
   assertFalse(LiveDirectoryPilotConfig.permitsShared(""));
  }
+ @Test public void smartMappingUsesOnlyPrivatePilotScope(){
+  assertEquals(LiveDirectoryPilotConfig.available(),SmartMappingTransport.ENABLED);
+  if(BuildConfig.DEBUG || !BuildConfig.DIGITAL_STUDY_LIVE_PILOT_ENABLED)
+   assertFalse(SmartMappingTransport.ENABLED);
+ }
  @Test public void completeScopeRequired(){
   assertTrue(LiveDirectoryPilotConfig.eligible(true,"example-family","example-shared"));
   assertFalse(LiveDirectoryPilotConfig.eligible(false,"example-family","example-shared"));

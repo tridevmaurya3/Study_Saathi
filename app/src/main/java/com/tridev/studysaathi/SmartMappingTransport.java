@@ -13,8 +13,8 @@ import java.util.concurrent.TimeUnit;
 
 /** Mapping-specific transport. No tokens stored, no fallback, no arbitrary origin. */
 public final class SmartMappingTransport {
-    // Independent release guard. Must remain false until runtime/rules/IAM review is approved.
-    public static final boolean ENABLED=false;
+    // Only explicitly configured private release APKs may use mapping; server still gates access.
+    public static final boolean ENABLED=LiveDirectoryPilotConfig.available();
     private static final String ORIGIN="https://family-smart-mapping-pilot.study-saathi-tridev-ai.workers.dev";
     private final FirebaseAuth host,shared;
     private final String hostUid,sharedUid,subject;
